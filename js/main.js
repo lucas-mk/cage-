@@ -13,11 +13,12 @@
   try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); }
   catch (e) { $('device').textContent = 'Ce navigateur bloque la 3D (WebGL). Active l’accélération matérielle dans ses réglages, puis recharge la page.'; $('play').disabled = true; return; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  let ratio = Math.min(devicePixelRatio || 1, 2);
+  const lite = matchMedia('(pointer:coarse) and (hover:none)').matches, half = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
+  let ratio = Math.min(devicePixelRatio || 1, lite ? 1.6 : 2);
   const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 220);
   // mode : demo (derrière les menus), local, host (en ligne, le match tourne ici), guest (en ligne, le match tourne chez l'hôte)
   let mode = 'demo', scene, st, actors = [], marks = [], tags = [], m, kit, names = [], mine = [], prev, cur, ring = [], replay = null;
-  let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, bannerT = 0;
+  let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, bannerT = 0, padKey = '';
   const look = new THREE.Vector3(), eye = new THREE.Vector3(0, 9, 30), v3 = new THREE.Vector3();
   const online = () => mode === 'host' || mode === 'guest';
 
@@ -30,14 +31,14 @@
   function newMatch(o) {
     mode = o.mode; kit = o.kits.map(i => TEAMS[i]); names = o.names || []; mine = o.mine || [];
     m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans });
-    ring = []; replay = null; acc = 0; says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
+    padKey = ''; ring = []; replay = null; body.classList.remove('replay'); acc = 0; says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
   }
   const demo = () => newMatch({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()] });
   const paint = () => st.post(renderer, scene, cam);
   function dress() {
     if (st) st.dispose();
     if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const k of [].concat(o.material || [])) { if (k.map) k.map.dispose(); k.dispose(); } if (o.shadow && o.shadow.map) o.shadow.map.dispose(); if (o.isInstancedMesh) o.dispose(); });
-    scene = new THREE.Scene(); st = Voxel.build(scene, m);
+    scene = new THREE.Scene(); st = Voxel.build(scene, m, { lite, half });
     actors = m.players.map(p => st.player(p.team, kit[p.team], p.gk ? 0 : p.slot + 1, p.gk, p.num));
     const T = THREE, flat = (g, c, y) => { const r = new T.Mesh(g, new T.MeshBasicMaterial({ color: c })); r.rotation.x = -Math.PI / 2; r.position.y = y; return r; };
     marks = m.ctrl.map((c, i) => {
@@ -51,7 +52,7 @@
 
   /* ---------- interface ---------- */
   function show(s) {
-    screen = s; body.dataset.screen = s; size();
+    screen = s; body.dataset.screen = s; size(); Touch.reset();
     const f = { menu: 'play', pause: 'resume', help: 'closeHelp', end: Net.role === 'guest' ? 'toMenu' : 'again', online: 'create', lobby: Net.role === 'guest' ? 'swap' : 'launch' }[s];
     if (f) $(f).focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
   }
@@ -72,23 +73,31 @@
   syncs.push(() => { $('teamName').textContent = TEAMS[opt.team].n; }); sync();
 
   const CMD = [
-    ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj'], ['Pause', 'Options / Menu', 'Échap'],
-    ['Avec le ballon'], ['Passe au sol (maintenir pour viser plus loin)', '✕ / A', 'J'], ['Tir (maintenir pour la puissance)', '○ / B', 'K'], ['Passe lobée, centre', '□ / X', 'L'], ['Passe en profondeur', '△ / Y', 'I'],
-    ['Frappe enroulée', 'R1 / RB + tir', 'U + K'], ['Passe appuyée', 'R1 / RB + passe', 'U + J'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K'], ['Une-deux', 'L1 / LB + passe', 'Espace + J'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace'],
-    ['Protéger le ballon', 'L2 / LT', 'O'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction'], ['Feinte de frappe', 'Tir puis passe', 'K puis J'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir'],
-    ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace'], ['Presser le porteur (maintenir)', '✕ / A', 'J'], ['Tacle debout', '○ / B', 'K'], ['Tacle glissé', '□ / X', 'L'], ['Faire sortir le gardien (maintenir)', '△ / Y', 'I'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U'], ['Se placer face au porteur', 'L2 / LT', 'O'],
-    ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L'], ['Demander le ballon en profondeur', '△ / Y', 'I']
+    ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Glisser à gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick poussé à fond'], ['Pause', 'Options / Menu', 'Échap', 'Bouton en haut à droite'],
+    ['Avec le ballon'], ['Passe au sol (maintenir pour viser plus loin)', '✕ / A', 'J', 'Passe'], ['Tir (maintenir pour la puissance)', '○ / B', 'K', 'Tir'], ['Passe lobée, centre', '□ / X', 'L', 'Centre'], ['Passe en profondeur', '△ / Y', 'I', 'Profondeur'],
+    ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'Tir, glisser sur le côté'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'Passe, glisser sur le côté'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'Tir, glisser vers le haut'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'Passe, glisser vers le haut'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'Appel'],
+    ['Protéger le ballon', 'L2 / LT', 'O', 'Protéger'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Geste, toucher ou glisser'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', 'Tir puis Passe'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', 'Tir avant de recevoir'],
+    ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'Changer'], ['Presser le porteur (maintenir)', '✕ / A', 'J', 'Presser'], ['Tacle debout', '○ / B', 'K', 'Tacle'], ['Tacle glissé', '□ / X', 'L', 'Glisser'], ['Faire sortir le gardien (maintenir)', '△ / Y', 'I', 'Gardien'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'Renfort'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Face à lui'],
+    ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L', 'Demander, En l’air'], ['Demander le ballon en profondeur', '△ / Y', 'I', 'Profondeur']
   ];
-  $('cmds').innerHTML = CMD.map(r => r.length === 1 ? `<tr class="sec"><td colspan="3">${r[0]}</td></tr>` : `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  $('cmds').innerHTML = CMD.map(r => r.length === 1 ? `<tr class="sec"><td colspan="4">${r[0]}</td></tr>` : `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
 
+  // Sur téléphone : plein écran à l'horizontale quand le navigateur le permet
+  const wide = () => {
+    if (!Touch.on || document.fullscreenElement || !document.documentElement.requestFullscreen) return;
+    document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screenLock()).catch(() => {});
+  };
+  const screenLock = () => { const o = window.screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); };
   const start = () => {
-    Audio2.start(); Audio2.play({ k: 'ok' }); const two = opt.vs === 3;
+    Audio2.start(); Audio2.play({ k: 'ok' }); wide(); if (opt.vs === 3 && Touch.on && !Input.pads().length) { opt.vs = 1; sync(); } const two = opt.vs === 3;
     newMatch({ mode: 'local', n: opt.n, minutes: opt.min, level: two ? 1 : opt.vs, humans: two ? [0, 1] : [0], mine: two ? [0, 1] : [0], names: two ? ['Joueur 1', 'Joueur 2'] : [], kits: [opt.team, pickRival()] });
     show('play');
   };
   const toMenu = () => { Net.leave(); body.classList.remove('guest'); demo(); show('menu'); };
   const aids = () => { body.classList.toggle('noaid', !opt.aid); $('aid').textContent = opt.aid ? 'Masquer l’aide des boutons' : 'Afficher l’aide des boutons'; Audio2.mute(opt.mute); $('mute').textContent = opt.mute ? 'Remettre le son' : 'Couper le son'; };
   aids();
+  $('pauseBtn').onclick = () => pause();
+  $('hud').parentNode.addEventListener('pointerup', e => { if (replay && mode !== 'guest' && screen === 'play' && e.pointerType === 'touch' && !e.target.closest('#pauseBtn')) endReplay(); });
   const pause = () => { if (screen === 'play') show('pause'); };
   $('play').onclick = start;
   $('again').onclick = () => Net.role === 'host' ? launch() : start();
@@ -124,7 +133,7 @@
   };
   $('join').onclick = () => {
     const code = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 5) { say('Le code fait 5 lettres.'); $('code').focus(); return; }
-    const name = myName(); busy(true); say('Connexion au match…'); Net.join(code, name, { data: receive, ping: p => { lag = Math.round(p); }, fail: failed });
+    const name = myName(); wide(); busy(true); say('Connexion au match…'); Net.join(code, name, { data: receive, ping: p => { lag = Math.round(p); }, fail: failed });
   };
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('join').click(); });
   $('swap').onclick = () => { if (Net.role === 'host') { myTeam = 1 - myTeam; lobby(); } else Net.swap(); };
@@ -152,7 +161,7 @@
   function launch() {
     const people = [{ team: myTeam, name: opt.name, g: null }, ...Net.guests.map(g => ({ team: g.team, name: g.name, g }))], c = [0, 0], inn = [];
     for (const p of people) { if (c[p.team] >= opt.n) p.team = 1 - p.team; if (p.g) p.g.slot = -1; if (c[p.team] >= opt.n) continue; c[p.team]++; if (p.g) { p.g.slot = inn.length; p.g.team = p.team; p.g.taps = {}; p.g.skill = null; } else myTeam = p.team; inn.push(p); }
-    Audio2.start(); playing = true; const o = { n: opt.n, minutes: opt.min, humans: inn.map(p => p.team), names: inn.map(p => p.name), kits: [opt.team, rivalKit] };
+    Audio2.start(); wide(); playing = true; const o = { n: opt.n, minutes: opt.min, humans: inn.map(p => p.team), names: inn.map(p => p.name), kits: [opt.team, rivalKit] };
     lobby(); for (const g of Net.guests) Net.to(g, { k: 'go', ...o, you: g.slot });
     newMatch({ ...o, mode: 'host', level: Math.min(2, opt.vs), mine: [0] }); snapN = 0; show('play');
   }
@@ -236,6 +245,7 @@
     if (k && !(e.target.tagName === 'INPUT' && (k === 'left' || k === 'right'))) navigate(k);
   });
   addEventListener('blur', () => { if (mode === 'local') pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && mode === 'local') pause(); });
   addEventListener('gamepaddisconnected', () => { if (mode === 'local') pause(); });
   addEventListener('gamepadconnected', () => { body.classList.add('pad'); });
 
@@ -243,12 +253,12 @@
     [0, 1].forEach(i => { $('n' + i).textContent = kit[i].n; $('k' + i).style.background = kit[i].c; $('s' + i).textContent = m.score[i]; });
   }
   function banner(t, s = '', d = 1.6) { const b = $('banner'); b.children[0].textContent = t; b.children[1].textContent = s; b.classList.add('on'); bannerT = d; }
-  let padKey = '';
   function padHelp() {
     const c = m.ctrl[mine[0]]; $('pad').style.visibility = c ? 'visible' : 'hidden'; if (!c) return;
-    const o = m.ball.owner, sup = c.fixed && o && o.team === c.t && o.id !== c.pid;
+    const o = m.ball.owner, sup = !!(c.fixed && o && o.team === c.t && o.id !== c.pid);
     const l = Input.labels(), key = l.pass + c.attack + sup; if (key === padKey) return; padKey = key;
     const t = sup ? { pass: 'Demander', shoot: 'Reprise', lob: 'En l’air', thru: 'Profondeur' } : c.attack ? { pass: 'Passe', shoot: 'Tir', lob: 'Centre', thru: 'Profondeur' } : { pass: 'Presser', shoot: 'Tacle', lob: 'Glisser', thru: 'Gardien' };
+    Touch.label({ ...t, extra: c.attack ? 'Geste' : 'Renfort', jockey: c.attack ? 'Protéger' : 'Face à lui', sw: c.attack ? 'Appel' : 'Changer' }, c.attack, c.fixed);
     const pos = { thru: [107, 24], pass: [107, 106], lob: [42, 65], shoot: [172, 65] };
     $('pad').innerHTML = Object.keys(pos).map(k => `<div style="left:${pos[k][0]}px;top:${pos[k][1]}px"><kbd>${l[k]}</kbd>${t[k]}</div>`).join('');
   }
@@ -295,8 +305,8 @@
     playing = false; if (Net.role === 'host') lobby(); show('end');
   }
   $('toLobby').onclick = () => { demo(); show('lobby'); lobby(); };
-  function startReplay(rate) { replay = { v: ring, t: 0, rate }; $('skip').children[0].textContent = mode === 'guest' ? '' : `${Input.labels().pass} pour passer`; $('skip').style.display = 'block'; $('banner').classList.remove('on'); }
-  function stopReplay() { replay = null; ring = []; $('skip').style.display = 'none'; }
+  function startReplay(rate) { replay = { v: ring, t: 0, rate }; body.classList.add('replay'); Touch.reset(); $('skip').children[0].textContent = mode === 'guest' ? '' : Touch.on ? 'Touche pour passer' : `${Input.labels().pass} pour passer`; $('skip').style.display = 'block'; $('banner').classList.remove('on'); }
+  function stopReplay() { replay = null; ring = []; body.classList.remove('replay'); $('skip').style.display = 'none'; }
   function endReplay() { stopReplay(); acc = 0; Sim.resume(m); prev = cur = Sim.view(m); events(); if (mode === 'host') { snapN += snapN % 2; broadcast(); } }
 
   /* ---------- rendu ---------- */
@@ -377,7 +387,7 @@
   }
   function tick(dt, blind) {
     for (const k of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k); }
-    if (screen === 'menu') { const n = Input.pads().length, d = !n && matchMedia('(pointer:coarse) and (hover:none)').matches ? 'Se joue sur ordinateur, à la manette ou au clavier.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
+    if (screen === 'menu') { const n = Input.pads().length, d = !n && Touch.on ? 'Au doigt : stick à gauche, boutons à droite.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
     if (mode === 'local' && (screen === 'pause' || screen === 'help')) { paint(); return; }
     time += dt; hype *= Math.exp(-dt * 0.7); Audio2.crowd(mode !== 'demo' && screen === 'play' ? 0.035 + hype * 0.3 : 0);
     if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').classList.remove('on');

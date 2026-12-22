@@ -29,10 +29,10 @@ const Voxel = (() => {
   }
   const DIG = { 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 5: [7, 4, 7, 1, 7], 7: [7, 1, 1, 2, 2], 9: [7, 5, 7, 1, 7] }; // chiffres 3 x 5
 
-  function build(scene, m) {
+  function build(scene, m, { lite = false, half = true } = {}) {
     const root = grp(scene), R = seeded(1234), hx = m.L / 2, hz = m.W / 2, M4 = new T.Matrix4();
     scene.background = new T.Color('#86d3f7'); scene.fog = new T.Fog('#a9e0f7', 60, 150);
-    root.add(new T.HemisphereLight('#dff2ff', '#7a8f5a', 1.75)); sun(root, m, '#fff0cf', 2.9, [-17, 25, 14]);
+    root.add(new T.HemisphereLight('#dff2ff', '#7a8f5a', 1.75)); const light = sun(root, m, '#fff0cf', 2.9, [-17, 25, 14]); if (lite) light.shadow.mapSize.set(1024, 1024);
     const V = new T.MeshLambertMaterial({ vertexColors: true });
     const cubes = (list, s, cast = true) => { // list : [x, y, z, couleur, échelle]
       const im = new T.InstancedMesh(box(1, 1, 1), new T.MeshLambertMaterial({ color: '#fff' }), list.length), sv = s.length ? s : [s, s, s];
@@ -62,7 +62,7 @@ const Voxel = (() => {
     const fans = []; const SH = ['#ff4d43', '#ff4d43', '#2d6df6', '#2d6df6', '#ffffff', '#ffd046', '#1f2a44', '#ff8fc0'];
     for (let k = 0; k < 16; k++) {
       const v = new Vox(), sk = SKIN[k % 6], h = HAIR[(k * 5) % 6], c = SH[k % 8], up = k % 3 === 0; v.fill(-2, 0, -1, 4, 4, 3, c).fill(-1, 4, -1, 3, 3, 3, sk).fill(-1, 6, -1, 3, 2, 3, k % 4 === 1 ? c : h).set(-1, 5, 1, '#1b1b22').set(1, 5, 1, '#1b1b22'); if (up) v.fill(-3, 3, 0, 1, 4, 1, c).fill(2, 3, 0, 1, 4, 1, c).set(-3, 7, 0, sk).set(2, 7, 0, sk); else v.fill(-3, 1, 0, 1, 3, 1, c).fill(2, 1, 0, 1, 3, 1, c);
-      const mine = seats.filter((_, i) => (i * 7 + (i >> 3)) % 17 === k), im = new T.InstancedMesh(v.geo(0.13, 0, -0.18, 0, R), V, mine.length); mine.forEach((q, i) => im.setMatrixAt(i, M4.makeRotationY(q[3]).setPosition(q[0], q[1], q[2]))); im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; root.add(im); fans.push(im);
+      const mine = seats.filter((_, i) => (i * 7 + (i >> 3)) % 17 === k), im = new T.InstancedMesh(v.geo(0.13, 0, -0.18, 0, R), V, mine.length); mine.forEach((q, i) => im.setMatrixAt(i, M4.makeRotationY(q[3]).setPosition(q[0], q[1], q[2]))); im.castShadow = !lite; im.receiveShadow = !lite; im.frustumCulled = false; root.add(im); fans.push(im);
     }
     // Paysage en gros cubes : collines, arbres, nuages, montgolfière
     const land = []; for (let x = -46; x < 46; x += 2) for (let z = 0; z < 9; z++) { const h = Math.round(2 + z * 0.8 + Math.sin(x * 0.13) * 2.4 + Math.cos(x * 0.07 + z) * 2); land.push([x, h / 2 * 2 - 6, -hz - 14 - z * 2, ['#6dbd4e', '#62b047', '#79c85a'][Math.floor(R() * 3)]]); }
@@ -94,7 +94,7 @@ const Voxel = (() => {
     const ball = grp(scene); ball.add(mesh(bv.geo(0.066, -0.033, -0.033, -0.033, R, 0.02), V));
 
     // Flou de miniature : net au centre de l'image, doux en haut et en bas
-    const rt = new T.WebGLRenderTarget(4, 4, { samples: 4, type: T.HalfFloatType }), qs = new T.Scene(), oc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), sz = new T.Vector2();
+    const rt = new T.WebGLRenderTarget(4, 4, { samples: lite ? 2 : 4, type: half ? T.HalfFloatType : T.UnsignedByteType }), qs = new T.Scene(), oc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), sz = new T.Vector2();
     const pm = new T.ShaderMaterial({ depthTest: false, uniforms: { t: { value: rt.texture }, res: { value: new T.Vector2() } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: `uniform sampler2D t;uniform vec2 res;varying vec2 u;
       void main(){float d=smoothstep(.33,.62,abs(u.y-.45));vec3 c=texture2D(t,u).rgb;float w=1.;for(int i=1;i<22;i++){float f=float(i),a=f*2.39996,r=sqrt(f/22.)*d*9.*res.y/720.;c+=min(texture2D(t,u+vec2(cos(a),sin(a))*r/res).rgb,vec3(1.5));w+=1.;}c/=w;
       float l=dot(c,vec3(.25,.6,.15));c=mix(vec3(l),c,1.12);c=mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c,1.);}` });

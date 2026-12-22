@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Cage, foot à 3 contre 3 et 5 contre 5</title>
-<meta name="claude:search" content="Jeu de foot arcade en 3D, de 3 contre 3 à 5 contre 5 dans une cage avec rebonds, à la manette ou au clavier sur ordinateur. Seul contre l'ordinateur, à deux sur le même écran, ou en ligne jusqu'à dix avec un code. Tout est en voxel, petits cubes et flou de maquette. Soccer game, street football, futsal.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="Jeu de foot arcade en 3D, de 3 contre 3 à 5 contre 5 dans une cage avec rebonds, à la manette ou au clavier sur ordinateur, au doigt sur téléphone. Seul contre l'ordinateur, à deux sur le même écran, ou en ligne jusqu'à dix avec un code. Tout est en voxel, petits cubes et flou de maquette. Soccer game, street football, futsal.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -21,6 +21,14 @@
   <div id="banner" role="status"><strong></strong><span></span></div>
   <div id="skip">Ralenti<span></span></div>
 </div>
+
+<div id="touch" aria-hidden="true">
+  <div id="stick"><i></i><b id="knob"></b></div>
+  <button tabindex="-1" data-b="thru"><span>Profondeur</span></button><button tabindex="-1" data-b="lob"><span>Centre</span></button><button tabindex="-1" data-b="shoot"><span>Tir</span></button><button tabindex="-1" data-b="pass"><span>Passe</span></button>
+  <button tabindex="-1" data-b="extra"><span>Geste</span></button><button tabindex="-1" data-b="jockey"><span>Protéger</span></button><button tabindex="-1" data-b="sw"><span>Appel</span></button>
+</div>
+<button id="pauseBtn" tabindex="-1" aria-label="Pause"><i></i><i></i></button>
+<div id="rotate">Tourne ton téléphone pour mieux voir le terrain</div>
 
 <main id="menu" class="panel">
   <h1>Cage</h1>
@@ -43,7 +51,7 @@
 
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
-  <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th></tr></thead><tbody id="cmds"></tbody></table></div>
+  <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -84,6 +92,7 @@
 <script src="js/kit3d.js"></script>
 <script src="js/voxel.js"></script>
 <script src="js/audio.js"></script>
+<script src="js/touch.js"></script>
 <script src="js/input.js"></script>
 <script src="js/peerjs.min.js"></script>
 <script src="js/net.js"></script>

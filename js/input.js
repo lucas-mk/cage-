@@ -22,7 +22,7 @@ const Input = (() => {
     const rx = g.axes[2] || 0, ry = g.axes[3] || 0, m = Math.hypot(rx, ry), was = last[g.index];
     if (m > 0.7 && !was) i.skill = { x: rx / m, z: ry / m };
     last[g.index] = m > (was ? 0.4 : 0.7);
-    if (l > 0.3 || m > 0.5 || g.buttons.some(q => q.pressed)) used = 'pad';
+    if (l > 0.3 || m > 0.5 || g.buttons.some(q => q.pressed)) { used = 'pad'; if (Touch.on) Touch.off(); }
     return i;
   }
   function readKeys(face) {
@@ -37,7 +37,7 @@ const Input = (() => {
   const merge = (a, b) => { const o = { ...a }; for (const k in b) if (k === 'mx' || k === 'mz') o[k] = Math.abs(b[k]) > Math.abs(a[k]) ? b[k] : a[k]; else o[k] = a[k] || b[k]; return o; };
   // Seul : tout pilote le joueur 1. À deux : une manette chacun, ou clavier + manette.
   function match(two, face) {
-    const p = pads(), kb = readKeys(face), g = p.map(readPad);
+    const p = pads(), t = Touch.read(face), kb = merge(readKeys(face), t), g = p.map(readPad);
     if (!two) return [g.reduce(merge, kb), null];
     return g.length > 1 ? [merge(g[0], kb), g[1]] : [kb, g[0] || Sim.emptyInput()];
   }

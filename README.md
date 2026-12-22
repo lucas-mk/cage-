@@ -7,4 +7,5 @@ En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le co
 - `js/voxel.js` : décor et joueurs, `js/kit3d.js` : outils 3D et animation
 - `js/net.js` : liaison entre navigateurs (WebRTC via PeerJS), l'hôte fait tourner le match
 - `js/main.js` : écrans, caméra, ralenti, salon, synchronisation ; `js/input.js` : manettes et clavier ; `js/audio.js` : sons
+- `js/main.js` : écrans, caméra, ralenti, salon, synchronisation ; `js/touch.js` : stick et boutons tactiles, sur téléphone et tablette
 - Après une modification : `node build-fichier.js` régénère `cage.html`
