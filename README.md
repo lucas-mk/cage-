@@ -2,6 +2,8 @@
 
 Ouvrir `cage.html` dans Chrome, Edge ou Firefox sur ordinateur, brancher la manette, appuyer sur un bouton.
 Sur téléphone ou tablette, les commandes tactiles s’affichent toutes seules.
+Super frappe : la jauge sous le score se remplit avec les beaux gestes ; pleine, maintenir Tir à fond.
+Tournoi : deux demi-finales et une finale, seul, à deux ou en ligne ; les matchs sans humain sont simulés.
 En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le code aux autres.
 
 - `js/sim.js` : règles, physique, ordinateur (sans rendu, tourne sous Node)

@@ -42,7 +42,7 @@
   <div class="row"><h2>Durée</h2><div class="opts" id="o-min"></div></div>
   <div class="row"><h2>Terrain</h2><div class="opts" id="o-place"></div></div>
   <div class="row"><h2>Ton équipe</h2><div class="opts teams" id="o-team"></div></div>
-  <div class="go"><button class="play" id="play">Jouer</button><button id="toOnline">Jouer en ligne</button><button data-open="perso">Mon personnage</button><button data-open="help">Commandes</button></div>
+  <div class="go"><button class="play" id="play">Jouer</button><button id="toCup">Tournoi</button><button id="toOnline">Jouer en ligne</button><button data-open="perso">Mon personnage</button><button data-open="help">Commandes</button></div>
 </main>
 
 <section id="perso" class="panel">
@@ -88,13 +88,23 @@
   <h1>Salon</h1>
   <div class="codeline"><strong id="lobbyCode"></strong><button id="copy">Copier l’invitation</button></div>
   <p id="lobbyHint"></p>
-  <div class="hostonly row"><h2>Joueurs</h2><div class="opts" id="l-n"></div></div>
-  <div class="hostonly row"><h2>Durée</h2><div class="opts" id="l-min"></div></div>
-  <div class="hostonly row"><h2>Terrain</h2><div class="opts" id="l-place"></div></div>
-  <div class="hostonly row"><h2>Ordinateur</h2><div class="opts" id="l-lv"></div></div>
-  <div class="sides"><div><h2 id="side0">Rouges</h2><ul id="roster0"></ul></div><div><h2 id="side1">Adversaires</h2><ul id="roster1"></ul></div></div>
+  <div class="settings hostonly">
+  <div class="row"><h2>Joueurs</h2><div class="opts" id="l-n"></div></div>
+  <div class="row"><h2>Formule</h2><div class="opts" id="l-cup"></div></div>
+  <div class="row"><h2>Durée</h2><div class="opts" id="l-min"></div></div>
+  <div class="row"><h2>Terrain</h2><div class="opts" id="l-place"></div></div>
+  <div class="row"><h2>Ordinateur</h2><div class="opts" id="l-lv"></div></div>
+  </div>
+  <div class="sides"><div><h2 id="side0">Rouges</h2><ul id="roster0"></ul></div><div><h2 id="side1">Adversaires</h2><ul id="roster1"></ul></div><div><h2 id="side2"></h2><ul id="roster2"></ul></div><div><h2 id="side3"></h2><ul id="roster3"></ul></div></div>
   <p id="lobbyMsg" role="status"></p>
   <div class="go"><button class="play hostonly" id="launch">Lancer le match</button><button id="swap">Changer d’équipe</button><button id="leave">Quitter</button></div>
+</section>
+
+<section id="cup" class="panel wide">
+  <h1 id="cupTitle">Tournoi</h1>
+  <p id="cupMsg" role="status"></p>
+  <div id="bracket"></div>
+  <div class="go"><button class="play" id="cupGo"></button><button id="cupQuit">Quitter</button></div>
 </section>
 
 <section id="end" class="panel mid">

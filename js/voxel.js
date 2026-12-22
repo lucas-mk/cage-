@@ -196,7 +196,16 @@ const Voxel = (() => {
       float l=dot(c,vec3(.25,.6,.15));c=mix(vec3(l),c,1.12);c=mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c,1.);}` });
     qs.add(new T.Mesh(new T.PlaneGeometry(2, 2), pm));
     const post_ = (r, s, cam) => { r.getDrawingBufferSize(sz); if (rt.width !== sz.x || rt.height !== sz.y) { rt.setSize(sz.x, sz.y); pm.uniforms.res.value.copy(sz); } r.setRenderTarget(rt); r.render(s, cam); r.setRenderTarget(null); r.render(qs, oc); };
-    let last = 0; return { ball, player, pose, smash, flame, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
+    // Coupe et confettis de la remise des prix
+    const trophy = to => {
+      const v = new Vox(), Y = '#ffc928', O = '#e89b12'; v.fill(-2, 0, -2, 5, 1, 5, '#5b3b2c').fill(-1, 1, -1, 3, 1, 3, O).fill(0, 2, 0, 1, 2, 1, Y).fill(-1, 4, -1, 3, 1, 3, O).fill(-2, 5, -2, 5, 3, 5, (x, y, z) => x % 4 && z % 4 && y === 2 ? O : Y);
+      for (const s of [-1, 1]) v.fill(s * 3, 7, 0, 1, 1, 1, Y).fill(s * 4, 6, 0, 1, 2, 1, Y).fill(s * 3, 5, 0, 1, 1, 1, Y); return to.add(mesh(v.geo(0.085, -0.04, 0, -0.04, R), V)) && to.children[to.children.length - 1];
+    };
+    const confetti = to => {
+      const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
+      im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
+    };
+    let last = 0; return { ball, player, trophy, confetti, pose, smash, flame, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
   }
   return { build };
 })();

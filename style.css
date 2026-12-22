@@ -146,3 +146,18 @@ body.touch[data-screen=play] #emoPanel{display:grid;grid-template-columns:repeat
 body.touch #skip{right:126px}
 @media(max-height:480px){#perso{width:min(520px,62%);padding-left:calc(18px + env(safe-area-inset-left));justify-content:flex-start}#perso h1{font-size:28px}#perso input{min-height:38px}.dots button,.num button{width:38px}#menu .go,#perso .go{position:sticky;bottom:-12px;background:var(--bg);padding:8px 0;margin:0;gap:8px}#menu .go{flex-wrap:nowrap}#menu .go button{flex:1 1 0;font-size:13px;padding:4px 5px}#menu .go .play{flex:1.5 1 0;font-size:23px}}
 @media(orientation:portrait) and (max-width:700px){#perso{width:100%;border:0;top:auto;max-height:64%;justify-content:flex-start}#perso h1{font-size:32px}#perso .go{position:sticky;bottom:-14px;background:var(--bg);padding:8px 0}body.touch #skip{right:12px}}
+/* Tournoi */
+body[data-screen=cup] #cup{display:flex;flex-direction:column}
+#bracket{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}.tie{border:3px solid var(--line);padding:12px}.tie.now{border-color:var(--on)}.tie h2{margin-bottom:8px}.tie.now h2{color:var(--on)}
+.side{display:flex;align-items:center;gap:10px;min-height:46px;color:var(--soft)}.side i{width:14px;height:30px;background:var(--line);flex:none}.side b{flex:1;line-height:1.15}.side small{display:block;font-weight:500;font-size:13px}.side strong{font:var(--up) 26px/1 var(--font)}.side.won{color:var(--ink)}.side.won strong{color:var(--on)}
+#cup.final{top:auto;bottom:16px;transform:translateX(-50%);width:min(640px,94vw);padding:16px 24px;gap:8px}#cup.final #bracket{display:none}#cup.final h1{font-size:40px}
+.sides:has(>:nth-child(3):not([hidden])){grid-template-columns:repeat(4,1fr)}
+body.watch #touch,body.watch #emoBtn{display:none!important}
+#cupMsg:empty{display:none}
+@media(max-width:700px){#bracket{grid-template-columns:1fr;gap:8px}.tie{padding:8px 12px}.side{min-height:38px}.sides:has(>:nth-child(3):not([hidden])){grid-template-columns:1fr 1fr}}
+@media(max-height:480px){.tie{padding:6px 10px}.side{min-height:38px}#cup.final{bottom:6px}#cup.final h1{font-size:28px}}
+.settings{display:grid;gap:9px}#lobby .go{position:sticky;bottom:-26px;background:var(--bg);padding:10px 0;margin-bottom:-10px}
+@media(min-width:701px){.settings{grid-template-columns:1fr 1fr;gap:10px 24px}.settings .row{grid-template-columns:80px minmax(0,1fr)}.settings button{padding:8px 10px;font-size:15px}}
+@media(min-height:481px){#menu .go button:not(.play){flex:1 1 40%}}
+@media(max-height:480px){#menu .go button:not(.play){font-size:12px;padding:4px 2px}}
+@media(max-width:700px) and (orientation:portrait){#menu{max-height:92%}#menu .go{gap:8px}#menu .go button{min-height:40px}#menu .go .play{min-height:50px}#lobby .go .play{flex:1 0 100%;padding:8px}#lobby .go button{flex:1}#lobbyCode{font-size:46px}}
