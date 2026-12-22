@@ -1,0 +1,422 @@
+(() => {
+  const $ = id => document.getElementById(id), clamp = Sim.clamp, body = document.body;
+  const TEAMS = [
+    { n: 'Belleville', c: '#e5342f', s: '#ffffff' }, { n: 'Les Docks', c: '#1f4fd8', s: '#ffffff' },
+    { n: 'La Plaine', c: '#f7f5ee', s: '#1b1b2a' }, { n: 'La Gare', c: '#23212e', s: '#ff5a36' },
+    { n: 'Mistral', c: '#7b35d6', s: '#ffe14d' }, { n: 'Vieux-Port', c: '#5fc8f2', s: '#14234f' }
+  ];
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, aid: true, mute: false, name: '' }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
+  const save = () => { try { localStorage.setItem('cage-options', JSON.stringify(opt)); } catch (e) { /* stockage indisponible */ } };
+
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); }
+  catch (e) { $('device').textContent = 'Ce navigateur bloque la 3D (WebGL). Active l’accélération matérielle dans ses réglages, puis recharge la page.'; $('play').disabled = true; return; }
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  let ratio = Math.min(devicePixelRatio || 1, 2);
+  const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 220);
+  // mode : demo (derrière les menus), local, host (en ligne, le match tourne ici), guest (en ligne, le match tourne chez l'hôte)
+  let mode = 'demo', scene, st, actors = [], marks = [], tags = [], m, kit, names = [], mine = [], prev, cur, ring = [], replay = null;
+  let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, bannerT = 0;
+  const look = new THREE.Vector3(), eye = new THREE.Vector3(0, 9, 30), v3 = new THREE.Vector3();
+  const online = () => mode === 'host' || mode === 'guest';
+
+  function pickRival() {
+    const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), a = rgb(TEAMS[opt.team].c);
+    const ok = TEAMS.map((_, i) => i).filter(i => i !== opt.team && Math.hypot(...rgb(TEAMS[i].c).map((v, k) => v - a[k])) > 170);
+    return ok[Math.floor(Math.random() * ok.length)];
+  }
+  // o : humains (équipe de chacun), noms, couleurs, et « mine », les manettes de cet écran
+  function newMatch(o) {
+    mode = o.mode; kit = o.kits.map(i => TEAMS[i]); names = o.names || []; mine = o.mine || [];
+    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans });
+    ring = []; replay = null; acc = 0; says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
+  }
+  const demo = () => newMatch({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()] });
+  const paint = () => st.post(renderer, scene, cam);
+  function dress() {
+    if (st) st.dispose();
+    if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const k of [].concat(o.material || [])) { if (k.map) k.map.dispose(); k.dispose(); } if (o.shadow && o.shadow.map) o.shadow.map.dispose(); if (o.isInstancedMesh) o.dispose(); });
+    scene = new THREE.Scene(); st = Voxel.build(scene, m);
+    actors = m.players.map(p => st.player(p.team, kit[p.team], p.gk ? 0 : p.slot + 1, p.gk, p.num));
+    const T = THREE, flat = (g, c, y) => { const r = new T.Mesh(g, new T.MeshBasicMaterial({ color: c })); r.rotation.x = -Math.PI / 2; r.position.y = y; return r; };
+    marks = m.ctrl.map((c, i) => {
+      const me = mine.indexOf(i), g = new T.Group(), w = me >= 0;
+      g.add(flat(new T.RingGeometry(w ? 0.5 : 0.56, w ? 0.76 : 0.7, 4, 1, Math.PI / 4), '#16264a', 0.055), flat(new T.RingGeometry(w ? 0.55 : 0.6, w ? 0.71 : 0.66, 4, 1, Math.PI / 4), me === 0 ? '#ffd046' : me === 1 ? '#39e0ff' : kit[c.t].c, 0.065));
+      g.visible = false; scene.add(g); return g;
+    });
+    $('tags').textContent = '';
+    tags = m.ctrl.map((c, i) => { const e = document.createElement('div'); e.className = 'tag' + (mine.includes(i) ? '' : ' other'); e.innerHTML = '<span></span><div class="pow"><i></i></div><div class="sta"><i></i></div>'; e.style.display = 'none'; $('tags').append(e); return e; });
+  }
+
+  /* ---------- interface ---------- */
+  function show(s) {
+    screen = s; body.dataset.screen = s; size();
+    const f = { menu: 'play', pause: 'resume', help: 'closeHelp', end: Net.role === 'guest' ? 'toMenu' : 'again', online: 'create', lobby: Net.role === 'guest' ? 'swap' : 'launch' }[s];
+    if (f) $(f).focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
+  }
+  const syncs = [], sync = () => syncs.forEach(f => f());
+  function choices(id, list, key, after, get = () => opt[key]) {
+    const el = $(id);
+    el.innerHTML = list.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('');
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; opt[key] = +b.dataset.v; sync(); save(); Audio2.play({ k: 'ui' }); after(); });
+    syncs.push(() => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === get())));
+  }
+  const NS = [[3, '3 contre 3'], [4, '4 contre 4'], [5, '5 contre 5']], MINS = [[2, '2 min'], [3, '3 min'], [5, '5 min']], LV = [[0, 'Facile'], [1, 'Normal'], [2, 'Difficile']];
+  choices('o-n', NS, 'n', demo); choices('l-n', NS, 'n', () => lobby());
+  choices('o-vs', [...LV, [3, '2 joueurs']], 'vs', () => {}); choices('l-lv', LV, 'vs', () => lobby(), () => Math.min(2, opt.vs));
+  choices('o-min', MINS, 'min', () => {}); choices('l-min', MINS, 'min', () => lobby());
+  choices('o-team', TEAMS.map((t, i) => [i, `<i style="background:linear-gradient(115deg,${t.c} 62%,${t.s} 62%)"></i>`]), 'team', demo);
+  $('o-team').querySelectorAll('button').forEach((b, i) => b.setAttribute('aria-label', TEAMS[i].n));
+  $('o-team').insertAdjacentHTML('beforeend', '<span id="teamName"></span>');
+  syncs.push(() => { $('teamName').textContent = TEAMS[opt.team].n; }); sync();
+
+  const CMD = [
+    ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj'], ['Pause', 'Options / Menu', 'Échap'],
+    ['Avec le ballon'], ['Passe au sol (maintenir pour viser plus loin)', '✕ / A', 'J'], ['Tir (maintenir pour la puissance)', '○ / B', 'K'], ['Passe lobée, centre', '□ / X', 'L'], ['Passe en profondeur', '△ / Y', 'I'],
+    ['Frappe enroulée', 'R1 / RB + tir', 'U + K'], ['Passe appuyée', 'R1 / RB + passe', 'U + J'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K'], ['Une-deux', 'L1 / LB + passe', 'Espace + J'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace'],
+    ['Protéger le ballon', 'L2 / LT', 'O'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction'], ['Feinte de frappe', 'Tir puis passe', 'K puis J'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir'],
+    ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace'], ['Presser le porteur (maintenir)', '✕ / A', 'J'], ['Tacle debout', '○ / B', 'K'], ['Tacle glissé', '□ / X', 'L'], ['Faire sortir le gardien (maintenir)', '△ / Y', 'I'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U'], ['Se placer face au porteur', 'L2 / LT', 'O'],
+    ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L'], ['Demander le ballon en profondeur', '△ / Y', 'I']
+  ];
+  $('cmds').innerHTML = CMD.map(r => r.length === 1 ? `<tr class="sec"><td colspan="3">${r[0]}</td></tr>` : `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+
+  const start = () => {
+    Audio2.start(); Audio2.play({ k: 'ok' }); const two = opt.vs === 3;
+    newMatch({ mode: 'local', n: opt.n, minutes: opt.min, level: two ? 1 : opt.vs, humans: two ? [0, 1] : [0], mine: two ? [0, 1] : [0], names: two ? ['Joueur 1', 'Joueur 2'] : [], kits: [opt.team, pickRival()] });
+    show('play');
+  };
+  const toMenu = () => { Net.leave(); body.classList.remove('guest'); demo(); show('menu'); };
+  const aids = () => { body.classList.toggle('noaid', !opt.aid); $('aid').textContent = opt.aid ? 'Masquer l’aide des boutons' : 'Afficher l’aide des boutons'; Audio2.mute(opt.mute); $('mute').textContent = opt.mute ? 'Remettre le son' : 'Couper le son'; };
+  aids();
+  const pause = () => { if (screen === 'play') show('pause'); };
+  $('play').onclick = start;
+  $('again').onclick = () => Net.role === 'host' ? launch() : start();
+  $('resume').onclick = () => show('play');
+  $('quit').onclick = $('toMenu').onclick = toMenu;
+  $('aid').onclick = () => { opt.aid = !opt.aid; save(); aids(); };
+  $('mute').onclick = () => { opt.mute = !opt.mute; save(); aids(); };
+  document.querySelectorAll('[data-open=help]').forEach(b => b.onclick = () => { back = screen; show('help'); });
+  $('closeHelp').onclick = () => show(back);
+  addEventListener('pointerdown', () => { Audio2.start(); body.classList.remove('pad'); });
+
+  /* ---------- salon en ligne ---------- */
+  const embedded = window !== window.top;
+  let myTeam = 0, playing = false, rivalKit = 1, room = null;
+  const say = t => { $(screen === 'lobby' ? 'lobbyMsg' : 'netMsg').textContent = t; };
+  const myName = () => { opt.name = Net.cleanName($('pname').value); save(); return opt.name; };
+  $('pname').value = opt.name;
+  $('toOnline').onclick = () => {
+    show('online'); say('');
+    if (embedded) { say('Le jeu en ligne est bloqué dans cette page. Ouvre le fichier cage.html dans ton navigateur.'); $('create').disabled = $('join').disabled = true; $('netBack').focus(); }
+  };
+  $('netBack').onclick = toMenu; $('leave').onclick = toMenu;
+  const busy = v => { $('create').disabled = $('join').disabled = v; };
+  const failed = t => { busy(false); body.classList.remove('guest'); if (mode !== 'demo') demo(); show('online'); say(t); };
+  $('create').onclick = () => {
+    myName(); busy(true); say('Création du match…'); myTeam = 0; playing = false; rivalKit = pickRival();
+    Net.host({
+      open() { busy(false); body.classList.remove('guest'); if (screen === 'online') { show('lobby'); say(''); } lobby(); },
+      joined(g) { const c = counts(); g.team = c[1] < c[0] ? 1 : 0; Audio2.play({ k: 'ok' }); lobby(); },
+      left(g) { if (g.slot >= 0 && m.ctrl[g.slot] && mode === 'host') { m.ctrl[g.slot] = null; banner('', g.name + ' a quitté le match', 2); } lobby(); },
+      swap(g) { if (!playing) { g.team = 1 - g.team; lobby(); } }, fail: failed
+    });
+  };
+  $('join').onclick = () => {
+    const code = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 5) { say('Le code fait 5 lettres.'); $('code').focus(); return; }
+    const name = myName(); busy(true); say('Connexion au match…'); Net.join(code, name, { data: receive, ping: p => { lag = Math.round(p); }, fail: failed });
+  };
+  $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('join').click(); });
+  $('swap').onclick = () => { if (Net.role === 'host') { myTeam = 1 - myTeam; lobby(); } else Net.swap(); };
+  $('launch').onclick = () => launch();
+  $('copy').onclick = () => {
+    const web = /^https?:$/.test(location.protocol), t = web ? `${location.origin}${location.pathname}#${Net.code}` : `Rejoins mon match sur Cage : ouvre le jeu, « Jouer en ligne », code ${Net.code}`;
+    navigator.clipboard.writeText(t).then(() => say('Invitation copiée, colle-la à tes amis.'), () => say('La copie est bloquée ici, donne-leur le code ' + Net.code + '.'));
+  };
+  const counts = () => { const c = [0, 0]; c[myTeam]++; for (const g of Net.guests) if (g.slot !== -2) c[g.team]++; return c; };
+  // L'hôte décrit le salon, l'envoie à chaque invité et l'affiche
+  function lobby() {
+    if (Net.role !== 'host') return;
+    room = { k: 'l', n: opt.n, min: opt.min, lv: Math.min(2, opt.vs), kits: [opt.team, rivalKit], playing, list: [{ name: opt.name, team: myTeam }, ...Net.guests.map(g => ({ name: g.name, team: g.team }))] };
+    Net.guests.forEach((g, i) => Net.to(g, { ...room, you: i + 1 })); drawLobby(0);
+  }
+  function drawLobby(you) {
+    $('lobbyCode').textContent = Net.code;
+    $('lobbyHint').textContent = Net.role === 'host' ? 'Donne ce code à tes amis, jusqu’à 9. L’ordinateur joue les places vides. Seul dans ton équipe, tu diriges tout le monde ; à plusieurs, chacun garde son joueur.'
+      : `${room.n} contre ${room.n}, ${room.min} minutes. ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte lance le match quand tout le monde est là.'}`;
+    for (const t of [0, 1]) {
+      const T = TEAMS[room.kits[t]] || TEAMS[t]; $('side' + t).textContent = T.n; $('side' + t).style.setProperty('--k', T.c); const u = $('roster' + t); u.textContent = '';
+      room.list.forEach((p, i) => { if (p.team !== t) return; const l = document.createElement('li'); l.textContent = p.name; if (i === you) l.className = 'me'; if (!i) { const s = document.createElement('small'); s.textContent = 'hôte'; l.append(s); } u.append(l); });
+    }
+  }
+  function launch() {
+    const people = [{ team: myTeam, name: opt.name, g: null }, ...Net.guests.map(g => ({ team: g.team, name: g.name, g }))], c = [0, 0], inn = [];
+    for (const p of people) { if (c[p.team] >= opt.n) p.team = 1 - p.team; if (p.g) p.g.slot = -1; if (c[p.team] >= opt.n) continue; c[p.team]++; if (p.g) { p.g.slot = inn.length; p.g.team = p.team; p.g.taps = {}; p.g.skill = null; } else myTeam = p.team; inn.push(p); }
+    Audio2.start(); playing = true; const o = { n: opt.n, minutes: opt.min, humans: inn.map(p => p.team), names: inn.map(p => p.name), kits: [opt.team, rivalKit] };
+    lobby(); for (const g of Net.guests) Net.to(g, { k: 'go', ...o, you: g.slot });
+    newMatch({ ...o, mode: 'host', level: Math.min(2, opt.vs), mine: [0] }); snapN = 0; show('play');
+  }
+
+  /* ---------- synchronisation ---------- */
+  const q2 = v => Math.round(v * 100) / 100, q3 = v => Math.round(v * 1000) / 1000;
+  let snapN = 0, evq = [], buf = [], skew = null, lag = 0, sent = [], off = { x: 0, z: 0 }, lastS = null, gacc = 0;
+  function broadcast() {
+    if (snapN++ % 2) return; // 30 photos par seconde
+    const v = cur, b = m.ball;
+    const s = { k: 's', n: snapN, w: Math.round(performance.now()), ph: m.phase, pt: q2(m.pt), sc: m.score, tm: q2(m.time), g: m.gold ? 1 : 0, b: [q2(b.x), q2(b.y), q2(b.z)], ow: b.owner ? b.owner.id : -1, tg: b.target ? b.target.id : -1,
+      p: v.p.map((p, i) => [q2(p.x), q2(p.y), q2(p.z), q2(p.h), q2(p.v), q2(p.ph), p.a || 0, q2(p.t), p.d, q2(m.players[i].stam)]),
+      c: m.ctrl.map((c, i) => { if (!c) return 0; const p = m.players[c.pid], g = Net.guests.find(q => q.slot === i); return [c.pid, c.attack ? 1 : 0, c.charge ? c.charge.k : 0, c.charge ? q2(c.charge.t) : 0, g ? g.seq : 0, q3(p.vx), q3(p.vz), c.press ? 1 : 0]; }),
+      e: evq };
+    if (m.phase === 'goal') s.ls = m.lastScorer; if (m.phase === 'over') s.st = m.stats;
+    evq = []; Net.all(s);
+  }
+  function receive(d) {
+    if (d.k === 'l' && Array.isArray(d.list)) {
+      room = { ...d, list: d.list.slice(0, 10).map(p => ({ name: Net.cleanName(p.name), team: p.team ? 1 : 0 })) }; busy(false); body.classList.add('guest');
+      if (screen === 'online') { show('lobby'); say(''); } drawLobby(d.you);
+    } else if (d.k === 'go') {
+      const hum = d.humans.slice(0, 10).map(t => t ? 1 : 0); buf = []; sent = []; skew = null; off = { x: 0, z: 0 }; lastS = null; gacc = 0;
+      newMatch({ mode: 'guest', n: clamp(d.n | 0, 3, 5), minutes: +d.minutes || 3, level: 1, humans: hum, names: d.names.map(Net.cleanName), kits: d.kits.map(i => TEAMS[i] ? i : 0), mine: d.you >= 0 ? [d.you] : [] });
+      if (['lobby', 'end', 'online'].includes(screen)) show('play'); if (d.you < 0) banner('', 'Équipes complètes, tu regardes ce match', 3);
+    } else if (d.k === 's' && mode === 'guest' && d.p.length === m.players.length) {
+      if (Array.isArray(d.e)) for (const e of d.e) m.ev.push(e);
+      if (lastS && d.n < lastS.n) { events(d); return; }
+      const now = performance.now(), sk = now - d.w; skew = skew === null ? sk : Math.min(skew + 0.05, sk); lastS = d;
+      m.phase = d.ph; m.pt = d.pt; m.score = [d.sc[0] | 0, d.sc[1] | 0]; m.time = +d.tm; m.gold = !!d.g; if (d.ls) { m.lastScorer = { team: d.ls.team ? 1 : 0, num: d.ls.num | 0, own: !!d.ls.own, id: clamp(d.ls.id | 0, 0, m.players.length - 1) }; m.goalTeam = m.lastScorer.team; } if (d.st) m.stats = d.st.map(o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, +v || 0])));
+      m.ball.owner = m.players[d.ow] || null; m.ball.target = m.players[d.tg] || null;
+      d.c.forEach((c, i) => { if (!c) { m.ctrl[i] = null; return; } const q = m.ctrl[i]; if (!q || !m.players[c[0]]) return; q.pid = c[0]; q.attack = !!c[1]; q.charge = c[2] ? { k: c[2], t: c[3] } : null; q.press = !!c[7]; });
+      d.p.forEach((p, i) => { m.players[i].stam = +p[9]; });
+      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2] }, p: d.p.map(p => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8] })) };
+      buf.push(v); if (buf.length > 40) buf.shift();
+      if (d.ph === 'play' || (d.ph === 'goal' && d.pt < 0.7)) { ring.push(v); if (ring.length > 125) ring.shift(); } else if (d.ph === 'kickoff') { ring = []; if (replay) stopReplay(); }
+      events();
+    }
+  }
+  // Vue de l'invité : photos interpolées, avec son propre joueur anticipé pour effacer le délai
+  function guestView(dt) {
+    if (!buf.length) return cur;
+    const t = performance.now() - skew - 70; let i = buf.length - 1; while (i > 0 && buf[i].w > t) i--;
+    const a = buf[i], b = buf[i + 1], v = b ? blend(a, b, clamp((t - a.w) / (b.w - a.w || 1), 0, 1)) : a;
+    const c = m.ctrl[mine[0]]; if (!c) return v;
+    const me = v.p[c.pid], raw = lastS.p[c.pid], sc = lastS.c[mine[0]]; let tx = 0, tz = 0;
+    if (sc && !raw[6] && m.phase === 'play' && m.ball.target !== m.players[c.pid] && !c.press && screen === 'play') {
+      const q = { x: raw[0], z: raw[2], vx: sc[5], vz: sc[6], ball: lastS.ow === c.pid }; for (const s of sent) if (s.n > sc[4]) Sim.glide(q, s.i, raw[9]);
+      tx = clamp(q.x, -m.L / 2 + 0.3, m.L / 2 - 0.3) - me.x; tz = clamp(q.z, -m.W / 2 + 0.3, m.W / 2 - 0.3) - me.z;
+      const l = Math.hypot(tx, tz); if (l > 2.5) { tx *= 2.5 / l; tz *= 2.5 / l; }
+    }
+    const k = 1 - Math.exp(-dt * 14); off.x += (tx - off.x) * k; off.z += (tz - off.z) * k;
+    const o = { b: { ...v.b }, p: v.p.slice() }; o.p[c.pid] = { ...me, x: me.x + off.x, z: me.z + off.z };
+    if (m.ball.owner === m.players[c.pid]) { o.b.x += off.x; o.b.z += off.z; } return o;
+  }
+
+  function navigate(k) {
+    if (k === 'start') { if (screen === 'play') return pause(); if (screen === 'pause') return show('play'); if (screen === 'menu') return start(); }
+    if (screen === 'play') return;
+    if (k === 'back') { if (screen === 'help') show(back); else if (screen === 'pause') show('play'); else if (screen === 'online') toMenu(); return; }
+    const root = $(screen), list = [...root.querySelectorAll('button,input')].filter(b => b.offsetParent && !b.disabled), a = document.activeElement;
+    if (k === 'ok') { Audio2.start(); if (list.includes(a)) a.click(); return; }
+    if (screen === 'help') { root.querySelector('.scroll').scrollBy(0, k === 'down' ? 90 : k === 'up' ? -90 : 0); return; }
+    if (!list.includes(a)) { if (list[0]) list[0].focus(); return; }
+    const r = a.getBoundingClientRect(), dx = k === 'left' ? -1 : k === 'right' ? 1 : 0, dy = k === 'up' ? -1 : k === 'down' ? 1 : 0;
+    if (!dx && !dy) return;
+    let best = null, bs = 1e9;
+    for (const b of list) {
+      if (b === a) continue;
+      const q = b.getBoundingClientRect(), x = q.left + q.width / 2 - r.left - r.width / 2, y = q.top + q.height / 2 - r.top - r.height / 2;
+      const along = x * dx + y * dy, side = Math.abs(dx ? y : x); if (along < 8 || (dx && side > 20)) continue;
+      const s = along * (dy ? 3 : 1) + side; if (s < bs) { bs = s; best = b; }
+    }
+    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); Audio2.play({ k: 'ui' }); }
+  }
+  addEventListener('keydown', e => {
+    Audio2.start();
+    if (e.code === 'Escape') { if (screen === 'play') pause(); else if (screen === 'pause') show('play'); else if (screen === 'help') show(back); else if (screen === 'online') toMenu(); return; }
+    if (screen === 'play') { if (replay && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) endReplay(); if (e.code === 'Tab') e.preventDefault(); return; }
+    const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code];
+    if (k && !(e.target.tagName === 'INPUT' && (k === 'left' || k === 'right'))) navigate(k);
+  });
+  addEventListener('blur', () => { if (mode === 'local') pause(); });
+  addEventListener('gamepaddisconnected', () => { if (mode === 'local') pause(); });
+  addEventListener('gamepadconnected', () => { body.classList.add('pad'); });
+
+  function hud() {
+    [0, 1].forEach(i => { $('n' + i).textContent = kit[i].n; $('k' + i).style.background = kit[i].c; $('s' + i).textContent = m.score[i]; });
+  }
+  function banner(t, s = '', d = 1.6) { const b = $('banner'); b.children[0].textContent = t; b.children[1].textContent = s; b.classList.add('on'); bannerT = d; }
+  let padKey = '';
+  function padHelp() {
+    const c = m.ctrl[mine[0]]; $('pad').style.visibility = c ? 'visible' : 'hidden'; if (!c) return;
+    const o = m.ball.owner, sup = c.fixed && o && o.team === c.t && o.id !== c.pid;
+    const l = Input.labels(), key = l.pass + c.attack + sup; if (key === padKey) return; padKey = key;
+    const t = sup ? { pass: 'Demander', shoot: 'Reprise', lob: 'En l’air', thru: 'Profondeur' } : c.attack ? { pass: 'Passe', shoot: 'Tir', lob: 'Centre', thru: 'Profondeur' } : { pass: 'Presser', shoot: 'Tacle', lob: 'Glisser', thru: 'Gardien' };
+    const pos = { thru: [107, 24], pass: [107, 106], lob: [42, 65], shoot: [172, 65] };
+    $('pad').innerHTML = Object.keys(pos).map(k => `<div style="left:${pos[k][0]}px;top:${pos[k][1]}px"><kbd>${l[k]}</kbd>${t[k]}</div>`).join('');
+  }
+  const rc = $('radar').getContext('2d');
+  function radar(v) {
+    const W = 340, H = 220, s = Math.min((W - 12) / m.L, (H - 12) / m.W); rc.clearRect(0, 0, W, H); rc.save(); rc.translate(W / 2, H / 2);
+    rc.fillStyle = 'rgba(18,30,62,.62)'; rc.fillRect(-m.L * s / 2, -m.W * s / 2, m.L * s, m.W * s); rc.strokeStyle = 'rgba(255,255,255,.75)'; rc.lineWidth = 3; rc.strokeRect(-m.L * s / 2, -m.W * s / 2, m.L * s, m.W * s);
+    rc.beginPath(); rc.moveTo(0, -m.W * s / 2); rc.lineTo(0, m.W * s / 2); rc.stroke();
+    v.p.forEach((p, i) => { const q = m.players[i], me = mine.some(k => m.ctrl[k] && m.ctrl[k].pid === i), r = me ? 11 : 8; rc.fillStyle = me ? '#ffd046' : kit[q.team].s; rc.fillRect(p.x * s - r, p.z * s - r, r * 2, r * 2); rc.fillStyle = kit[q.team].c; rc.fillRect(p.x * s - r + 3, p.z * s - r + 3, r * 2 - 6, r * 2 - 6); });
+    rc.fillStyle = '#16264a'; rc.fillRect(v.b.x * s - 7, v.b.z * s - 7, 14, 14); rc.fillStyle = '#fff'; rc.fillRect(v.b.x * s - 5, v.b.z * s - 5, 10, 10); rc.restore();
+  }
+
+  /* ---------- évènements du match ---------- */
+  const shook = (...a) => mine.forEach((_, i) => Input.rumble(i, ...a));
+  function events() {
+    if (mode === 'host') evq.push(...m.ev);
+    for (const e of m.ev) {
+      if (mode === 'demo') { if (e.k === 'goal') hype = 1; continue; }
+      Audio2.play(e.k === 'ask' ? { k: 'call' } : e);
+      if (e.k === 'shot') { hype = Math.max(hype, 0.45); shake = Math.max(shake, clamp(+e.p, 0, 1) * 0.12); shook(0.3, 0.5, 90); }
+      if (e.k === 'tackle') { shake = 0.12; shook(0.7, 0.3, 130); }
+      if (e.k === 'post') { hype = 0.8; shake = 0.2; banner('Poteau !', '', 0.8); shook(1, 0.4, 200); }
+      if (e.k === 'save') { hype = Math.max(hype, 0.7); shake = 0.15; }
+      if (e.k === 'skill') says[e.id] = { t: 0.9, s: e.name };
+      if (e.k === 'ask') says[e.id] = { t: 1, s: e.s };
+      if (e.k === 'whistle' && !m.score[0] && !m.score[1] && m.clock < 4 && mode !== 'guest') banner('Jouez !', '', 0.7);
+      if (e.k === 'gold') banner('But en or', 'Le prochain but gagne', 2);
+      if (e.k === 'goal') {
+        hype = 1; shake = 0.5; hud(); shook(1, 1, 500); const L = m.lastScorer || { num: 0 }, c = m.ctrl.findIndex(q => q && q.pid === L.id), who = names[c] && online() ? names[c] : `Numéro ${L.num}`;
+        banner('But !', L.own ? `Contre son camp, pour ${kit[e.team ? 1 : 0].n}` : `${who}, ${kit[e.team ? 1 : 0].n}`, 1.9);
+      }
+      if (e.k === 'end') setTimeout(ending, 1500, m);
+    }
+    m.ev.length = 0;
+  }
+  function ending(of) {
+    if (of !== m || mode === 'demo') return;
+    const [a, b] = m.score, S = m.stats, tot = S[0].poss + S[1].poss || 1, pc = i => Math.round(S[i].poss / tot * 100) + ' %', ps = i => S[i].pass ? Math.round(S[i].ok / S[i].pass * 100) + ' %' : '0 %';
+    const w = a > b ? 0 : 1, me = m.ctrl[mine[0]], guest = Net.role === 'guest';
+    $('endTitle').textContent = mine.length !== 1 || !me ? `Victoire ${kit[w].n}` : me.t === w ? 'Gagné !' : 'Perdu';
+    $('endScore').textContent = `${kit[0].n} ${a}, ${kit[1].n} ${b}`;
+    $('stats').innerHTML = [['Tirs', S[0].shots, S[1].shots], ['Tirs cadrés', S[0].on, S[1].on], ['Possession', pc(0), pc(1)], ['Passes réussies', ps(0), ps(1)], ['Ballons récupérés', S[0].tackles, S[1].tackles]].map(r => `<b>${r[1]}</b><span>${r[0]}</span><b>${r[2]}</b>`).join('');
+    $('again').hidden = guest; $('toLobby').hidden = Net.role !== 'host'; $('endWait').textContent = guest ? 'L’hôte peut relancer un match.' : ''; $('toMenu').textContent = Net.role ? 'Quitter' : 'Retour au menu';
+    playing = false; if (Net.role === 'host') lobby(); show('end');
+  }
+  $('toLobby').onclick = () => { demo(); show('lobby'); lobby(); };
+  function startReplay(rate) { replay = { v: ring, t: 0, rate }; $('skip').children[0].textContent = mode === 'guest' ? '' : `${Input.labels().pass} pour passer`; $('skip').style.display = 'block'; $('banner').classList.remove('on'); }
+  function stopReplay() { replay = null; ring = []; $('skip').style.display = 'none'; }
+  function endReplay() { stopReplay(); acc = 0; Sim.resume(m); prev = cur = Sim.view(m); events(); if (mode === 'host') { snapN += snapN % 2; broadcast(); } }
+
+  /* ---------- rendu ---------- */
+  const mix = (a, b, k) => a + (b - a) * k;
+  function blend(a, b, k) {
+    const f = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) > 2 ? q : { ...q, x: mix(p.x, q.x, k), y: mix(p.y, q.y, k), z: mix(p.z, q.z, k), h: q.h !== undefined ? p.h + Sim.wrap(q.h - p.h) * k : 0, ph: mix(p.ph, q.ph, k), t: p.a === q.a ? mix(p.t, q.t, k) : q.t };
+    return { b: f(a.b, b.b), p: b.p.map((q, i) => f(a.p[i], q)) };
+  }
+  let vw = 1, vh = 1;
+  function size() {
+    vw = innerWidth; vh = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(vw, vh, false); cam.aspect = vw / vh;
+    // Dans le menu, l'action est décalée dans la partie libre de l'écran
+    if (screen === 'menu' || (screen === 'help' && back === 'menu')) { if (vw > 700) cam.setViewOffset(vw, vh, -Math.min(580, vw) / 2, 0, vw, vh); else cam.setViewOffset(vw, vh, 0, vh * 0.36, vw, vh); } else cam.clearViewOffset();
+    cam.updateProjectionMatrix();
+  }
+  addEventListener('resize', size);
+  const lastB = { x: 0, z: 0 };
+  function draw(v, dt) {
+    v.p.forEach((p, i) => st.pose(actors[i], p, time));
+    const b = v.b; st.ball.position.set(b.x, b.y, b.z);
+    const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
+    if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);
+    st.tick(time, hype);
+    marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over'; if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
+    // Caméra
+    let tx, ty, tz, lx, ly, lz, fov = 30, k = 1 - Math.exp(-dt * 4);
+    if (mode === 'demo') {
+      const a = calm ? 0.4 : time * 0.12; tx = Math.sin(a) * 9 + b.x * 0.3; ty = 8; tz = m.W / 2 + 14; lx = b.x * 0.55; ly = 0.6; lz = b.z * 0.4 - 2; k = 1 - Math.exp(-dt * 1.5);
+    } else if (replay) {
+      const s = m.goalTeam ? -1 : 1; tx = mix(b.x, s * m.L / 2, 0.4); ty = 5.5; tz = m.W / 2 + 7; lx = mix(b.x, s * m.L / 2, 0.1); ly = 1; lz = b.z * 0.6; fov = 24; k = replay.t < 3 ? 1 : 1 - Math.exp(-dt * 6);
+    } else {
+      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 3: 25, 4: 27.5, 5: 30 }[m.n] * (c && c.fixed ? 1.14 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
+      let fx = b.x; if (c) fx = mix(b.x, v.p[c.pid].x, c.fixed ? 0.4 : 0.2);
+      if (m.phase === 'goal' && m.lastScorer) { const h = v.p[m.lastScorer.id]; fx = h.x; fov = 22; }
+      lx = clamp(fx, -lim, lim); lz = clamp(b.z * 0.42, -4, 4) + 0.6; ly = 0; tx = lx * 0.94; ty = D * 0.6; tz = lz + D * 0.8;
+      if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
+    }
+    eye.lerp(v3.set(tx, ty, tz), k); look.lerp(v3.set(lx, ly, lz), k);
+    cam.position.copy(eye);
+    if (shake > 0.01 && !calm) { cam.position.x += (Math.random() - 0.5) * shake; cam.position.y += (Math.random() - 0.5) * shake; }
+    shake *= Math.exp(-dt * 7); cam.lookAt(look);
+    if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = mix(cam.fov, fov, k); cam.updateProjectionMatrix(); }
+    paint();
+    // Étiquettes au-dessus des joueurs contrôlés
+    for (const id in says) if ((says[id].t -= dt) <= 0) delete says[id];
+    tags.forEach((el, i) => {
+      const c = m.ctrl[i], on = c && marks[i].visible; el.style.display = on ? 'block' : 'none'; if (!on) return;
+      const p = v.p[c.pid], q = m.players[c.pid], s = says[c.pid]; v3.set(p.x, p.y + 2.6, p.z).project(cam);
+      el.style.transform = `translate(${clamp((v3.x + 1) / 2 * vw, 46, vw - 46)}px,${clamp((1 - v3.y) / 2 * vh, 60, vh - 10)}px) translateY(-100%)`;
+      const t = s ? String(s.s).slice(0, 24) : names[i] || 'Numéro ' + q.num; if (el.children[0].textContent !== t) el.children[0].textContent = t;
+      if (!mine.includes(i)) return;
+      const pw = el.children[1]; pw.style.visibility = c.charge ? 'visible' : 'hidden'; if (c.charge) pw.children[0].style.width = Math.min(1, c.charge.t / (c.charge.k === 'shoot' ? 0.85 : 0.75)) * 100 + '%';
+      el.children[2].children[0].style.width = q.stam * 100 + '%';
+    });
+  }
+
+  let lt = 0, slow = 0, dev = '';
+  const wait = [null, null];
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const raw = (now - lt) / 1000; lt = now; if (raw <= 0) return; tick(Math.min(0.05, raw));
+    // Machine modeste : on baisse la finesse plutôt que la fluidité
+    if (raw < 0.2) { slow = mix(slow, raw, 0.03); if (slow > 0.024 && ratio > 0.8 && time > 3) { ratio = Math.max(0.8, ratio * 0.8); slow = 0.016; size(); } }
+  }
+  // Si l'hôte change d'onglet, le navigateur coupe l'affichage : un minuteur à part garde le match en vie pour les autres
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' })));
+    w.onmessage = () => { if (!document.hidden || mode !== 'host' || window.CAGE_MANUAL) return; const now = performance.now(), dt = (now - lt) / 1000; if (dt <= 0) return; lt = now; tick(Math.min(0.1, dt), true); };
+  } catch (e) { /* sans minuteur, le match se fige simplement quand l'onglet est caché */ }
+
+  function local() {
+    if (screen !== 'play') return mine.map(() => Sim.emptyInput());
+    const c = m.ctrl[mine[0]], f = c && m.players[c.pid], h = f && cur.p[f.id].h;
+    const inp = Input.match(mine.length === 2, f ? { x: Math.cos(h), z: Math.sin(h) } : null).slice(0, mine.length);
+    // Un geste capté sur une image sans pas de simulation est gardé pour la suivante
+    inp.forEach((i, t) => { if (i.skill) wait[t] = i.skill; else i.skill = wait[t]; });
+    return inp;
+  }
+  function tick(dt, blind) {
+    for (const k of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k); }
+    if (screen === 'menu') { const n = Input.pads().length, d = !n && matchMedia('(pointer:coarse) and (hover:none)').matches ? 'Se joue sur ordinateur, à la manette ou au clavier.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
+    if (mode === 'local' && (screen === 'pause' || screen === 'help')) { paint(); return; }
+    time += dt; hype *= Math.exp(-dt * 0.7); Audio2.crowd(mode !== 'demo' && screen === 'play' ? 0.035 + hype * 0.3 : 0);
+    if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').classList.remove('on');
+    if (replay) {
+      replay.t += dt * 0.6 * replay.rate; const i = Math.floor(replay.t);
+      if (i < replay.v.length - 1) { if (!blind) draw(blend(replay.v[i], replay.v[i + 1], replay.t - i), dt); return; }
+      if (mode !== 'guest') { endReplay(); return; }
+      if (!blind) draw(replay.v[replay.v.length - 1], dt); return;
+    }
+    const inp = mode === 'demo' ? [] : local();
+    if (mode === 'guest') {
+      gacc = Math.min(gacc + dt, 0.1);
+      while (gacc >= Sim.DT) { gacc -= Sim.DT; if (inp[0]) { const i = { ...inp[0] }; sent.push({ n: Net.input(i), i }); if (sent.length > 40) sent.shift(); inp[0].skill = null; } wait[0] = null; }
+      if (m.phase === 'goal' && m.pt > 2.1 && ring.length > 30) startReplay(30);
+      cur = guestView(dt);
+    } else {
+      acc += dt * (m.phase === 'goal' && m.pt < 0.5 ? 0.45 : 1);
+      while (acc >= Sim.DT) {
+        acc -= Sim.DT; prev = cur;
+        const all = m.ctrl.map((_, i) => { const k = mine.indexOf(i); return k >= 0 ? inp[k] : null; });
+        if (mode === 'host') for (const g of Net.guests) if (g.slot >= 0) all[g.slot] = Net.take(g);
+        Sim.step(m, all); for (const i of inp) i.skill = null; wait[0] = wait[1] = null;
+        cur = Sim.view(m); events(); if (mode === 'host') broadcast();
+        if (m.phase === 'play' || (m.phase === 'goal' && m.pt < 0.7)) { ring.push(cur); if (ring.length > 250) ring.shift(); } else if (m.phase === 'kickoff') ring = [];
+        if (m.phase === 'goal' && m.pt > (mode === 'demo' ? 1.6 : 2.3)) {
+          if (mode === 'demo' || ring.length < 60) { Sim.resume(m); prev = cur = Sim.view(m); } else startReplay(60);
+          break;
+        }
+      }
+    }
+    if (blind) return;
+    draw(mode === 'guest' ? cur : blend(prev, cur, acc / Sim.DT), dt);
+    if (mode !== 'demo') { const s = Math.ceil(m.time), t = m.gold ? 'But en or' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== t) $('clock').textContent = t; radar(cur); padHelp(); const l = mode === 'guest' ? `Délai ${lag} ms` : ''; if ($('net').textContent !== l) $('net').textContent = l; }
+  }
+
+  const hash = location.hash.slice(1).toUpperCase();
+  Promise.race([Promise.all(['40px "Lilita One"', '800 14px Figtree'].map(f => document.fonts.load(f, '10').catch(() => {}))), new Promise(r => setTimeout(r, 2500))]).then(() => {
+    demo(); show('menu'); if (/^[A-Z]{5}$/.test(hash)) { $('toOnline').click(); $('code').value = hash; if (!embedded) $('join').focus(); }
+    if (!window.CAGE_MANUAL) requestAnimationFrame(t => { lt = t; frame(t); });
+  });
+  window.Cage = { tick, get m() { return m; }, get cur() { return cur; }, get replay() { return replay; }, get screen() { return screen; }, get mode() { return mode; }, get lag() { return lag; }, opt, renderer };
+})();

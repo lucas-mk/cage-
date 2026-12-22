@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Cage, foot à 3 contre 3 et 5 contre 5</title>
+<meta name="claude:search" content="Jeu de foot arcade en 3D, de 3 contre 3 à 5 contre 5 dans une cage avec rebonds, à la manette ou au clavier sur ordinateur. Seul contre l'ordinateur, à deux sur le même écran, ou en ligne jusqu'à dix avec un code. Tout est en voxel, petits cubes et flou de maquette. Soccer game, street football, futsal.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-screen="menu">
+<canvas id="view" aria-label="Terrain de jeu"></canvas>
+
+<div id="hud" aria-live="off">
+  <div id="score"><b id="n0"></b><i id="k0"></i><strong id="s0">0</strong><strong id="s1">0</strong><i id="k1"></i><b id="n1"></b><time id="clock">3:00</time></div>
+  <canvas id="radar" width="340" height="220" aria-hidden="true"></canvas>
+  <div id="pad" aria-hidden="true"></div>
+  <div id="tags"></div>
+  <div id="net"></div>
+  <div id="banner" role="status"><strong></strong><span></span></div>
+  <div id="skip">Ralenti<span></span></div>
+</div>
+
+<main id="menu" class="panel">
+  <h1>Cage</h1>
+  <p class="device" id="device"></p>
+  <div class="row"><h2>Joueurs</h2><div class="opts" id="o-n"></div></div>
+  <div class="row"><h2>Adversaire</h2><div class="opts" id="o-vs"></div></div>
+  <div class="row"><h2>Durée</h2><div class="opts" id="o-min"></div></div>
+  <div class="row"><h2>Ton équipe</h2><div class="opts teams" id="o-team"></div></div>
+  <div class="go"><button class="play" id="play">Jouer</button><button id="toOnline">Jouer en ligne</button><button data-open="help">Commandes</button></div>
+</main>
+
+<section id="pause" class="panel mid">
+  <h1>Pause</h1>
+  <button class="play" id="resume">Reprendre</button>
+  <button data-open="help">Commandes</button>
+  <button id="aid">Masquer l’aide des boutons</button>
+  <button id="mute">Couper le son</button>
+  <button id="quit">Quitter le match</button>
+</section>
+
+<section id="help" class="panel wide">
+  <h1>Commandes</h1>
+  <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th></tr></thead><tbody id="cmds"></tbody></table></div>
+  <button class="play" id="closeHelp">Fermer</button>
+</section>
+
+<section id="online" class="panel mid">
+  <h1>En ligne</h1>
+  <label for="pname">Ton nom</label><input id="pname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Joueur">
+  <button class="play" id="create">Créer un match</button>
+  <label for="code">Ou le code d’un ami</label>
+  <div class="join"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 lettres"><button id="join">Rejoindre</button></div>
+  <p id="netMsg" role="status"></p>
+  <button id="netBack">Retour</button>
+</section>
+
+<section id="lobby" class="panel wide">
+  <h1>Salon</h1>
+  <div class="codeline"><strong id="lobbyCode"></strong><button id="copy">Copier l’invitation</button></div>
+  <p id="lobbyHint"></p>
+  <div class="hostonly row"><h2>Joueurs</h2><div class="opts" id="l-n"></div></div>
+  <div class="hostonly row"><h2>Durée</h2><div class="opts" id="l-min"></div></div>
+  <div class="hostonly row"><h2>Ordinateur</h2><div class="opts" id="l-lv"></div></div>
+  <div class="sides"><div><h2 id="side0">Rouges</h2><ul id="roster0"></ul></div><div><h2 id="side1">Adversaires</h2><ul id="roster1"></ul></div></div>
+  <p id="lobbyMsg" role="status"></p>
+  <div class="go"><button class="play hostonly" id="launch">Lancer le match</button><button id="swap">Changer d’équipe</button><button id="leave">Quitter</button></div>
+</section>
+
+<section id="end" class="panel mid">
+  <h1 id="endTitle"></h1>
+  <p id="endScore"></p>
+  <div id="stats"></div>
+  <p id="endWait"></p>
+  <button class="play" id="again">Revanche</button>
+  <button id="toLobby" hidden>Retour au salon</button>
+  <button id="toMenu">Retour au menu</button>
+</section>
+
+<script src="js/three.min.js"></script>
+<script src="js/sim.js"></script>
+<script src="js/kit3d.js"></script>
+<script src="js/voxel.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/input.js"></script>
+<script src="js/peerjs.min.js"></script>
+<script src="js/net.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Cage, jeu de foot voxel de 3 contre 3 à 5 contre 5
+
+Ouvrir `cage.html` dans Chrome, Edge ou Firefox sur ordinateur, brancher la manette, appuyer sur un bouton.
+En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le code aux autres.
+
+- `js/sim.js` : règles, physique, ordinateur (sans rendu, tourne sous Node)
+- `js/voxel.js` : décor et joueurs, `js/kit3d.js` : outils 3D et animation
+- `js/net.js` : liaison entre navigateurs (WebRTC via PeerJS), l'hôte fait tourner le match
+- `js/main.js` : écrans, caméra, ralenti, salon, synchronisation ; `js/input.js` : manettes et clavier ; `js/audio.js` : sons
+- Après une modification : `node build-fichier.js` régénère `cage.html`

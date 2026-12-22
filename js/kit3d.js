@@ -1,0 +1,102 @@
+/* Outils 3D partagés : textures dessinées, lignes du terrain, filets, et animation des joueurs articulés. */
+const Kit = (() => {
+  const T = THREE, clamp = Sim.clamp, PI = Math.PI;
+  const SKIN = ['#f1c7a3', '#8a5535', '#d79b6c', '#5b3623', '#e8b48a', '#a86f45'];
+  const HAIR = ['#20150f', '#120d0b', '#6b3a1c', '#17110e', '#c98a3a', '#2a1a12'];
+  const GKC = [['#ffd21f', '#1b1b1b'], ['#19c37d', '#0c3b2a']];
+
+  const tex = (w, h, draw, opt = {}) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
+    if (opt.repeat) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(...opt.repeat); }
+    return t;
+  };
+  const mesh = (g, m, x = 0, y = 0, z = 0, cast = true, recv = false) => {
+    const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = cast; o.receiveShadow = recv; return o;
+  };
+  const box = (w, h, d) => new T.BoxGeometry(w, h, d);
+  const cap = (r, l, s = 10) => new T.CapsuleGeometry(r, l, 4, s);
+  const grp = (parent, x = 0, y = 0, z = 0) => { const g = new T.Group(); g.position.set(x, y, z); parent.add(g); return g; };
+  // Suite pseudo-aléatoire stable : le décor ne change pas d'un chargement à l'autre
+  const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
+
+  function lines(c, m, s, o) {
+    const W = m.L * s, H = m.W * s, g = (m.gw / 2 + 2.6) * s, i = 0.25 * s;
+    c.strokeStyle = o.line; c.fillStyle = o.line; c.lineWidth = o.lw * s; c.lineJoin = 'round';
+    c.strokeRect(i, i, W - 2 * i, H - 2 * i);
+    c.beginPath(); c.moveTo(W / 2, i); c.lineTo(W / 2, H - i); c.stroke();
+    c.beginPath(); c.arc(W / 2, H / 2, 3 * s, 0, 7); c.stroke();
+    c.beginPath(); c.arc(W / 2, H / 2, 0.22 * s, 0, 7); c.fill();
+    c.beginPath(); c.arc(i, H / 2, g, -PI / 2, PI / 2); c.stroke();
+    c.beginPath(); c.arc(W - i, H / 2, g, PI / 2, PI * 1.5); c.stroke();
+    for (const x of [6 * s, W - 6 * s]) { c.beginPath(); c.arc(x, H / 2, 0.16 * s, 0, 7); c.fill(); }
+  }
+  function pitch(root, m, mat) {
+    const p = new T.Mesh(new T.PlaneGeometry(m.L, m.W), mat); p.rotation.x = -PI / 2; p.receiveShadow = true; root.add(p); return p;
+  }
+  function sun(root, m, color, power, pos) {
+    const l = new T.DirectionalLight(color, power); l.position.set(...pos); l.castShadow = true;
+    l.shadow.mapSize.set(2048, 2048);
+    const c = l.shadow.camera, a = m.L / 2 + 5; c.left = -a; c.right = a; c.top = a * 0.75; c.bottom = -a * 0.75; c.near = 1; c.far = 110;
+    l.shadow.bias = -0.0006; l.shadow.normalBias = 0.03; root.add(l); return l;
+  }
+  const netTex = (col, w) => tex(64, 64, (c) => { c.strokeStyle = col; c.lineWidth = w; c.strokeRect(0, 0, 64, 64); }, { repeat: [1, 1] });
+  function net(root, m, col, lw, cell = 0.3) {
+    const D = Sim.NET, t = netTex(col, lw), planes = [];
+    const pl = (w, h) => { const q = t.clone(); q.needsUpdate = true; q.repeat.set(w / cell, h / cell); const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: q, transparent: true, side: T.DoubleSide, depthWrite: false })); planes.push(p); return p; };
+    for (const s of [-1, 1]) {
+      const g = grp(root, s * m.L / 2, 0, 0);
+      const back = pl(m.gw, m.gh); back.rotation.y = PI / 2; back.position.set(s * D, m.gh / 2, 0);
+      const top = pl(D, m.gw); top.rotation.x = PI / 2; top.position.set(s * D / 2, m.gh, 0);
+      g.add(back, top);
+      for (const k of [-1, 1]) { const sd = pl(D, m.gh); sd.position.set(s * D / 2, m.gh / 2, k * m.gw / 2); g.add(sd); }
+    }
+  }
+  function frames(root, m, mat, r, each) {
+    const add = o => { root.add(o); if (each) each(o); };
+    for (const s of [-1, 1]) {
+      for (const k of [-1, 1]) {
+        add(mesh(new T.CylinderGeometry(r, r, m.gh, 12), mat, s * m.L / 2, m.gh / 2, k * m.gw / 2));
+        add(mesh(new T.CylinderGeometry(r * 0.6, r * 0.6, m.gh, 8), mat, s * (m.L / 2 + Sim.NET), m.gh / 2, k * m.gw / 2));
+      }
+      const b = mesh(new T.CylinderGeometry(r, r, m.gw + r * 2, 12), mat, s * m.L / 2, m.gh, 0); b.rotation.x = PI / 2; add(b);
+      const e = mesh(new T.CylinderGeometry(r * 0.6, r * 0.6, m.gw, 8), mat, s * (m.L / 2 + Sim.NET), m.gh, 0); e.rotation.x = PI / 2; root.add(e);
+    }
+  }
+  const yaw = h => Math.atan2(Math.cos(h), Math.sin(h));
+  const ease = t => t * t * (3 - 2 * t);
+  const kits = (team, kit, gk) => gk ? { a: GKC[team][0], b: GKC[team][1] } : { a: kit.c, b: kit.s };
+
+  function poseRig(r, v, time) {
+    const run = clamp(v.v / 7.5, 0, 1), ph = v.ph, a = v.a, t = v.t;
+    r.g.position.set(v.x, v.y, v.z); r.g.rotation.y = yaw(v.h);
+    r.body.rotation.set(0, 0, 0); r.body.position.set(0, 0, 0);
+    r.torso.rotation.set(0.06 + run * 0.3, Math.sin(ph) * run * 0.22, 0); r.head.rotation.set(-run * 0.22, 0, 0);
+    r.hips.rotation.set(0, 0, 0);
+    r.hips.position.y = 0.86 + Math.abs(Math.cos(ph)) * run * 0.09 - 0.03 + Math.sin(time * 2.4 + ph) * 0.008;
+    r.legs.forEach(l => { const s = Math.sin(ph) * l.s; l.a.rotation.set(-s * run * 1.05, 0, l.s * 0.03); l.b.rotation.x = 0.1 + run * (0.35 + 0.95 * Math.max(0, Math.cos(ph) * l.s)); });
+    r.arms.forEach(l => { const s = -Math.sin(ph) * l.s; l.a.rotation.set(-s * run * 0.95, 0, l.s * (0.16 + run * 0.12)); l.b.rotation.x = -0.35 - run * 0.95; });
+    const L = r.legs, A = r.arms;
+    if (a === 'kick') {
+      const k = t < 0.25 ? 0.5 - t * 6 : -1 + ease(clamp((t - 0.25) / 0.75, 0, 1));
+      L[1].a.rotation.x = k * 1.35; L[1].b.rotation.x = t < 0.25 ? 0.9 - t * 3 : 0.1; L[0].a.rotation.x = 0.15; L[0].b.rotation.x = 0.15;
+      r.torso.rotation.x = -0.12; r.torso.rotation.y = -k * 0.45; A[0].a.rotation.set(-0.7, 0, -0.9); A[1].a.rotation.set(0.7, 0, 0.7);
+    } else if (a === 'head') { r.body.position.y = Math.sin(t * PI) * 0.45; r.torso.rotation.x = -0.35 + t * 0.9; A.forEach(l => l.a.rotation.set(-0.5, 0, l.s * 1.1)); }
+    else if (a === 'spin') r.body.rotation.y = -t * PI * 2;
+    else if (a === 'cut' || a === 'feint') { r.body.rotation.z = Math.sin(t * PI) * 0.38 * -v.d; L[1].a.rotation.z = 0.5; }
+    else if (a === 'drag') { L[1].a.rotation.x = -0.7 + t; r.torso.rotation.x = -0.1; }
+    else if (a === 'tackle') { L[1].a.rotation.x = -1.15 * Math.sin(Math.min(1, t * 1.7) * PI); L[1].b.rotation.x = 0; L[0].b.rotation.x = 0.7; r.hips.position.y -= 0.12; }
+    else if (a === 'slide') {
+      const k = ease(clamp(Math.min(t * 7, (1 - t) * 4), 0, 1));
+      r.body.rotation.x = -1.18 * k; r.body.position.y = 0.16 * k; L[1].a.rotation.x = -0.35 * k; L[1].b.rotation.x = 0; L[0].a.rotation.x = -0.6 * k; L[0].b.rotation.x = 1.5 * k; A.forEach(l => l.a.rotation.set(0.9 * k, 0, l.s * 0.9 * k));
+    } else if (a === 'fall') { const k = ease(clamp(Math.min(t * 5, (1 - t) * 4), 0, 1)); r.body.rotation.x = 1.4 * k; r.body.position.y = 0.2 * k; A.forEach(l => l.a.rotation.set(-2.4 * k, 0, l.s * 0.4)); }
+    else if (a === 'dive') {
+      const k = ease(clamp(Math.min(t * 6, (1 - t) * 5), 0, 1)), side = -v.d * Math.sin(yaw(v.h));
+      r.body.rotation.z = -side * 1.4 * k; r.body.position.y = 0.2 * k; A.forEach(l => { l.a.rotation.set(0, 0, l.s * (PI - 0.25) * k); l.b.rotation.x = 0; });
+    } else if (a === 'hold' || a === 'throw') A.forEach(l => { l.a.rotation.set(a === 'throw' ? -2.4 + t * 1.6 : -0.95, 0, -l.s * 0.18); l.b.rotation.x = -0.7; });
+    else if (a === 'cele') { r.body.position.y = Math.abs(Math.sin(time * 7 + ph)) * 0.28; A.forEach(l => { l.a.rotation.set(0, 0, l.s * (2.5 + Math.sin(time * 9) * 0.25)); l.b.rotation.x = -0.15; }); }
+  }
+
+  return { SKIN, HAIR, tex, mesh, box, grp, seeded, lines, pitch, sun, net, kits, poseRig };
+})();
