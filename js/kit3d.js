@@ -3,6 +3,19 @@ const Kit = (() => {
   const T = THREE, clamp = Sim.clamp, PI = Math.PI;
   const SKIN = ['#f1c7a3', '#8a5535', '#d79b6c', '#5b3623', '#e8b48a', '#a86f45'];
   const HAIR = ['#20150f', '#120d0b', '#6b3a1c', '#17110e', '#c98a3a', '#2a1a12'];
+  // Personnage composé par le joueur : que des indices, pour voyager en ligne sans risque
+  const LOOK = {
+    sk: SKIN, hs: ['Court', 'Afro', 'Brosse', 'Chignon', 'Crête', 'Long', 'Chauve'],
+    hc: ['#20150f', '#6b3a1c', '#c98a3a', '#f2d16b', '#d8482f', '#e9e9ee', '#ff5fa8', '#39c6ff'],
+    ac: ['Rien', 'Casquette', 'Bandeau', 'Lunettes', 'Couronne', 'Barbe', 'Casque viking'],
+    bt: ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff', '#23212e'],
+    ce: ['Saut', 'Avion', 'Robot', 'Salto', 'En cubes']
+  };
+  const cleanLook = o => {
+    const r = {}; o = o && typeof o === 'object' ? o : {};
+    for (const k in LOOK) r[k] = clamp(Math.floor(+o[k]) || 0, 0, LOOK[k].length - 1);
+    r.nb = clamp(Math.floor(+o.nb) || 10, 1, 99); return r;
+  };
   const GKC = [['#ffd21f', '#1b1b1b'], ['#19c37d', '#0c3b2a']];
 
   const tex = (w, h, draw, opt = {}) => {
@@ -81,5 +94,5 @@ const Kit = (() => {
     }
   }
 
-  return { SKIN, HAIR, tex, mesh, box, grp, seeded, lines, pitch, sun, kits, poseRig, yaw, ease };
+  return { SKIN, HAIR, LOOK, cleanLook, tex, mesh, box, grp, seeded, lines, pitch, sun, kits, poseRig, yaw, ease };
 })();

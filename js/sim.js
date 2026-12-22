@@ -51,7 +51,8 @@ const Sim = (() => {
       lv: [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level]),
       ctrl: humans.map((t, i) => {
         const rank = humans.slice(0, i).filter(h => h === t).length, fixed = humans.filter(h => h === t).length > 1;
-        return { t, fixed, pid: fixed ? t * n + (rank < n - 1 ? n - 1 - rank : 0) : -1, prev: {}, charge: null, buf: null, dead: {}, far: 0, skillCd: 0, inp: null };
+        const star = t * n + (rank < n - 1 ? n - 1 - rank : 0); // le joueur qui porte le personnage de cet humain
+        return { t, fixed, star, pid: fixed ? star : -1, prev: {}, charge: null, buf: null, dead: {}, far: 0, skillCd: 0, inp: null };
       }),
       stats: [0, 1].map(() => ({ shots: 0, on: 0, pass: 0, ok: 0, poss: 0, tackles: 0 })),
       ball: { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, owner: null, last: null, target: null, shot: null, curve: null, net: false, hold: 0 },

@@ -1,7 +1,7 @@
 /* Jeu en ligne de navigateur à navigateur (WebRTC, mis en relation par PeerJS).
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 3, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 4, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, seq = 0;
   const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
@@ -40,12 +40,13 @@ const Net = (() => {
       if (d.k === 'hi' && !g) {
         const why = d.v !== V ? 'version' : guests.length >= MAX ? 'full' : null;
         if (why) { put(c, { k: 'no', why }); setTimeout(() => c.close(), 500); return; }
-        g = { c, name: cleanName(d.name), team: 0, inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, slot: -1, seen: performance.now() };
+        g = { c, name: cleanName(d.name), look: d.look, team: 0, inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, slot: -1, seen: performance.now() };
         guests.push(g); h.joined(g);
       }
       if (!g) return;
       g.seen = performance.now();
       if (d.k === 't') h.swap(g);
+      if (d.k === 'e') h.emote(g, num(d.e, 0, 9) | 0);
       if (d.k === 'p') put(c, { k: 'p', t: num(d.t, 0, 1e12) });
       if (d.k === 'i') {
         const n = num(d.n, 0, 1e9), bits = num(d.b, 0, 255) | 0;
@@ -58,7 +59,7 @@ const Net = (() => {
   }
   // Commandes d'un invité pour un pas de simulation
   function take(g) { const o = { ...g.inp, skill: g.skill }; for (const k in g.taps) o[k] = true; g.taps = {}; g.skill = null; return o; }
-  function join(to, name, handlers) {
+  function join(to, name, look, handlers) {
     leave(); role = 'guest'; h = handlers; code = to; seq = 0;
     const p = peer = new Peer(opts());
     timer = setTimeout(() => p === peer && fail('slow'), 15000);
@@ -66,7 +67,7 @@ const Net = (() => {
     p.on('open', () => {
       if (p !== peer || link) return;
       const c = link = p.connect(PRE + to, { serialization: 'json', reliable: false });
-      c.on('open', () => { if (p !== peer) return; clearTimeout(timer); put(c, { k: 'hi', v: V, name }); ping = setInterval(() => put(c, { k: 'p', t: performance.now() }), 1000); });
+      c.on('open', () => { if (p !== peer) return; clearTimeout(timer); put(c, { k: 'hi', v: V, name, look }); ping = setInterval(() => put(c, { k: 'p', t: performance.now() }), 1000); });
       c.on('data', d => { if (p !== peer || !d) return; if (d.k === 'no') fail(d.why); else if (d.k === 'p') h.ping(performance.now() - d.t); else h.data(d); });
       c.on('close', () => p === peer && fail('lost')); c.on('error', () => p === peer && fail('lost'));
     });
@@ -78,7 +79,7 @@ const Net = (() => {
   // Un invité dont l'onglet a disparu sans prévenir finit par libérer sa place
   setInterval(() => { if (role === 'host') for (const g of guests.slice()) if (performance.now() - g.seen > 9000) g.c.close(); }, 3000);
   return {
-    host, join, leave, take, input, cleanName, swap: () => put(link, { k: 't' }), all: d => { for (const g of guests) put(g.c, d); }, to: (g, d) => put(g.c, d),
+    host, join, leave, take, input, cleanName, swap: () => put(link, { k: 't' }), emote: e => put(link, { k: 'e', e }), all: d => { for (const g of guests) put(g.c, d); }, to: (g, d) => put(g.c, d),
     get role() { return role; }, get guests() { return guests; }, get code() { return code; }
   };
 })();

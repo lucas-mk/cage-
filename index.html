@@ -18,6 +18,7 @@
   <canvas id="radar" width="340" height="220" aria-hidden="true"></canvas>
   <div id="pad" aria-hidden="true"></div>
   <div id="tags"></div>
+  <div id="emos"></div>
   <div id="net"></div>
   <div id="banner" role="status"><strong></strong><span></span></div>
   <div id="skip">Ralenti<span></span></div>
@@ -29,6 +30,8 @@
   <button tabindex="-1" data-b="extra"><span>Geste</span></button><button tabindex="-1" data-b="jockey"><span>Protéger</span></button><button tabindex="-1" data-b="sw"><span>Appel</span></button>
 </div>
 <button id="pauseBtn" tabindex="-1" aria-label="Pause"><i></i><i></i></button>
+<button id="emoBtn" tabindex="-1" aria-label="Émotes"></button>
+<div id="emoPanel" hidden></div>
 <div id="rotate">Tourne ton téléphone pour mieux voir le terrain</div>
 
 <main id="menu" class="panel">
@@ -37,9 +40,23 @@
   <div class="row"><h2>Joueurs</h2><div class="opts" id="o-n"></div></div>
   <div class="row"><h2>Adversaire</h2><div class="opts" id="o-vs"></div></div>
   <div class="row"><h2>Durée</h2><div class="opts" id="o-min"></div></div>
+  <div class="row"><h2>Terrain</h2><div class="opts" id="o-place"></div></div>
   <div class="row"><h2>Ton équipe</h2><div class="opts teams" id="o-team"></div></div>
-  <div class="go"><button class="play" id="play">Jouer</button><button id="toOnline">Jouer en ligne</button><button data-open="help">Commandes</button></div>
+  <div class="go"><button class="play" id="play">Jouer</button><button id="toOnline">Jouer en ligne</button><button data-open="perso">Mon personnage</button><button data-open="help">Commandes</button></div>
 </main>
+
+<section id="perso" class="panel">
+  <h1>Mon personnage</h1>
+  <div class="row"><h2><label for="cname">Nom</label></h2><input id="cname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Joueur"></div>
+  <div class="row"><h2>Numéro</h2><div class="opts num"><button id="nbLess" aria-label="Numéro précédent">−</button><strong id="nbVal"></strong><button id="nbMore" aria-label="Numéro suivant">+</button></div></div>
+  <div class="row"><h2>Peau</h2><div class="opts dots" id="c-sk"></div></div>
+  <div class="row"><h2>Coiffure</h2><div class="opts" id="c-hs"></div></div>
+  <div class="row"><h2>Cheveux</h2><div class="opts dots" id="c-hc"></div></div>
+  <div class="row"><h2>Accessoire</h2><div class="opts" id="c-ac"></div></div>
+  <div class="row"><h2>Chaussures</h2><div class="opts dots" id="c-bt"></div></div>
+  <div class="row"><h2>Célébration</h2><div class="opts" id="c-ce"></div></div>
+  <div class="go"><button class="play" id="closePerso">C’est moi</button><button id="dice">Au hasard</button></div>
+</section>
 
 <section id="pause" class="panel mid">
   <h1>Pause</h1>
@@ -59,6 +76,7 @@
 <section id="online" class="panel mid">
   <h1>En ligne</h1>
   <label for="pname">Ton nom</label><input id="pname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Joueur">
+  <button data-open="perso">Mon personnage</button>
   <button class="play" id="create">Créer un match</button>
   <label for="code">Ou le code d’un ami</label>
   <div class="join"><input id="code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="5 lettres"><button id="join">Rejoindre</button></div>
@@ -72,6 +90,7 @@
   <p id="lobbyHint"></p>
   <div class="hostonly row"><h2>Joueurs</h2><div class="opts" id="l-n"></div></div>
   <div class="hostonly row"><h2>Durée</h2><div class="opts" id="l-min"></div></div>
+  <div class="hostonly row"><h2>Terrain</h2><div class="opts" id="l-place"></div></div>
   <div class="hostonly row"><h2>Ordinateur</h2><div class="opts" id="l-lv"></div></div>
   <div class="sides"><div><h2 id="side0">Rouges</h2><ul id="roster0"></ul></div><div><h2 id="side1">Adversaires</h2><ul id="roster1"></ul></div></div>
   <p id="lobbyMsg" role="status"></p>

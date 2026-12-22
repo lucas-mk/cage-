@@ -1,6 +1,6 @@
 /* Décor du jeu, en voxel : tout est fait de petits cubes, vu comme une maquette (flou de miniature). */
 const Voxel = (() => {
-  const T = THREE, PI = Math.PI, { SKIN, HAIR, tex, mesh, box, grp, seeded, lines, pitch, sun, kits, poseRig, yaw, ease } = Kit;
+  const T = THREE, PI = Math.PI, { SKIN, HAIR, LOOK, tex, mesh, box, grp, seeded, lines, pitch, sun, kits, poseRig, yaw, ease } = Kit;
   const col = new T.Color(), FACE = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
   // Cellules « x,y,z » -> couleur. Seules les faces visibles sont gardées, avec ombre de contact dans les coins.
   class Vox {
@@ -27,12 +27,20 @@ const Voxel = (() => {
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
     }
   }
-  const DIG = { 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 5: [7, 4, 7, 1, 7], 7: [7, 1, 1, 2, 2], 9: [7, 5, 7, 1, 7] }; // chiffres 3 x 5
+  const DIG = { 2: [7, 1, 7, 4, 7], 3: [7, 1, 7, 1, 7], 4: [5, 5, 7, 1, 1], 6: [7, 4, 7, 5, 7], 8: [7, 5, 7, 5, 7], 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 5: [7, 4, 7, 1, 7], 7: [7, 1, 1, 2, 2], 9: [7, 5, 7, 1, 7] }; // chiffres 3 x 5
 
-  function build(scene, m, { lite = false, half = true } = {}) {
+  // Ambiance de chaque terrain
+  const PLACES = [
+    { sky: '#86d3f7', fog: ['#a9e0f7', 60, 150], hemi: ['#dff2ff', '#7a8f5a', 1.75], sun: ['#fff0cf', 2.9], turf: ['#5cb83f', '#50a838'], line: '#fbfff4', tuft: ['#74cc4f', '#46992f', '#85d65f'], soil: '#7cc45a', cloud: '#ffffff' },
+    { sky: '#ff9f7d', fog: ['#ffb591', 70, 190], hemi: ['#ffe3d6', '#6a5a7a', 1.7], sun: ['#ffd3a1', 2.7], turf: ['#2f74c8', '#2a69b8'], line: '#ffffff', tuft: [], soil: '#4a4560', cloud: '#ffd9cf' },
+    { sky: '#6fdcf5', fog: ['#a5ecf7', 80, 200], hemi: ['#eafaff', '#c9a96a', 1.7], sun: ['#fff2cf', 2.9], turf: ['#f2d793', '#eacb80'], line: '#1f6fd0', tuft: ['#fff3d0', '#d9b667', '#ff9e86'], soil: '#efd08a', cloud: '#ffffff' },
+    { sky: '#0a0f24', fog: ['#0a0f24', 150, 400], hemi: ['#c9d4ff', '#4a4d63', 1.35], sun: ['#ffffff', 3.1], turf: ['#b4b8c8', '#a7abbd'], line: '#ffd046', tuft: ['#8f94a8', '#c9cddb', '#7d8297'], soil: '#8d91a5', cloud: null }
+  ];
+  function build(scene, m, { lite = false, half = true, place = 0 } = {}) {
+    const W = PLACES[place] || PLACES[0];
     const root = grp(scene), R = seeded(1234), hx = m.L / 2, hz = m.W / 2, M4 = new T.Matrix4();
-    scene.background = new T.Color('#86d3f7'); scene.fog = new T.Fog('#a9e0f7', 60, 150);
-    root.add(new T.HemisphereLight('#dff2ff', '#7a8f5a', 1.75)); const light = sun(root, m, '#fff0cf', 2.9, [-17, 25, 14]); if (lite) light.shadow.mapSize.set(1024, 1024);
+    scene.background = new T.Color(W.sky); scene.fog = new T.Fog(...W.fog);
+    root.add(new T.HemisphereLight(...W.hemi)); const light = sun(root, m, ...W.sun, [-17, 25, 14]); if (lite) light.shadow.mapSize.set(1024, 1024);
     const V = new T.MeshLambertMaterial({ vertexColors: true });
     const cubes = (list, s, cast = true) => { // list : [x, y, z, couleur, échelle]
       const im = new T.InstancedMesh(box(1, 1, 1), new T.MeshLambertMaterial({ color: '#fff' }), list.length), sv = s.length ? s : [s, s, s];
@@ -40,14 +48,14 @@ const Voxel = (() => {
       im.castShadow = cast; im.receiveShadow = true; im.frustumCulled = false; root.add(im); return im;
     };
     // Pelouse en dalles de 25 cm, lignes en relief, touffes d'herbe
-    const g = 4, nw = Math.round(m.L * g), nh = Math.round(m.W * g), A = '#5cb83f', B = '#50a838';
+    const g = 4, nw = Math.round(m.L * g), nh = Math.round(m.W * g), [A, B] = W.turf;
     const turf = tex(nw, nh, (c) => { for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { const d = 0.93 + R() * 0.12; col.set(Math.floor(x / nw * 12) % 2 ? A : B); c.fillStyle = `rgb(${[col.r, col.g, col.b].map(v => Math.round(Math.pow(v, 1 / 2.2) * 255 * d)).join()})`; c.fillRect(x, y, 1, 1); } });
     turf.magFilter = T.NearestFilter; pitch(root, m, new T.MeshLambertMaterial({ map: turf }));
     const lc = document.createElement('canvas'); lc.width = nw; lc.height = nh; const lx = lc.getContext('2d', { willReadFrequently: true }); lines(lx, m, g, { line: '#fff', lw: 0.25 });
     const px = lx.getImageData(0, 0, nw, nh).data, ln = [], tuft = [];
-    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) if (px[(y * nw + x) * 4 + 3] > 105) ln.push([-hx + (x + 0.5) / g, 0.012, -hz + (y + 0.5) / g, '#fbfff4']); else if (R() < 0.022) tuft.push([-hx + (x + 0.5) / g, 0.03, -hz + (y + 0.5) / g, ['#74cc4f', '#46992f', '#85d65f'][Math.floor(R() * 3)]]);
-    cubes(ln, [0.25, 0.05, 0.25], false); cubes(tuft, [0.11, 0.12, 0.11], false);
-    const soil = mesh(new T.PlaneGeometry(260, 200), new T.MeshLambertMaterial({ color: '#7cc45a' }), 0, -0.05, 0, false, true); soil.rotation.x = -PI / 2; root.add(soil);
+    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) if (px[(y * nw + x) * 4 + 3] > 105) ln.push([-hx + (x + 0.5) / g, 0.012, -hz + (y + 0.5) / g, W.line]); else if (W.tuft.length && R() < 0.022) tuft.push([-hx + (x + 0.5) / g, 0.03, -hz + (y + 0.5) / g, W.tuft[Math.floor(R() * 3)]]);
+    cubes(ln, [0.25, 0.05, 0.25], false); if (tuft.length) cubes(tuft, [0.11, 0.12, 0.11], false);
+    const soil = mesh(new T.PlaneGeometry(260, 200), new T.MeshLambertMaterial({ color: W.soil }), 0, place === 1 ? -22 : -0.05, 0, false, true); soil.rotation.x = -PI / 2; root.add(soil);
     // Muret de briques colorées
     const wall = [], BR = ['#ff6257', '#ffd046', '#3fb0ff', '#ffffff'], put = (x, z, h, k) => { for (let j = 0; j < h; j++) wall.push([x, 0.25 + j * 0.5, z, j === h - 1 ? '#ffffff' : BR[(k >> 2) % 4]]); };
     for (let i = 0; i < m.L * 2; i++) { put(-hx + 0.25 + i * 0.5, -hz - 0.25, 2, i); wall.push([-hx + 0.25 + i * 0.5, 0.05, hz + 0.25, BR[(i >> 2) % 4]]); }
@@ -82,33 +90,66 @@ const Voxel = (() => {
       if (fly.length) bits.instanceMatrix.needsUpdate = true;
     };
     // Tribunes et public : trois modèles de spectateur, assis ou bras levés
-    const st = [], seats = []; for (let r = 0; r < 6; r++) { for (let i = 0; i < m.L + 8; i++) { st.push([-hx - 3.5 + i, 0.45 + r * 0.8, -hz - 2.6 - r, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([-hx - 3.5 + i, 1.0 + r * 0.8, -hz - 2.75 - r, 0]); } for (let i = 0; i < m.W; i++) for (const s of [-1, 1]) { st.push([s * (hx + 4.6 + r), 0.45 + r * 0.8, -hz + 0.5 + i, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([s * (hx + 4.75 + r), 1.0 + r * 0.8, -hz + 0.5 + i, -s * PI / 2]); } }
+    const st = [], seats = []; for (let r = 0; r < (place ? 2 : 6); r++) { for (let i = 0; i < m.L + 8; i++) { st.push([-hx - 3.5 + i, 0.45 + r * 0.8, -hz - 2.6 - r, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([-hx - 3.5 + i, 1.0 + r * 0.8, -hz - 2.75 - r, 0]); } for (let i = 0; i < m.W; i++) for (const s of [-1, 1]) { st.push([s * (hx + 4.6 + r), 0.45 + r * 0.8, -hz + 0.5 + i, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([s * (hx + 4.75 + r), 1.0 + r * 0.8, -hz + 0.5 + i, -s * PI / 2]); } }
     cubes(st, [1, 0.8, 1]); cubes(st.filter(q => q[1] > 0.5).map(q => [q[0], q[1] / 2 - 0.2, q[2], '#aeb9c7']), [1, 2.4, 1], false);
     const fans = []; const SH = ['#ff4d43', '#ff4d43', '#2d6df6', '#2d6df6', '#ffffff', '#ffd046', '#1f2a44', '#ff8fc0'];
     for (let k = 0; k < 16; k++) {
-      const v = new Vox(), sk = SKIN[k % 6], h = HAIR[(k * 5) % 6], c = SH[k % 8], up = k % 3 === 0; v.fill(-2, 0, -1, 4, 4, 3, c).fill(-1, 4, -1, 3, 3, 3, sk).fill(-1, 6, -1, 3, 2, 3, k % 4 === 1 ? c : h).set(-1, 5, 1, '#1b1b22').set(1, 5, 1, '#1b1b22'); if (up) v.fill(-3, 3, 0, 1, 4, 1, c).fill(2, 3, 0, 1, 4, 1, c).set(-3, 7, 0, sk).set(2, 7, 0, sk); else v.fill(-3, 1, 0, 1, 3, 1, c).fill(2, 1, 0, 1, 3, 1, c);
+      const v = new Vox(), sk = SKIN[k % 6], h = place === 3 ? '#ffffff' : HAIR[(k * 5) % 6], c = SH[k % 8], up = k % 3 === 0; v.fill(-2, 0, -1, 4, 4, 3, c).fill(-1, 4, -1, 3, 3, 3, sk).fill(-1, 6, -1, 3, 2, 3, k % 4 === 1 ? c : h).set(-1, 5, 1, '#1b1b22').set(1, 5, 1, '#1b1b22'); if (up) v.fill(-3, 3, 0, 1, 4, 1, c).fill(2, 3, 0, 1, 4, 1, c).set(-3, 7, 0, sk).set(2, 7, 0, sk); else v.fill(-3, 1, 0, 1, 3, 1, c).fill(2, 1, 0, 1, 3, 1, c);
       const mine = seats.filter((_, i) => (i * 7 + (i >> 3)) % 17 === k), im = new T.InstancedMesh(v.geo(0.13, 0, -0.18, 0, R), V, mine.length); mine.forEach((q, i) => im.setMatrixAt(i, M4.makeRotationY(q[3]).setPosition(q[0], q[1], q[2]))); im.castShadow = !lite; im.receiveShadow = !lite; im.frustumCulled = false; root.add(im); fans.push(im);
     }
-    // Paysage en gros cubes : collines, arbres, nuages, montgolfière
-    const land = []; for (let x = -46; x < 46; x += 2) for (let z = 0; z < 9; z++) { const h = Math.round(2 + z * 0.8 + Math.sin(x * 0.13) * 2.4 + Math.cos(x * 0.07 + z) * 2); land.push([x, h / 2 * 2 - 6, -hz - 14 - z * 2, ['#6dbd4e', '#62b047', '#79c85a'][Math.floor(R() * 3)]]); }
-    cubes(land.map(q => [q[0], q[1], q[2], q[3]]), [2, 12, 2], false);
-    const tree = (x, y, z, s, c) => { const v = new Vox(), r = 3 + Math.floor(R() * 2); v.fill(0, 0, 0, 1, 4, 1, '#8a5a36'); for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let d = -r; d <= r; d++) if (a * a + b * b * 1.1 + d * d < r * r + R() * 3 - 0.5) v.set(a, b + 4 + r - 1, d, c[Math.floor(R() * c.length)]); root.add(mesh(v.geo(s, 0, 0, 0, R), V, x, y, z, false)); };
-    const G1 = ['#3f9a46', '#4aab50', '#378a3f'], G2 = ['#ff9ec2', '#ffb3d0', '#f588b2'], G3 = ['#ffb03b', '#ff9a2e', '#ffc355'];
-    for (let i = 0; i < 24; i++) tree(-44 + i * 3.8 + R() * 2, 0.5 + (i % 3) * 2.5, -hz - 11 - (i % 3) * 5, 0.5 + R() * 0.15, [G1, G1, G2, G1, G3][i % 5]);
-    const cl = []; for (let i = 0; i < 9; i++) { const x = -48 + i * 12 + R() * 5, y = 17 + R() * 7, w = 3 + Math.floor(R() * 4); for (let a = 0; a < w; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) if (!(b && (a === 0 || a === w - 1))) cl.push([x + a * 1.5, y + b * 1.5, -hz - 36 + d * 1.5, '#ffffff']); } cubes(cl, 1.5, false);
+    // Paysage en gros cubes, propre à chaque terrain
+    const wave = grp(root), vox = (v, s, x, y, z) => root.add(mesh(v.geo(s, 0, 0, 0, R), V, x, y, z, false)), pick = l => l[Math.floor(R() * l.length)];
+    const ballOf = (v, r, cy, c, sq = 1) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let d = -r; d <= r; d++) if (a * a + b * b * sq + d * d < r * r + R() * 3 - 0.5) v.set(a, b + cy, d, c(a, b, d)); return v; };
+    if (W.cloud) { const cl = []; for (let i = 0; i < 9; i++) { const x = -48 + i * 12 + R() * 5, y = 17 + R() * 7, w = 3 + Math.floor(R() * 4); for (let a = 0; a < w; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) if (!(b && (a === 0 || a === w - 1))) cl.push([x + a * 1.5, y + b * 1.5, -hz - 36 + d * 1.5, W.cloud]); } cubes(cl, 1.5, false); }
+    if (place === 0) { // collines et arbres
+      const land = []; for (let x = -46; x < 46; x += 2) for (let z = 0; z < 9; z++) { const h = Math.round(2 + z * 0.8 + Math.sin(x * 0.13) * 2.4 + Math.cos(x * 0.07 + z) * 2); land.push([x, h - 6, -hz - 14 - z * 2, pick(['#6dbd4e', '#62b047', '#79c85a'])]); }
+      cubes(land, [2, 12, 2], false);
+      const G1 = ['#3f9a46', '#4aab50', '#378a3f'], G2 = ['#ff9ec2', '#ffb3d0', '#f588b2'], G3 = ['#ffb03b', '#ff9a2e', '#ffc355'];
+      for (let i = 0; i < 24; i++) { const r = 3 + Math.floor(R() * 2), c = [G1, G1, G2, G1, G3][i % 5]; vox(ballOf(new Vox().fill(0, 0, 0, 1, 4, 1, '#8a5a36'), r, 4 + r - 1, () => pick(c), 1.1), 0.5 + R() * 0.15, -44 + i * 3.8 + R() * 2, 0.5 + (i % 3) * 2.5, -hz - 11 - (i % 3) * 5); }
+    } else if (place === 1) { // toit d'immeuble, la ville autour
+      const slab = mesh(box(m.L + 26, 24, m.W + 20), new T.MeshLambertMaterial({ color: '#8d8799' }), 0, -12.06, -1, false, true); root.add(slab);
+      const bl = [], win = [], C = ['#6b5b8c', '#8a5f86', '#a86c7c', '#55528a', '#c07f74'];
+      const tower = (x, z, w, h) => { const c = pick(C); for (let y = -22; y < h; y += w) bl.push([x, y + w / 2, z, c, w]); for (let y = -8; y < h - 1; y += 1.5) for (let a = -w / 2 + 0.9; a < w / 2 - 0.4; a += 1.4) if (R() < 0.6) win.push([x + a, y, z + w / 2, R() < 0.7 ? '#ffe08a' : '#fff4cf']); };
+      for (let i = 0; i < 15; i++) tower(-56 + i * 8 + R() * 2, -hz - 20 - R() * 6, 6, 1 + R() * 15); for (let i = 0; i < 14; i++) tower(-60 + i * 9, -hz - 40, 8, 10 + R() * 16);
+      for (const s of [-1, 1]) for (let i = 0; i < 4; i++) tower(s * (hx + 24 + R() * 5), -hz + 2 + i * 9, 6, -5 + R() * 9);
+      cubes(bl, 1, false); cubes(win, [0.7, 0.8, 0.12], false);
+      const tank = new Vox(); for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if (x * x + z * z < 12) for (let y = 4; y < 11; y++) tank.set(x, y, z, y === 10 ? '#5b3b2c' : x % 2 ? '#a5683f' : '#955c37'); for (const x of [-2, 2]) for (const z of [-2, 2]) tank.fill(x, 0, z, 1, 4, 1, '#4b4657');
+      vox(tank, 0.6, -hx - 7, 0, -hz - 5); vox(new Vox().fill(0, 0, 0, 1, 16, 1, '#d9d4e6').fill(-2, 10, 0, 5, 1, 1, '#d9d4e6').set(0, 16, 0, '#ff4d43'), 0.5, hx + 8, 0, -hz - 6);
+    } else if (place === 2) { // mer, palmiers, parasols, voilier
+      const sea = mesh(new T.PlaneGeometry(260, 90), new T.MeshLambertMaterial({ color: '#23b5d6' }), 0, 0.02, -hz - 61, false, true); sea.rotation.x = -PI / 2; root.add(sea);
+      const foam = []; for (let x = -60; x < 60; x += 1) for (let k = 0; k < 4; k++) if (k === 0 || R() < 0.25) foam.push([x, 0.08, -hz - 16.5 - k * 7 + Math.sin(x * 0.4 + k) * 0.8, '#ffffff']);
+      const fm = cubes(foam, [1, 0.25, 0.6], false); root.remove(fm); wave.add(fm);
+      for (let i = 0; i < 13; i++) { const v = new Vox(), h = 9 + Math.floor(R() * 4); for (let y = 0; y < h; y++) v.set(Math.round(y * y / 60), y, 0, y % 2 ? '#a9743f' : '#8f5f33'); const o = Math.round(h * h / 60); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let k = 0; k < 6; k++) v.set(o + a * k, h + (k < 3 ? 1 : 3 - k + 1), b * k, k % 2 ? '#3fa94d' : '#58c25a'); vox(v, 0.55, -44 + i * 7.3 + R() * 2, 0, -hz - 11.5 - R() * 2); }
+      for (let i = 0; i < 12; i++) { const v = new Vox().fill(0, 0, 0, 1, 7, 1, '#ffffff'), c = pick(['#ff6257', '#ffd046', '#3fb0ff']); for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const d = Math.max(Math.abs(a), Math.abs(b)); if (Math.abs(a) + Math.abs(b) < 7) v.set(a, 8 - Math.floor(d / 2), b, (a + b + 20) % 4 < 2 ? c : '#ffffff'); } const s = i % 2 ? 1 : -1; vox(v, 0.4, s * (hx + 13 + R() * 12), 0, -hz + i * 2.6); }
+      const b = new Vox().fill(-5, 0, -1, 11, 2, 3, '#ffffff').fill(-4, -1, -1, 9, 1, 3, '#ff6257').fill(0, 2, 0, 1, 12, 1, '#8a5a36'); for (let y = 0; y < 10; y++) b.fill(1, 3 + y, 0, Math.ceil((10 - y) * 0.6), 1, 1, '#fff6e0'); vox(b, 0.9, 14, 0.8, -hz - 34);
+    } else { // Lune : cratères, étoiles, la Terre, une fusée
+      const st = []; for (let i = 0; i < 260; i++) st.push([-90 + R() * 180, 3 + R() * 60, -hz - 85 - R() * 20, '#ffffff', 0.5 + R() * 1.2]);
+      const sm = cubes(st, 0.45, false); sm.material.emissive.set('#cfd8ff');
+      const rk = []; for (let i = 0; i < 16; i++) { const x = -48 + i * 6.4 + R() * 3, z = -hz - 13 - R() * 14, r = 1.5 + R() * 2.5; for (let a = 0; a < 22; a++) rk.push([x + Math.cos(a / 22 * 2 * PI) * r, 0.2 + R() * 0.25, z + Math.sin(a / 22 * 2 * PI) * r, pick(['#9da1b5', '#b7bbca', '#868aa0']), 0.8 + R() * 0.5]); }
+      for (let x = -60; x < 60; x += 3) for (let k = 0; k < 3; k++) rk.push([x, Math.sin(x * 0.2 + k * 2) * 1.2 + k - 3.2, -hz - 34 - k * 4, pick(['#7b7f95', '#8a8ea3']), 5]);
+      cubes(rk, 0.8, false);
+      const earth = ballOf(new Vox(), 8, 0, (a, b, d) => Math.abs(b) > 6 ? '#ffffff' : Math.sin(a * 0.7 + b * 0.4) + Math.cos(b * 0.9 - d * 0.5) > 0.5 ? '#58c25a' : '#2f7fe0'), em = mesh(earth.geo(1.1, 0, 0, 0, R), new T.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: '#223355' }), -14, 13, -hz - 62, false); root.add(em); wave.userData.earth = em;
+      const v = new Vox(); for (let y = 0; y < 14; y++) { const r = y > 10 ? 13 - y : 2; v.fill(-r, y + 2, -r, r * 2 + 1, 1, r * 2 + 1, y > 10 ? '#ff4d43' : y === 7 ? '#3fb0ff' : '#f2f4fa'); } for (const s of [-1, 1]) v.fill(s * 3, 0, 0, 1, 5, 1, '#ff4d43').set(s * 4, 0, 0, '#ff4d43').set(s * 4, 1, 0, '#ff4d43'); vox(v, 0.7, hx + 3, 0, -hz - 13);
+    }
 
     // Joueurs : cubes de 7,5 cm, articulés
     const S = 0.075;
-    const player = (team, kit, i, gk, num) => {
-      const c = kits(team, kit, gk), sk = SKIN[(i * 2 + team) % 6], hr = HAIR[(i + team * 3) % 6], bt = ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff'][(i + team) % 5], K = '#1a1a22', add = (p, v, ox, oy, oz) => p.add(mesh(v.geo(S, ox * S, oy * S, oz * S, R, 0.035), V, 0, 0, 0, true, true));
-      const g0 = grp(scene), body = grp(g0), hips = grp(body, 0, 0.86, 0), torso = grp(hips, 0, 0.1, 0), head = grp(torso, 0, 0.62, 0);
+    const player = (team, kit, i, gk, num, look, to = scene) => {
+      const c = kits(team, kit, gk), sk = look ? SKIN[look.sk] : SKIN[(i * 2 + team) % 6], hr = look ? LOOK.hc[look.hc] : HAIR[(i + team * 3) % 6], bt = look ? LOOK.bt[look.bt] : ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff'][(i + team) % 5], K = '#1a1a22', add = (p, v, ox, oy, oz) => p.add(mesh(v.geo(S, ox * S, oy * S, oz * S, R, 0.035), V, 0, 0, 0, true, true));
+      const g0 = grp(to), body = grp(g0), hips = grp(body, 0, 0.86, 0), torso = grp(hips, 0, 0.1, 0), head = grp(torso, 0, 0.62, 0);
       add(hips, new Vox().fill(0, 0, 0, 7, 3, 4, c.b), -3.5, -1.6, -2);
       const tv = new Vox().fill(0, 0, 0, 7, 8, 4, c.a); tv.fill(0, 7, 0, 7, 1, 4, (x) => x > 1 && x < 5 ? c.b : c.a); tv.fill(0, 0, 0, 7, 1, 4, c.b);
       const ds = String(num), w = ds.length * 4 - 1; [...ds].forEach((d, k) => DIG[d].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row & (4 >> x)) { const X = 3 + Math.floor(w / 2) - (k * 4 + x); if (X >= 0 && X < 7) tv.set(X, 6 - y, 0, c.b); } })); tv.set(4, 5, 3, c.b).set(5, 5, 3, c.b);
       add(torso, tv, -3.5, 0.2, -2);
       const h = new Vox().fill(1, 0, 1, 3, 1, 3, sk).fill(-1, 1, -1, 7, 6, 7, sk); h.set(1, 4, 5, K).set(3, 4, 5, K).set(1, 3, 5, K).set(3, 3, 5, K).set(2, 1, 5, '#b5655a').set(2, 3, 6, sk).set(-2, 3, 2, sk).set(6, 3, 2, sk);
-      const k = (i + team) % 5; h.fill(-1, 6, -1, 7, 2, 7, hr).fill(-1, 2, -1, 7, 4, 2, hr);
+      const k = look ? [-1, 0, 1, 2, 4, 5, 6][look.hs] : (i + team) % 5, ac = look ? look.ac : 0; if (k !== 6) h.fill(-1, 6, -1, 7, 2, 7, hr).fill(-1, 2, -1, 7, 4, 2, hr);
       if (k === 0) h.fill(-2, 5, -2, 9, 5, 7, (x, y, z) => (x === 0 || x === 8) && (y === 4 || z === 0) ? null : hr); if (k === 1) h.fill(-1, 8, -1, 7, 2, 7, hr); if (k === 2) h.fill(1, 8, 0, 3, 3, 3, hr); if (k === 3) h.fill(-1, 6, -1, 7, 2, 7, bt).fill(-1, 6, 6, 7, 1, 2, bt); if (k === 4) h.fill(2, 8, -1, 1, 2, 7, hr);
+      if (k === 5) h.fill(-2, -1, -2, 9, 8, 3, hr).fill(-2, 3, 1, 1, 4, 3, hr).fill(6, 3, 1, 1, 4, 3, hr);
+      if (ac === 1) h.fill(-2, 6, -2, 9, 3, 8, bt).fill(-1, 6, 6, 7, 1, 3, bt); if (ac === 2) h.fill(-2, 5, -2, 9, 1, 9, (x, y, z) => x % 8 && z % 8 ? null : bt);
+      if (ac === 3) h.fill(-1, 4, 6, 7, 1, 1, K).fill(0, 3, 6, 2, 1, 1, '#2b4f9e').fill(3, 3, 6, 2, 1, 1, '#2b4f9e');
+      if (ac === 4) h.fill(-1, 8, -1, 7, 3, 7, (x, y, z) => (x % 6 && z % 6) || (y === 2 && (x + z) % 2) ? null : (y === 1 && (x + z) % 4 === 2 ? '#ff4d43' : '#ffc928'));
+      if (ac === 5) h.fill(-1, 0, 5, 7, 3, 2, (x, y) => x === 3 && y === 1 ? '#b5655a' : (x % 6 === 0 && !y) ? null : k === 6 ? '#4a2c1a' : hr);
+      if (ac === 6) { h.fill(-2, 6, -2, 9, 3, 9, (x, y, z) => y === 0 ? '#c8892f' : y === 2 && (x % 8 === 0 || z % 8 === 0) ? null : '#aab4c6'); for (const q of [-1, 1]) { const e = q < 0 ? -3 : 7; h.set(e, 7, 2, '#fff6e0').set(e + q, 8, 2, '#fff6e0').set(e + q, 9, 2, '#fff6e0').set(e + q, 10, 2, '#fff6e0'); } }
       add(head, h, -2.5, 0, -2.5); head.scale.setScalar(0.95);
       const limb = (p, x, y, v1, y1, l, v2, ox) => { const a = grp(p, x, y, 0); add(a, v1, -1.5, y1, -1.5); const b = grp(a, 0, -l, 0); add(b, v2, ox === undefined ? -1.5 : ox, 0, -1.5); return [a, b]; };
       const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? c.a : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, sk)); return { a, b, s }; });
@@ -155,7 +196,7 @@ const Voxel = (() => {
       float l=dot(c,vec3(.25,.6,.15));c=mix(vec3(l),c,1.12);c=mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c,1.);}` });
     qs.add(new T.Mesh(new T.PlaneGeometry(2, 2), pm));
     const post_ = (r, s, cam) => { r.getDrawingBufferSize(sz); if (rt.width !== sz.x || rt.height !== sz.y) { rt.setSize(sz.x, sz.y); pm.uniforms.res.value.copy(sz); } r.setRenderTarget(rt); r.render(s, cam); r.setRenderTarget(null); r.render(qs, oc); };
-    let last = 0; return { ball, player, pose, smash, flame, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
+    let last = 0; return { ball, player, pose, smash, flame, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
   }
   return { build };
 })();

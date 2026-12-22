@@ -1,8 +1,8 @@
 /* Manettes (disposition standard) et clavier. Le clavier lit la position des touches : ZQSD sur AZERTY = WASD sur QWERTY. */
 const Input = (() => {
   const keys = new Set(), last = {};
-  let used = 'kb', blocked = false, tapSkill = false;
-  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return; if (!e.repeat && e.code === 'KeyH') tapSkill = true; keys.add(e.code); if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); used = 'kb'; });
+  let used = 'kb', blocked = false, tapSkill = false, tapEmo = 0;
+  addEventListener('keydown', e => { if (e.target.tagName === 'INPUT' || e.metaKey || e.ctrlKey || e.altKey) return; if (!e.repeat && e.code === 'KeyH') tapSkill = true; if (!e.repeat && /^Digit[1-6]$/.test(e.code)) tapEmo = +e.code[5]; keys.add(e.code); if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); used = 'kb'; });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   function pads() {
@@ -16,7 +16,7 @@ const Input = (() => {
   function readPad(g) {
     const i = Sim.emptyInput(), b = n => !!(g.buttons[n] && g.buttons[n].pressed), v = n => g.buttons[n] ? g.buttons[n].value : 0;
     [i.mx, i.mz] = dead(g.axes[0] || 0, g.axes[1] || 0);
-    if (b(14)) i.mx = -1; if (b(15)) i.mx = 1; if (b(12)) i.mz = -1; if (b(13)) i.mz = 1;
+    const cross = [12, 15, 13, 14].findIndex(b) + 1, ck = 'x' + g.index; if (cross && last[ck] !== cross) i.emo = cross; last[ck] = cross; // croix : émotes
     const l = Math.hypot(i.mx, i.mz); if (l > 1) { i.mx /= l; i.mz /= l; }
     Object.assign(i, { pass: b(0), shoot: b(1), lob: b(2), thru: b(3), sw: b(4), fin: b(5), jockey: v(6) > 0.3, sprint: v(7) > 0.3 });
     const rx = g.axes[2] || 0, ry = g.axes[3] || 0, m = Math.hypot(rx, ry), was = last[g.index];
@@ -32,6 +32,7 @@ const Input = (() => {
     if (i.mx && i.mz) { i.mx *= 0.707; i.mz *= 0.707; }
     Object.assign(i, { pass: k('KeyJ'), shoot: k('KeyK'), lob: k('KeyL'), thru: k('KeyI'), fin: k('KeyU'), jockey: k('KeyO'), sw: k('Space'), sprint: k('ShiftLeft') || k('ShiftRight') });
     if (tapSkill) { i.skill = i.mx || i.mz ? { x: i.mx, z: i.mz } : face; tapSkill = false; }
+    if (tapEmo) { i.emo = tapEmo; tapEmo = 0; }
     return i;
   }
   const merge = (a, b) => { const o = { ...a }; for (const k in b) if (k === 'mx' || k === 'mz') o[k] = Math.abs(b[k]) > Math.abs(a[k]) ? b[k] : a[k]; else o[k] = a[k] || b[k]; return o; };

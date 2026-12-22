@@ -128,3 +128,21 @@ body.touch.replay #touch,body.touch.replay #rotate,body.touch.replay #radar{disp
 body.ready #touch [data-b=shoot]:not(.down){background:var(--go);color:var(--onink);border-color:var(--on)}
 body.touch #sup{left:calc(12px + env(safe-area-inset-left));top:52px;width:200px}body.touch #sup i{height:10px}body.touch #net{top:74px}
 @media(prefers-reduced-motion:reduce){#sup .full{animation:none}}
+/* Mon personnage */
+body[data-screen=perso] #perso{display:flex;flex-direction:column}
+#perso{left:0;top:0;bottom:0;width:min(600px,100%);padding:clamp(14px,3vh,34px) clamp(18px,3vw,40px);gap:clamp(8px,1.5vh,15px);border-width:0 3px 0 0;justify-content:safe center}
+#perso h1{font-size:44px}#perso input{min-height:44px;max-width:260px}
+.dots button{width:44px;padding:0;position:relative}.dots i{position:absolute;inset:4px}.dots button[aria-pressed=true]{border-color:var(--ink);border-width:4px;background:none}
+.num strong{min-width:2.2em;text-align:center;align-self:center;font:var(--up) 26px/1 var(--font)}.num button{width:44px;font-size:22px;padding:0}
+#menu .go .play{flex:1 0 100%}#menu .go button{flex:1 1 auto}
+/* Émotes */
+.emo{position:absolute;left:0;top:0;width:58px;height:58px;background:#fff;border:4px solid #16264a;padding:5px;will-change:transform}
+.emo::after{content:"";position:absolute;left:50%;top:100%;width:12px;height:10px;margin-left:-6px;background:#16264a}
+.emo canvas,#emoBtn canvas,#emoPanel canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+#emoBtn,#emoPanel{display:none;position:fixed;right:calc(70px + env(safe-area-inset-right));top:12px}
+body.touch[data-screen=play] #emoBtn{display:block;width:46px;height:44px;min-height:0;padding:6px 7px;background:#fff;border:3px solid #16264a}
+body.touch[data-screen=play] #emoPanel{display:grid;grid-template-columns:repeat(3,56px);gap:6px;top:64px;right:calc(14px + env(safe-area-inset-right));background:var(--bg);border:3px solid #16264a;padding:6px}
+#emoPanel button{width:56px;height:52px;padding:6px 8px;background:#fff;border:0}
+body.touch #skip{right:126px}
+@media(max-height:480px){#perso{width:min(520px,62%);padding-left:calc(18px + env(safe-area-inset-left));justify-content:flex-start}#perso h1{font-size:28px}#perso input{min-height:38px}.dots button,.num button{width:38px}#menu .go,#perso .go{position:sticky;bottom:-12px;background:var(--bg);padding:8px 0;margin:0;gap:8px}#menu .go{flex-wrap:nowrap}#menu .go button{flex:1 1 0;font-size:13px;padding:4px 5px}#menu .go .play{flex:1.5 1 0;font-size:23px}}
+@media(orientation:portrait) and (max-width:700px){#perso{width:100%;border:0;top:auto;max-height:64%;justify-content:flex-start}#perso h1{font-size:32px}#perso .go{position:sticky;bottom:-14px;background:var(--bg);padding:8px 0}body.touch #skip{right:12px}}
