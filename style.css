@@ -120,3 +120,11 @@ body.touch.replay #touch,body.touch.replay #rotate,body.touch.replay #radar{disp
 @media(orientation:portrait){body.touch #skip{right:12px;top:66px}}
 @media(max-width:700px) and (orientation:portrait){#menu{gap:9px;padding-top:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}#menu h1{font-size:46px}#menu .row{gap:4px}}
 @media(max-width:700px) and (max-height:480px){#menu{width:min(100%,460px)}body.touch #radar{display:none!important}}
+/* Super frappe */
+#sup{position:absolute;left:24px;top:72px;width:250px;display:flex;gap:6px}
+#sup i{flex:1;height:12px;border:3px solid #16264a;background:linear-gradient(90deg,var(--on),var(--go)) 0/calc(var(--v,0)*100%) 100% no-repeat #16264a;box-shadow:0 4px 0 var(--k,#fff)}
+#sup .full{animation:sup .5s steps(2) infinite}@keyframes sup{50%{background-color:#fff;filter:brightness(1.35)}}
+#net{top:98px}
+body.ready #touch [data-b=shoot]:not(.down){background:var(--go);color:var(--onink);border-color:var(--on)}
+body.touch #sup{left:calc(12px + env(safe-area-inset-left));top:52px;width:200px}body.touch #sup i{height:10px}body.touch #net{top:74px}
+@media(prefers-reduced-motion:reduce){#sup .full{animation:none}}

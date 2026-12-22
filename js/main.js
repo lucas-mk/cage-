@@ -18,7 +18,7 @@
   const cam = new THREE.PerspectiveCamera(30, 1, 0.5, 220);
   // mode : demo (derrière les menus), local, host (en ligne, le match tourne ici), guest (en ligne, le match tourne chez l'hôte)
   let mode = 'demo', scene, st, actors = [], marks = [], tags = [], m, kit, names = [], mine = [], prev, cur, ring = [], replay = null;
-  let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, bannerT = 0, padKey = '';
+  let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, bannerT = 0, padKey = '', gaugeKey = '';
   const look = new THREE.Vector3(), eye = new THREE.Vector3(0, 9, 30), v3 = new THREE.Vector3();
   const online = () => mode === 'host' || mode === 'guest';
 
@@ -31,7 +31,7 @@
   function newMatch(o) {
     mode = o.mode; kit = o.kits.map(i => TEAMS[i]); names = o.names || []; mine = o.mine || [];
     m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans });
-    padKey = ''; ring = []; replay = null; body.classList.remove('replay'); acc = 0; says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
+    padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
   }
   const demo = () => newMatch({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()] });
   const paint = () => st.post(renderer, scene, cam);
@@ -74,7 +74,7 @@
 
   const CMD = [
     ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Glisser à gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick poussé à fond'], ['Pause', 'Options / Menu', 'Échap', 'Bouton en haut à droite'],
-    ['Avec le ballon'], ['Passe au sol (maintenir pour viser plus loin)', '✕ / A', 'J', 'Passe'], ['Tir (maintenir pour la puissance)', '○ / B', 'K', 'Tir'], ['Passe lobée, centre', '□ / X', 'L', 'Centre'], ['Passe en profondeur', '△ / Y', 'I', 'Profondeur'],
+    ['Avec le ballon'], ['Passe au sol (maintenir pour viser plus loin)', '✕ / A', 'J', 'Passe'], ['Tir (maintenir pour la puissance)', '○ / B', 'K', 'Tir'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', 'Tir maintenu'], ['Passe lobée, centre', '□ / X', 'L', 'Centre'], ['Passe en profondeur', '△ / Y', 'I', 'Profondeur'],
     ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'Tir, glisser sur le côté'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'Passe, glisser sur le côté'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'Tir, glisser vers le haut'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'Passe, glisser vers le haut'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'Appel'],
     ['Protéger le ballon', 'L2 / LT', 'O', 'Protéger'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Geste, toucher ou glisser'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', 'Tir puis Passe'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', 'Tir avant de recevoir'],
     ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'Changer'], ['Presser le porteur (maintenir)', '✕ / A', 'J', 'Presser'], ['Tacle debout', '○ / B', 'K', 'Tacle'], ['Tacle glissé', '□ / X', 'L', 'Glisser'], ['Faire sortir le gardien (maintenir)', '△ / Y', 'I', 'Gardien'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'Renfort'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Face à lui'],
@@ -172,7 +172,7 @@
   function broadcast() {
     if (snapN++ % 2) return; // 30 photos par seconde
     const v = cur, b = m.ball;
-    const s = { k: 's', n: snapN, w: Math.round(performance.now()), ph: m.phase, pt: q2(m.pt), sc: m.score, tm: q2(m.time), g: m.gold ? 1 : 0, b: [q2(b.x), q2(b.y), q2(b.z)], ow: b.owner ? b.owner.id : -1, tg: b.target ? b.target.id : -1,
+    const s = { k: 's', n: snapN, w: Math.round(performance.now()), ph: m.phase, pt: q2(m.pt), sc: m.score, tm: q2(m.time), g: m.gold ? 1 : 0, b: [q2(b.x), q2(b.y), q2(b.z), v.b.f], su: m.sup.map(q2), br: m.broken, ow: b.owner ? b.owner.id : -1, tg: b.target ? b.target.id : -1,
       p: v.p.map((p, i) => [q2(p.x), q2(p.y), q2(p.z), q2(p.h), q2(p.v), q2(p.ph), p.a || 0, q2(p.t), p.d, q2(m.players[i].stam)]),
       c: m.ctrl.map((c, i) => { if (!c) return 0; const p = m.players[c.pid], g = Net.guests.find(q => q.slot === i); return [c.pid, c.attack ? 1 : 0, c.charge ? c.charge.k : 0, c.charge ? q2(c.charge.t) : 0, g ? g.seq : 0, q3(p.vx), q3(p.vz), c.press ? 1 : 0]; }),
       e: evq };
@@ -192,10 +192,11 @@
       if (lastS && d.n < lastS.n) { events(d); return; }
       const now = performance.now(), sk = now - d.w; skew = skew === null ? sk : Math.min(skew + 0.05, sk); lastS = d;
       m.phase = d.ph; m.pt = d.pt; m.score = [d.sc[0] | 0, d.sc[1] | 0]; m.time = +d.tm; m.gold = !!d.g; if (d.ls) { m.lastScorer = { team: d.ls.team ? 1 : 0, num: d.ls.num | 0, own: !!d.ls.own, id: clamp(d.ls.id | 0, 0, m.players.length - 1) }; m.goalTeam = m.lastScorer.team; } if (d.st) m.stats = d.st.map(o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, +v || 0])));
+      m.sup = [+d.su[0] || 0, +d.su[1] || 0]; m.broken = Array.isArray(d.br) ? d.br.slice(0, 12).map(h => ({ x: +h.x || 0, y: +h.y || 0, z: +h.z || 0 })) : [];
       m.ball.owner = m.players[d.ow] || null; m.ball.target = m.players[d.tg] || null;
       d.c.forEach((c, i) => { if (!c) { m.ctrl[i] = null; return; } const q = m.ctrl[i]; if (!q || !m.players[c[0]]) return; q.pid = c[0]; q.attack = !!c[1]; q.charge = c[2] ? { k: c[2], t: c[3] } : null; q.press = !!c[7]; });
       d.p.forEach((p, i) => { m.players[i].stam = +p[9]; });
-      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2] }, p: d.p.map(p => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8] })) };
+      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2], f: d.b[3] }, p: d.p.map(p => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8] })) };
       buf.push(v); if (buf.length > 40) buf.shift();
       if (d.ph === 'play' || (d.ph === 'goal' && d.pt < 0.7)) { ring.push(v); if (ring.length > 125) ring.shift(); } else if (d.ph === 'kickoff') { ring = []; if (replay) stopReplay(); }
       events();
@@ -262,6 +263,12 @@
     const pos = { thru: [107, 24], pass: [107, 106], lob: [42, 65], shoot: [172, 65] };
     $('pad').innerHTML = Object.keys(pos).map(k => `<div style="left:${pos[k][0]}px;top:${pos[k][1]}px"><kbd>${l[k]}</kbd>${t[k]}</div>`).join('');
   }
+  // Jauges de super frappe sous le score
+  function gauge() {
+    const c = m.ctrl[mine[0]], key = m.sup.map(v => Math.round(v * 100)).join() + (c ? c.t : ''); if (key === gaugeKey) return; gaugeKey = key;
+    [...$('sup').children].forEach((e, i) => { e.style.setProperty('--v', m.sup[i]); e.style.setProperty('--k', kit[i].c); e.classList.toggle('full', m.sup[i] >= 1); });
+    body.classList.toggle('ready', !!c && m.sup[c.t] >= 1);
+  }
   const rc = $('radar').getContext('2d');
   function radar(v) {
     const W = 340, H = 220, s = Math.min((W - 12) / m.L, (H - 12) / m.W); rc.clearRect(0, 0, W, H); rc.save(); rc.translate(W / 2, H / 2);
@@ -282,6 +289,10 @@
       if (e.k === 'tackle') { shake = 0.12; shook(0.7, 0.3, 130); }
       if (e.k === 'post') { hype = 0.8; shake = 0.2; banner('Poteau !', '', 0.8); shook(1, 0.4, 200); }
       if (e.k === 'save') { hype = Math.max(hype, 0.7); shake = 0.15; }
+      if (e.k === 'boom') { hype = Math.max(hype, 0.6); shake = 0.22; shook(1, 0.6, 180); }
+      if (e.k === 'super') { hype = 1; shake = 0.35; shook(1, 1, 350); banner('Super !', '', 0.8); }
+      if (e.k === 'break') { shake = 0.6; shook(1, 1, 400); }
+      if (e.k === 'ready' && mine.some(i => m.ctrl[i] && m.ctrl[i].t === e.team)) banner('', 'Super frappe prête : maintiens Tir à fond', 2.2);
       if (e.k === 'skill') says[e.id] = { t: 0.9, s: e.name };
       if (e.k === 'ask') says[e.id] = { t: 1, s: e.s };
       if (e.k === 'whistle' && !m.score[0] && !m.score[1] && m.clock < 4 && mode !== 'guest') banner('Jouez !', '', 0.7);
@@ -329,7 +340,7 @@
     const b = v.b; st.ball.position.set(b.x, b.y, b.z);
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);
-    st.tick(time, hype);
+    st.tick(time, hype); st.flame(b); st.smash(m.broken);
     marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over'; if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
     // Caméra
     let tx, ty, tz, lx, ly, lz, fov = 30, k = 1 - Math.exp(-dt * 4);
@@ -340,7 +351,7 @@
     } else {
       const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 3: 25, 4: 27.5, 5: 30 }[m.n] * (c && c.fixed ? 1.14 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
       let fx = b.x; if (c) fx = mix(b.x, v.p[c.pid].x, c.fixed ? 0.4 : 0.2);
-      if (m.phase === 'goal' && m.lastScorer) { const h = v.p[m.lastScorer.id]; fx = h.x; fov = 22; }
+      if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { const h = v.p[m.lastScorer.id]; fx = h.x; fov = 22; }
       lx = clamp(fx, -lim, lim); lz = clamp(b.z * 0.42, -4, 4) + 0.6; ly = 0; tx = lx * 0.94; ty = D * 0.6; tz = lz + D * 0.8;
       if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
     }
@@ -420,7 +431,7 @@
     }
     if (blind) return;
     draw(mode === 'guest' ? cur : blend(prev, cur, acc / Sim.DT), dt);
-    if (mode !== 'demo') { const s = Math.ceil(m.time), t = m.gold ? 'But en or' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== t) $('clock').textContent = t; radar(cur); padHelp(); const l = mode === 'guest' ? `Délai ${lag} ms` : ''; if ($('net').textContent !== l) $('net').textContent = l; }
+    if (mode !== 'demo') { const s = Math.ceil(m.time), t = m.gold ? 'But en or' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== t) $('clock').textContent = t; radar(cur); padHelp(); gauge(); const l = mode === 'guest' ? `Délai ${lag} ms` : ''; if ($('net').textContent !== l) $('net').textContent = l; }
   }
 
   const hash = location.hash.slice(1).toUpperCase();

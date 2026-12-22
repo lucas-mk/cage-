@@ -41,29 +41,6 @@ const Kit = (() => {
     const c = l.shadow.camera, a = m.L / 2 + 5; c.left = -a; c.right = a; c.top = a * 0.75; c.bottom = -a * 0.75; c.near = 1; c.far = 110;
     l.shadow.bias = -0.0006; l.shadow.normalBias = 0.03; root.add(l); return l;
   }
-  const netTex = (col, w) => tex(64, 64, (c) => { c.strokeStyle = col; c.lineWidth = w; c.strokeRect(0, 0, 64, 64); }, { repeat: [1, 1] });
-  function net(root, m, col, lw, cell = 0.3) {
-    const D = Sim.NET, t = netTex(col, lw), planes = [];
-    const pl = (w, h) => { const q = t.clone(); q.needsUpdate = true; q.repeat.set(w / cell, h / cell); const p = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: q, transparent: true, side: T.DoubleSide, depthWrite: false })); planes.push(p); return p; };
-    for (const s of [-1, 1]) {
-      const g = grp(root, s * m.L / 2, 0, 0);
-      const back = pl(m.gw, m.gh); back.rotation.y = PI / 2; back.position.set(s * D, m.gh / 2, 0);
-      const top = pl(D, m.gw); top.rotation.x = PI / 2; top.position.set(s * D / 2, m.gh, 0);
-      g.add(back, top);
-      for (const k of [-1, 1]) { const sd = pl(D, m.gh); sd.position.set(s * D / 2, m.gh / 2, k * m.gw / 2); g.add(sd); }
-    }
-  }
-  function frames(root, m, mat, r, each) {
-    const add = o => { root.add(o); if (each) each(o); };
-    for (const s of [-1, 1]) {
-      for (const k of [-1, 1]) {
-        add(mesh(new T.CylinderGeometry(r, r, m.gh, 12), mat, s * m.L / 2, m.gh / 2, k * m.gw / 2));
-        add(mesh(new T.CylinderGeometry(r * 0.6, r * 0.6, m.gh, 8), mat, s * (m.L / 2 + Sim.NET), m.gh / 2, k * m.gw / 2));
-      }
-      const b = mesh(new T.CylinderGeometry(r, r, m.gw + r * 2, 12), mat, s * m.L / 2, m.gh, 0); b.rotation.x = PI / 2; add(b);
-      const e = mesh(new T.CylinderGeometry(r * 0.6, r * 0.6, m.gw, 8), mat, s * (m.L / 2 + Sim.NET), m.gh, 0); e.rotation.x = PI / 2; root.add(e);
-    }
-  }
   const yaw = h => Math.atan2(Math.cos(h), Math.sin(h));
   const ease = t => t * t * (3 - 2 * t);
   const kits = (team, kit, gk) => gk ? { a: GKC[team][0], b: GKC[team][1] } : { a: kit.c, b: kit.s };
@@ -95,8 +72,14 @@ const Kit = (() => {
       const k = ease(clamp(Math.min(t * 6, (1 - t) * 5), 0, 1)), side = -v.d * Math.sin(yaw(v.h));
       r.body.rotation.z = -side * 1.4 * k; r.body.position.y = 0.2 * k; A.forEach(l => { l.a.rotation.set(0, 0, l.s * (PI - 0.25) * k); l.b.rotation.x = 0; });
     } else if (a === 'hold' || a === 'throw') A.forEach(l => { l.a.rotation.set(a === 'throw' ? -2.4 + t * 1.6 : -0.95, 0, -l.s * 0.18); l.b.rotation.x = -0.7; });
-    else if (a === 'cele') { r.body.position.y = Math.abs(Math.sin(time * 7 + ph)) * 0.28; A.forEach(l => { l.a.rotation.set(0, 0, l.s * (2.5 + Math.sin(time * 9) * 0.25)); l.b.rotation.x = -0.15; }); }
+    else if (a === 'cele') { // v.d : célébration choisie, 5 (éclater en cubes) est traitée par le décor
+      const q = time * 7 + ph;
+      if (v.d === 2) { r.torso.rotation.set(0.5, 0, Math.sin(time * 4) * 0.35); A.forEach(l => { l.a.rotation.set(0, 0, l.s * 1.5); l.b.rotation.x = 0; }); } // avion
+      else if (v.d === 3) { const s = Math.floor(time * 4 + ph) % 2 ? 1 : -1; r.torso.rotation.set(0, s * 0.5, 0); r.head.rotation.y = -s * 0.5; r.hips.position.y -= 0.05; A.forEach(l => { l.a.rotation.set(l.s === s ? -1.55 : 0, 0, l.s * 0.25); l.b.rotation.x = l.s === s ? 0 : -1.5; }); } // robot
+      else if (v.d === 4) { const k = (time * 0.9 + ph) % 1, f = clamp(k / 0.6, 0, 1); r.body.position.y = Math.sin(f * PI) * 1.3 + f * 0; r.body.rotation.x = -ease(f) * PI * 2; r.body.position.y += (1 - Math.cos(r.body.rotation.x)) * 0.8; r.body.position.z = Math.sin(r.body.rotation.x) * -0.8; } // salto
+      else { r.body.position.y = Math.abs(Math.sin(q)) * 0.28; A.forEach(l => { l.a.rotation.set(0, 0, l.s * (2.5 + Math.sin(time * 9) * 0.25)); l.b.rotation.x = -0.15; }); }
+    }
   }
 
-  return { SKIN, HAIR, tex, mesh, box, grp, seeded, lines, pitch, sun, net, kits, poseRig };
+  return { SKIN, HAIR, tex, mesh, box, grp, seeded, lines, pitch, sun, kits, poseRig, yaw, ease };
 })();

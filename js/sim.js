@@ -2,12 +2,14 @@
    Repère : x = longueur du terrain, z = largeur, y = hauteur, en mètres.
    L'équipe 0 attaque vers +x, l'équipe 1 vers -x. */
 const Sim = (() => {
-  const DT = 1 / 60, G = 15, R = 0.17;
+  const DT = 1 / 60, R = 0.17;
   const SIZES = {
     3: { L: 34, W: 21, gw: 4.6 },
     4: { L: 40, W: 25, gw: 5 },
     5: { L: 46, W: 29, gw: 5.4 }
   };
+  // Terrains : gravité, freinage du ballon au sol, rebond
+  const PLACES = [{ g: 15, roll: 1, bounce: 0.52 }, { g: 15, roll: 0.8, bounce: 0.58 }, { g: 15, roll: 1.7, bounce: 0.36 }, { g: 5.5, roll: 0.75, bounce: 0.68 }];
   const GH = 2.3, NET = 1.5;
   const JOG = 5.3, SPRINT = 7.9;
   // Joueurs de champ : d = profondeur par rapport au ballon, w = place dans la largeur
@@ -18,12 +20,12 @@ const Sim = (() => {
   };
   // Niveau de l'ordinateur. room = distance laissée au porteur, greed = envie de tirer
   const LEVELS = [
-    { speed: 0.8, steal: 0.35, tackle: 0.12, err: 2.6, gk: 0.72, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4 },
-    { speed: 0.89, steal: 0.7, tackle: 0.35, err: 1.9, gk: 0.86, think: 0.42, react: 0.2, skill: 0.15, room: 1.5, greed: 0.65 },
-    { speed: 0.95, steal: 1.1, tackle: 0.7, err: 1.4, gk: 0.93, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85 }
+    { speed: 0.8, steal: 0.35, tackle: 0.12, err: 2.6, gk: 0.72, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4, sup: 0.12 },
+    { speed: 0.89, steal: 0.7, tackle: 0.35, err: 1.9, gk: 0.86, think: 0.42, react: 0.2, skill: 0.15, room: 1.5, greed: 0.65, sup: 0.3 },
+    { speed: 0.95, steal: 1.1, tackle: 0.7, err: 1.4, gk: 0.93, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85, sup: 0.6 }
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
-  const MATE = { speed: 1, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1 };
+  const MATE = { speed: 1, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0 };
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw'];
 
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -42,9 +44,9 @@ const Sim = (() => {
   /* humans : l'équipe de chaque humain, par exemple [0] ou [0, 0, 1].
      Seul dans son équipe, on la pilote entière en changeant de joueur. À plusieurs, chacun garde le même
      joueur du début à la fin, l'attaque d'abord et le gardien en dernier ; l'ordinateur joue les autres. */
-  function create({ n = 5, minutes = 3, level = 1, humans = [0] } = {}) {
+  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0 } = {}) {
     const m = {
-      n, ...SIZES[n], gh: GH, players: [], score: [0, 0], time: minutes * 60, gold: false,
+      n, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], celes: {}, ...SIZES[n], gh: GH, players: [], score: [0, 0], time: minutes * 60, gold: false,
       phase: 'kickoff', pt: 0, ev: [], lastScorer: null, clock: 0, kickTeam: 0,
       lv: [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level]),
       ctrl: humans.map((t, i) => {
@@ -106,16 +108,16 @@ const Sim = (() => {
   /* ---------- ballon ---------- */
   function stepBall(m, b, dt, live) {
     if (b.curve) { b.vx += b.curve.ax * dt; b.vz += b.curve.az * dt; if ((b.curve.t -= dt) <= 0) b.curve = null; }
-    if (b.y > R + 0.001 || b.vy > 0) b.vy -= G * dt;
+    if (b.y > R + 0.001 || b.vy > 0) b.vy -= m.world.g * dt;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     if (b.y <= R) {
       b.y = R;
-      if (b.vy < -1.4) { if (live) m.ev.push({ k: 'bounce', v: -b.vy }); b.vy *= -0.52; b.vx *= 0.88; b.vz *= 0.88; }
+      if (b.vy < -1.4) { if (live) m.ev.push({ k: 'bounce', v: -b.vy }); b.vy *= -m.world.bounce; b.vx *= 0.88; b.vz *= 0.88; }
       else b.vy = 0;
       if (live && b.curve) b.curve = null;
     }
     if (b.y <= R + 0.01) {
-      const s = hyp(b.vx, b.vz), k = s > 0 ? Math.max(0, s - (2.4 + 0.3 * s) * dt) / s : 0;
+      const s = hyp(b.vx, b.vz), k = s > 0 ? Math.max(0, s - (2.4 + 0.3 * s) * m.world.roll * dt) / s : 0;
       b.vx *= k; b.vz *= k;
     }
     const hx = m.L / 2, hz = m.W / 2, sx = Math.sign(b.x);
@@ -127,6 +129,7 @@ const Sim = (() => {
       return;
     }
     if (Math.abs(b.z) > hz - R) {
+      if (live) smash(m, b.x, b.y, Math.sign(b.z) * hz);
       b.z = Math.sign(b.z) * (hz - R); b.vz *= -0.7; b.vx *= 0.92; b.curve = null;
       if (live) { m.ev.push({ k: 'wall', v: Math.abs(b.vz) }); b.shot = null; }
     }
@@ -135,12 +138,24 @@ const Sim = (() => {
       const inside = az < g2 - 0.12 && b.y < m.gh - 0.1;
       if (inside) { if (Math.abs(b.x) > hx + R) { b.net = true; b.curve = null; } }
       else {
+        if (live) smash(m, sx * hx, b.y, b.z);
         const post = az < g2 + 0.17 && b.y < m.gh + 0.17;
         b.x = sx * (hx - R); b.vx *= post ? -0.62 : -0.6; b.curve = null;
         if (post) b.vz += rnd(-3, 3) * (live ? 1 : 0);
         if (live) { m.ev.push({ k: post ? 'post' : 'wall', v: Math.abs(b.vx) }); b.shot = null; }
       }
     }
+  }
+
+  // Une super frappe arrache un morceau de la cage, jusqu'à la fin du match
+  function smash(m, x, y, z) {
+    if (!m.ball.shot || !m.ball.shot.sup || m.broken.length >= 12) return;
+    m.broken.push({ x, y, z }); m.ev.push({ k: 'break' });
+  }
+  // Jauge de super frappe, commune à l'équipe
+  function gain(m, t, v) {
+    if (m.sup[t] >= 1) return;
+    m.sup[t] = Math.min(1, m.sup[t] + v); if (m.sup[t] >= 1) m.ev.push({ k: 'ready', team: t });
   }
 
   function predict(m) {
@@ -158,6 +173,13 @@ const Sim = (() => {
   /* ---------- gestes avec le ballon ---------- */
   function act(p, k, dur, extra) { p.act = { k, t: 0, dur, ...extra }; }
 
+  // Le joueur éclate en cubes, puis se reconstruit
+  const gone = p => !!p.act && p.act.k === 'boom';
+  function boom(m, p, dir, push) {
+    act(p, 'boom', 1.6, { vx: Math.cos(dir) * push, vz: Math.sin(dir) * push, d: dir || 0.01 }); p.noBall = 1.6; p.y = 0;
+    m.ev.push({ k: 'boom', id: p.id });
+  }
+
   function release(m, p) {
     const b = m.ball;
     b.owner = null; b.last = p; b.shot = null; b.curve = null; b.target = null; b.hold = 0;
@@ -166,7 +188,7 @@ const Sim = (() => {
   function launch(m, p, tx, ty, tz, speed) {
     const b = m.ball, d = Math.max(0.5, hyp(tx - b.x, tz - b.z)), T = d / speed;
     b.vx = (tx - b.x) / T; b.vz = (tz - b.z) / T;
-    b.vy = (ty - b.y + 0.5 * G * T * T) / T;
+    b.vy = (ty - b.y + 0.5 * m.world.g * T * T) / T;
     return T;
   }
 
@@ -192,20 +214,23 @@ const Sim = (() => {
     if (mod === 'fin') { speed = 15 + pow * 6; err *= 0.55; tz = Math.sign(tz || 1) * g2 * 0.97; ty = 0.6 + pow * 1.1; }
     tz += gauss() * err; ty = Math.max(0.2, ty + gauss() * err * 0.6);
     if (mod === 'chip') { speed = Math.max(7.5, d / 1.05); ty = 1.1 + pow * 0.6; }
+    const sup = m.sup[p.team] >= 1 && !mod && (human ? pow >= 0.92 : Math.random() < lv.sup);
+    if (sup) { speed = 34; tz = clamp(tz - gauss() * err, -g2, g2) + gauss() * Math.max(0, d - 12) * 0.05; ty = rnd(0.7, 1.7); m.sup[p.team] = 0; }
     const T = launch(m, p, gx, ty, tz, speed);
     if (mod === 'fin') {
       const side = Math.sign(tz) || 1, a = clamp(4.2 / (T * T), 3, 16) * side;
       b.vz -= 0.5 * a * T; b.curve = { ax: 0, az: a, t: T };
     }
     p.h = Math.atan2(tz - p.z, gx - p.x);
-    b.shot = { t: 0, by: p, roll: Math.random(), miss: false };
+    b.shot = { t: 0, by: p, roll: Math.random(), miss: false, sup };
     m.stats[p.team].shots++;
-    m.ev.push({ k: 'shot', p: pow, d });
+    m.ev.push({ k: 'shot', p: pow, d }); if (sup) m.ev.push({ k: 'super', team: p.team });
   }
 
   function choose(m, p, aim, want, fwd) {
     let best = null, bs = 1e9;
     for (const q of mates(m, p)) {
+      if (gone(q)) continue;
       const dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz);
       const a = Math.abs(wrap(Math.atan2(dz, dx) - Math.atan2(aim.z, aim.x)));
       if (a > 1.25) continue;
@@ -282,6 +307,7 @@ const Sim = (() => {
     else { name = 'Râteau'; h = p.h + Math.PI; p.safe = 0.36; v = 5.6; act(p, 'drag', 0.32); }
     p.act.vx = Math.cos(h) * v; p.act.vz = Math.sin(h) * v; p.h = wrap(h);
     m.ev.push({ k: 'skill', name, team: p.team, id: p.id });
+    gain(m, p.team, near(m.players.filter(q => q.team !== p.team), p.x, p.z).d < 3 ? 0.14 : 0.04); // un geste devant un adversaire rapporte plus
     return true;
   }
 
@@ -298,7 +324,8 @@ const Sim = (() => {
     const b = m.ball;
     m.stats[p.team].tackles++;
     b.owner = null; b.target = null; b.shot = null; b.last = p; b.hold = 0;
-    if (loser) { loser.noBall = hard ? 1.1 : 0.7; if (hard) act(loser, 'fall', 0.95, { vx: loser.vx * 0.6, vz: loser.vz * 0.6 }); }
+    if (loser) { loser.noBall = hard ? 1.1 : 0.7; if (hard) boom(m, loser, p.h, 3); }
+    gain(m, p.team, hard ? 0.15 : 0.07);
     if (!hard && Math.random() < 0.7) take(m, p);
     else { b.vx = Math.cos(p.h) * rnd(4, 7) + rnd(-2, 2); b.vz = Math.sin(p.h) * rnd(4, 7) + rnd(-2, 2); b.vy = rnd(0.5, 2); }
     m.ev.push({ k: 'tackle' });
@@ -306,7 +333,7 @@ const Sim = (() => {
 
   function take(m, p) {
     const b = m.ball;
-    if (b.target && b.last && b.target.team === b.last.team && p.team === b.last.team && p !== b.last) m.stats[p.team].ok++;
+    if (b.target && b.last && b.target.team === b.last.team && p.team === b.last.team && p !== b.last) { m.stats[p.team].ok++; gain(m, p.team, 0.045); }
     b.owner = p; b.target = null; b.shot = null; b.curve = null; b.net = false; b.vx = b.vy = b.vz = 0; b.hold = 0;
     p.think = m.lv[p.team].think * rnd(0.5, 1.1);
     p.aim = null;
@@ -327,7 +354,7 @@ const Sim = (() => {
     c.attack = mine;
 
     if (!c.fixed && !mine && (!b.owner || b.owner.team !== team)) {
-      const tm = q => { const i = intercept(m, q); return hyp(i.x - q.x, i.z - q.z); };
+      const tm = q => { const i = intercept(m, q); return hyp(i.x - q.x, i.z - q.z) + (gone(q) ? 8 : 0); };
       const pick = list => list.reduce((a, q) => !a || tm(q) < tm(a) ? q : a, null);
       if (p.gk) c.pid = pick(field(m, team)).id;
       if (inp.sw && !c.prev.sw) { const l = field(m, team).filter(q => q.id !== c.pid); c.pid = pick(l).id; c.far = -1; }
@@ -440,7 +467,7 @@ const Sim = (() => {
       p.think = lv.think * rnd(0.7, 1.4);
       let best = null, bs = -9;
       for (const q of mates(m, p)) {
-        const d = hyp(q.x - p.x, q.z - p.z); if (d < 3.5 || d > 26) continue;
+        const d = hyp(q.x - p.x, q.z - p.z); if (d < 3.5 || d > 26 || gone(q)) continue;
         let lane = 3; for (const o of opp) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, q.x, q.z));
         const open = near(opp, q.x, q.z).d, qg = hyp(gx - q.x, q.z);
         const sc = (dg - qg) * 0.13 + Math.min(open, 5) * 0.24 + Math.min(lane, 2) * 0.85 - (lane < 0.8 ? 1.6 : 0) - (q.gk ? 1.6 : 0) + rnd(0.3);
@@ -547,7 +574,7 @@ const Sim = (() => {
       // Où le ballon va-t-il passer à ma hauteur ?
       const tt = (p.x - b.x) / b.vx;
       if (tt > 0 && tt < 1.1 && (!sh || sh.t > lv.react)) {
-        const az = b.curve ? b.curve.az : 0, z = b.z + b.vz * tt + 0.5 * az * tt * tt, y = b.y + b.vy * tt - 0.5 * G * tt * tt;
+        const az = b.curve ? b.curve.az : 0, z = b.z + b.vz * tt + 0.5 * az * tt * tt, y = b.y + b.vy * tt - 0.5 * m.world.g * tt * tt;
         if (Math.abs(z) < m.gw / 2 + 0.6 && y < m.gh + 0.4) {
           const off = z - p.z;
           if (tt < 0.62 && Math.abs(off) > 0.75) act(p, 'dive', 0.95, { vx: 0, vz: clamp(off / Math.max(0.12, tt), -7.6, 7.6), d: Math.sign(off), top: clamp(y, 0.2, 1.7), stop: Math.max(0.2, tt) });
@@ -578,6 +605,7 @@ const Sim = (() => {
       const k = a.t / a.dur;
       if (a.k === 'slide') { const v = Math.max(0, 1 - k * 1.05); p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'tackle') { const v = k < 0.55 ? 1 : 0.15; p.vx = a.vx * v; p.vz = a.vz * v; }
+      else if (a.k === 'boom') { const v = Math.max(0, 1 - k * 4); p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'fall') { p.vx = a.vx * (1 - k); p.vz = a.vz * (1 - k); }
       else if (a.k === 'dive') { const v = a.t < a.stop ? 1 : Math.max(0, 1 - (a.t - a.stop) * 6); p.vx = 0; p.vz = a.vz * v; p.y = a.top * 0.5 * Math.sin(Math.min(1, a.t / Math.max(0.3, a.stop * 1.6)) * Math.PI); }
       else if (a.vx !== undefined) { p.vx = a.vx; p.vz = a.vz; }
@@ -607,7 +635,7 @@ const Sim = (() => {
     const P = m.players;
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
       const a = P[i], b = P[j], dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz);
-      if (d < 0.72 && d > 1e-4 && a.y < 0.5 && b.y < 0.5) {
+      if (d < 0.72 && d > 1e-4 && a.y < 0.5 && b.y < 0.5 && !gone(a) && !gone(b)) {
         const o = (0.72 - d) / 2 / d;
         a.x -= dx * o; a.z -= dz * o; b.x += dx * o; b.z += dz * o;
       }
@@ -641,11 +669,16 @@ const Sim = (() => {
       return;
     }
     const v = hyp(b.vx, b.vz, b.vy);
+    if (b.shot && b.shot.sup) { // rien n'arrête une super frappe, sauf la cage
+      for (const p of m.players) if (p.team !== b.shot.by.team && !gone(p) && b.y < 2.3 && hyp(p.x - b.x, p.z - b.z) < 0.95) boom(m, p, Math.atan2(b.vz, b.vx), 5);
+      if (v < 12) b.shot = null;
+      return;
+    }
     let best = null, bd = 1e9;
     for (const p of m.players) {
       if (p.noBall > 0) continue;
       const a = p.act;
-      if (a && ['fall', 'slide', 'tackle'].includes(a.k)) continue;
+      if (a && ['fall', 'boom', 'slide', 'tackle'].includes(a.k)) continue;
       const d = hyp(p.x - b.x, p.z - b.z);
       if (p.gk) {
         const home = Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6;
@@ -657,7 +690,7 @@ const Sim = (() => {
           if (sh.miss) continue;
           if (sh.roll > m.lv[p.team].gk - Math.max(0, v - 20) * 0.022 - (a ? 0.1 : 0)) { sh.miss = true; continue; }
           m.stats[sh.by.team].on++;
-          m.ev.push({ k: 'save' });
+          m.ev.push({ k: 'save' }); gain(m, p.team, 0.08); gain(m, sh.by.team, 0.08);
           if (v > 19 || Math.random() < 0.35) { // repoussé sur le côté
             const s = dirOf(p.team);
             b.shot = null; b.curve = null; b.last = p; p.noBall = 0.45;
@@ -673,12 +706,13 @@ const Sim = (() => {
     }
     if (!best) return;
     const p = best, c = ctlOf(m, p), isMe = !!c;
-    if (isMe && c.buf) { if (b.target === p) m.stats[p.team].ok++; const cmd = c.buf; c.buf = null; play(m, p, cmd, true); return; }
+    if (isMe && c.buf) { if (b.target === p) { m.stats[p.team].ok++; gain(m, p.team, 0.045); } const cmd = c.buf; c.buf = null; play(m, p, cmd, true); return; }
     const gd = hyp(dirOf(p.team) * m.L / 2 - p.x, p.z);
     if (!isMe && b.y > 0.6 && gd < 9 && b.last && b.last.team === p.team && Math.random() < 0.75) { shoot(m, p, rnd(0.3, 0.7), null, null, true); return; }
     if (v > 17 && b.target !== p) { // trop fort : contré
       if (!(b.last && b.last.team !== p.team)) return;
-      b.vx *= -0.25; b.vz = b.vz * 0.4 + rnd(-4, 4); b.vy = rnd(1, 4); b.shot = null; b.curve = null; b.target = null; b.last = p; p.noBall = 0.2;
+      if (b.shot && v > 21 && b.y > 0.5) boom(m, p, Math.atan2(b.vz, b.vx), 3); // frappe prise de plein fouet
+      b.vx *= -0.25; b.vz = b.vz * 0.4 + rnd(-4, 4); b.vy = rnd(1, 4); b.shot = null; b.curve = null; b.target = null; b.last = p; p.noBall = Math.max(p.noBall, 0.2);
       m.ev.push({ k: 'kick', p: 0.3 }); return;
     }
     if (b.y > 1.5) act(p, 'head', 0.3);
@@ -702,10 +736,12 @@ const Sim = (() => {
   function goal(m) {
     const b = m.ball, t = b.x > 0 ? 0 : 1, by = b.shot ? b.shot.by : b.last;
     m.score[t]++; if (b.shot && b.shot.by.team === t) m.stats[t].on++;
+    if (b.shot && b.shot.sup) { smash(m, Math.sign(b.x) * (m.L / 2 + NET), b.y, b.z); smash(m, Math.sign(b.x) * m.L / 2, m.gh, b.z); }
+    gain(m, 1 - t, 0.2);
     m.phase = 'goal'; m.pt = 0; m.goalTeam = t;
     const hero = by && by.team === t ? by : near(field(m, t), b.x, b.z).p;
     m.lastScorer = { team: t, num: hero.num, own: !!by && by.team !== t, id: hero.id };
-    for (const p of m.players) { p.wx = p.wz = 0; if (p.team === t && !p.gk) p.act = null; }
+    for (const p of m.players) { p.wx = p.wz = 0; if (p.team === t && !p.gk && (p === hero || !gone(p))) p.act = null; }
     m.ev.push({ k: 'goal', team: t });
   }
 
@@ -765,11 +801,11 @@ const Sim = (() => {
   function view(m) {
     const b = m.ball;
     return {
-      b: { x: b.x, y: b.y, z: b.z },
+      b: { x: b.x, y: b.y, z: b.z, f: b.shot && b.shot.sup ? 1 : 0 },
       p: m.players.map(p => ({
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
         a: p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
-        t: p.act ? p.act.t / p.act.dur : m.pt, d: p.act && p.act.d || 1
+        t: p.act ? p.act.t / p.act.dur : m.pt, d: p.act ? p.act.d || 1 : m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
       }))
     };
   }
