@@ -209,3 +209,12 @@ body[data-screen=menu] #menu,body[data-screen=setup] #setup{display:flex}
 body.touch:not(.pad) .brick:focus{--c:#1f3a6e;--lit:#31549a;--side:#101f42;color:var(--ink);transform:none}body.touch:not(.pad) .brick.big:focus{--c:#ff6257;--lit:#ff948c;--side:#b8372f;color:#16264a}
 body.touch:not(.pad) .brick:active{--c:#ffd046;--lit:#ffe695;--side:#c08a10;color:#16264a}
 @media(prefers-reduced-motion:reduce){.brick{transition:none}}
+/* Téléphones comme manettes : QR code dans le salon et en pause */
+#scan{display:none;align-items:center;gap:26px}body.scan #scan{display:flex}body.guest #scan{display:none}
+#qr{width:min(38vh,300px);aspect-ratio:1;flex:none;image-rendering:pixelated;background:#fff}
+#scan h2{font:var(--up) calc(40px*var(--size))/1 var(--font);color:var(--on);margin-bottom:10px}#scan p{max-width:38ch;margin-top:6px}
+body.couch .codeline{display:none}
+/* Qui a rejoint se voit tout de suite, à côté du QR code ; les réglages viennent après */
+body.couch #lobby>.settings,body.couch #lobbyHint{order:1}body.couch #lobbyMsg{order:2}body.couch #lobby .go{order:3}
+#pauseMsg:empty,#qrPause{display:none}#pauseMsg{font-weight:700;color:var(--on)}
+body.couch #qrPause{display:block;width:min(24vh,190px);aspect-ratio:1;image-rendering:pixelated;align-self:center}

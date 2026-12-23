@@ -2,6 +2,7 @@
 
 Ouvrir `cage.html` dans Chrome, Edge ou Firefox sur ordinateur, brancher la manette, appuyer sur un bouton.
 Sur téléphone ou tablette, les commandes tactiles s’affichent toutes seules.
+Téléphone comme manette : « Jouer avec un téléphone » affiche un QR code ; chaque téléphone qui le scanne devient une manette, le match reste sur l’ordinateur.
 Super frappe : la jauge sous le score se remplit avec les beaux gestes ; pleine, maintenir Tir à fond.
 Petites cages (sans gardien) : personne n’entre dans le demi-cercle sauf pour un ballon qui y traîne, et un tir parti de son propre camp ne compte pas.
 Clôture : un tir violent, une super frappe ou un tacle glissé casse un panneau (environ 2 m) ; le jeu continue derrière, dans le couloir. Tout est réparé au match suivant.
@@ -15,4 +16,5 @@ En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le co
 - `js/net.js` : liaison entre navigateurs (WebRTC via PeerJS), l'hôte fait tourner le match
 - `js/main.js` : écrans, caméra, ralenti, salon, synchronisation ; `js/input.js` : manettes et clavier ; `js/audio.js` : sons
 - `js/touch.js` : stick et boutons tactiles, sur téléphone et tablette
-- Après une modification : `node build-fichier.js` régénère `cage.html`
+- `manette.html`, `manette.css`, `js/manette.js` : page ouverte par le QR code, un invité sans image (`g.pad` dans `js/net.js`) ; `js/emotes.js` : émotes communes aux deux pages
+- Après une modification : `node build-fichier.js` régénère `cage.html` et les empreintes de `index.html` et `manette.html`

@@ -2,10 +2,10 @@
 const fs = require('fs'), path = require('path'), rd = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
 const crypto = require('crypto');
 // Chaque fichier porte l'empreinte de son contenu : après une mise à jour, le navigateur ne peut pas réutiliser l'ancien
-const old = rd('index.html'), stamped = old.replace(/(src|href)="((?:js\/)?[\w.-]+\.(?:js|css))(?:\?v=\w+)?"/g, (_, a, f) => `${a}="${f}?v=${crypto.createHash('sha1').update(rd(f)).digest('hex').slice(0, 8)}"`);
-if (stamped !== old) {
-  const when = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
-  fs.writeFileSync(path.join(__dirname, 'index.html'), stamped.replace(/<p id="version">.*?<\/p>/, `<p id="version">Version du ${when}</p>`));
+const when = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+for (const page of ['index.html', 'manette.html']) {
+  const old = rd(page), stamped = old.replace(/(src|href)="((?:js\/)?[\w.-]+\.(?:js|css))(?:\?v=\w+)?"/g, (_, a, f) => `${a}="${f}?v=${crypto.createHash('sha1').update(rd(f)).digest('hex').slice(0, 8)}"`);
+  if (stamped !== old) fs.writeFileSync(path.join(__dirname, page), stamped.replace(/<p id="version">.*?<\/p>/, `<p id="version">Version du ${when}</p>`));
 }
 const html = rd('index.html')
   .replace(/<link rel="stylesheet" href="style\.css[^"]*">/, () => `<style>\n${rd('style.css')}</style>`)

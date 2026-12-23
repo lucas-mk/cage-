@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Manette, Voxel Football</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#16264a">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
+<link rel="stylesheet" href="style.css?v=f3e447e6">
+<link rel="stylesheet" href="manette.css?v=9a40e15d">
+</head>
+<body class="manette" data-screen="enter">
+<main id="enter">
+  <h1>Voxel Football</h1>
+  <p>Ton téléphone devient la manette. Le match reste sur l’ordinateur.</p>
+  <label for="name">Ton nom</label>
+  <input id="name" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Joueur">
+  <button class="play" id="go">Prendre la manette</button>
+  <p id="msg" role="status"></p>
+</main>
+
+<section id="remote">
+  <div id="who"><strong id="nick"></strong><span id="side"></span></div>
+  <p id="hint" role="status"></p>
+  <button id="swapTeam">Changer d’équipe</button>
+  <div id="cross"><button data-n="up" aria-label="Haut"></button><button data-n="left" aria-label="Gauche"></button><button data-n="ok">OK</button><button data-n="right" aria-label="Droite"></button><button data-n="down" aria-label="Bas"></button></div>
+  <button id="backBtn" data-n="back">Retour</button>
+</section>
+
+<div id="chip"><i></i><b></b><span></span></div>
+<div id="touch" aria-hidden="true">
+  <div id="stick"><i></i><b id="knob"></b></div>
+  <button tabindex="-1" data-b="thru"><span>Profondeur</span></button><button tabindex="-1" data-b="lob"><span>Centre</span></button><button tabindex="-1" data-b="shoot"><span>Tir</span></button><button tabindex="-1" data-b="pass"><span>Passe</span></button>
+  <button tabindex="-1" data-b="extra"><span>Geste</span></button><button tabindex="-1" data-b="jockey"><span>Protéger</span></button><button tabindex="-1" data-b="sw"><span>Appel</span></button>
+</div>
+<button id="pauseBtn" tabindex="-1" aria-label="Pause"><i></i><i></i></button>
+<button id="emoBtn" tabindex="-1" aria-label="Émotes"></button>
+<div id="emoPanel" hidden></div>
+<div id="off" role="status" hidden>Reconnexion…</div>
+
+<script src="js/sim.js?v=971b17e2"></script>
+<script src="js/touch.js?v=bc5864f8"></script>
+<script src="js/peerjs.min.js?v=40fa9cc5"></script>
+<script src="js/emotes.js?v=8902015b"></script>
+<script src="js/net.js?v=45ad3b52"></script>
+<script src="js/manette.js?v=ca7e45b4"></script>
+</body>
+</html>
