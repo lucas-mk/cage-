@@ -1,0 +1,32 @@
+/* Téléphone utilisé comme manette : on ne le regarde pas, donc de grosses cibles */
+body.manette{--u:clamp(.86px,min(100vh/318,100vw/660),1.5px);touch-action:manipulation;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+.manette #enter,.manette #remote,.manette #chip{display:none}
+.manette[data-screen=enter] #enter{position:fixed;inset:0;margin:auto;width:min(420px,100%);height:max-content;max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:12px;padding:20px}
+.manette #enter h1{font-size:44px;color:var(--on)}.manette #enter label{font-weight:700;color:var(--soft)}.manette #msg{min-height:1.4em;font-weight:700;color:var(--on)}
+.manette button:disabled{opacity:.6}
+
+.manette[data-screen=remote] #remote{position:fixed;inset:0;padding:calc(18px + env(safe-area-inset-top)) calc(24px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
+#who{border-bottom:8px solid var(--k);box-shadow:0 2px #fff;padding:0 12px 10px}#nick{display:block;font:var(--up) 40px/1 var(--font)}#side{color:var(--soft);font-weight:700}
+#hint{max-width:34ch}
+#cross{display:grid;grid-template:repeat(3,76px)/repeat(3,76px);gap:6px}
+#cross button,#backBtn{border:0;background:#1f3a6e;box-shadow:inset 0 3px #31549a,inset 0 -7px #101f42;font:var(--up) 24px/1 var(--font);touch-action:manipulation}
+#cross button:active,#backBtn:active{background:var(--on);color:var(--onink)}
+#cross [data-n=up]{grid-area:1/2}#cross [data-n=left]{grid-area:2/1}#cross [data-n=ok]{grid-area:2/2;background:var(--go);color:var(--goink);box-shadow:inset 0 3px #ff948c,inset 0 -7px #b8372f}#cross [data-n=right]{grid-area:2/3}#cross [data-n=down]{grid-area:3/2}
+#cross button[aria-label]::before{content:"";display:block;width:15px;height:25px;margin:auto;background:currentColor;clip-path:polygon(100% 0,100% 100%,67% 100%,67% 80%,33% 80%,33% 60%,0 60%,0 40%,33% 40%,33% 20%,67% 20%,67% 0)}
+#cross [data-n=right]::before{transform:scaleX(-1)}#cross [data-n=up]::before{transform:rotate(90deg)}#cross [data-n=down]::before{transform:rotate(-90deg)}
+#backBtn{min-width:140px;min-height:52px;font-size:20px}
+@media(orientation:landscape){.manette[data-screen=remote] #remote{display:grid;grid-template-columns:1fr auto;grid-template-rows:1fr auto auto auto auto 1fr;gap:12px 32px}#who{grid-area:2/1}#hint{grid-area:3/1;justify-self:center}#swapTeam{grid-area:4/1;justify-self:center}#backBtn{grid-area:5/1;justify-self:center}#cross{grid-area:1/2/7/3;align-self:center}}
+
+/* En match */
+.manette[data-screen=play] #chip{display:flex;align-items:center;gap:10px;position:fixed;left:calc(14px + env(safe-area-inset-left));top:calc(12px + env(safe-area-inset-top));font-size:17px;pointer-events:none}
+#chip i{width:26px;height:26px;border:5px solid var(--hue);background:var(--k)}#chip span{color:var(--soft);font-weight:700}
+body.manette #touch button{font-size:calc(var(--u)*13);width:calc(var(--u)*var(--n,76));height:calc(var(--u)*var(--n,76));right:calc(var(--u)*var(--rx) + env(safe-area-inset-right));bottom:calc(var(--u)*var(--by) + env(safe-area-inset-bottom))}
+body.manette #touch [data-b=pass]{--rx:100;--by:12}body.manette #touch [data-b=shoot]{--rx:14;--by:82}body.manette #touch [data-b=lob]{--rx:186;--by:82}body.manette #touch [data-b=thru]{--rx:100;--by:152;font-size:calc(var(--u)*12)}
+body.manette #touch [data-b=jockey]{--rx:190;--by:12;--n:62;font-size:calc(var(--u)*11.5)}body.manette #touch [data-b=sw]{--rx:14;--by:12;--n:62;font-size:calc(var(--u)*11.5)}body.manette #touch [data-b=extra]{--rx:14;--by:166;--n:62;font-size:calc(var(--u)*12)}
+body.manette #touch button:not(.down):not([data-mod=fin]):not([data-mod=sw]){background:#1f3a6e}
+body.manette.ready #touch [data-b=shoot]:not(.down){background:var(--go)}
+.manette #stick{left:calc(130px + env(safe-area-inset-left));top:calc(100% - 118px)}
+/* Au ralenti, seule la passe sert : elle le fait passer */
+body.manette.touch.replay #touch{display:block!important}body.manette.replay #touch button:not([data-b=pass]){visibility:hidden}
+#off{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;background:var(--go);color:var(--goink);padding:14px 24px;font:var(--up) 26px/1 var(--font)}
+@media(orientation:portrait){body.manette{--u:clamp(.8px,100vw/440,1.3px)}.manette #stick{left:84px}.manette[data-screen=play] #touch{padding:0}}

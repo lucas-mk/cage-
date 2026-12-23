@@ -1,8 +1,10 @@
 /* Jeu en ligne de navigateur à navigateur (WebRTC, mis en relation par PeerJS).
-   L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes. */
+   L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes.
+   Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 17, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 18, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
+  const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
   const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
   const num = (v, a, b) => { v = +v; return isFinite(v) ? Math.max(a, Math.min(b, v)) : 0; };
@@ -19,7 +21,7 @@ const Net = (() => {
   const put = (c, d) => { try { if (c && c.open) c.send(d); } catch (e) { /* le canal vient de se fermer */ } };
 
   function leave() {
-    clearTimeout(timer); clearInterval(ping); const p = peer; peer = null; role = null; guests = []; link = null; code = '';
+    clearTimeout(timer); clearInterval(ping); const p = peer; peer = null; role = null; guests = []; pads.clear(); link = null; code = '';
     if (p) p.destroy();
   }
   function host(handlers) {
@@ -36,32 +38,45 @@ const Net = (() => {
   }
   function accept(c) {
     let g = null;
-    const drop = () => { const i = guests.indexOf(g); if (i >= 0) { guests.splice(i, 1); h.left(g); } };
+    const drop = () => {
+      if (g && g.c !== c) return; const i = guests.indexOf(g); // ce téléphone est déjà revenu par une autre liaison
+      if (i >= 0) { guests.splice(i, 1); h.left(g); }
+    };
     c.on('data', d => {
       if (!d || typeof d !== 'object') return;
       if (d.k === 'hi' && !g) {
-        const why = d.v !== V ? 'version' : guests.length >= MAX ? 'full' : null;
+        // Un téléphone qui revient (écran verrouillé, page rechargée) retrouve sa place grâce à son identifiant
+        const id = d.pad ? String(d.id || '').slice(0, 40) : '', same = id && d.v === V && pads.get(id), here = same && guests.includes(same);
+        const why = d.v !== V ? 'version' : !here && guests.length >= MAX ? 'full' : null;
         if (why) { put(c, { k: 'no', why }); setTimeout(() => c.close(), 500); return; }
-        g = { c, name: cleanName(d.name), look: d.look, team: 0, inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, ping: 0, slot: -1, seen: performance.now() };
-        guests.push(g); h.joined(g);
+        if (same) {
+          const old = same.c; g = same; Object.assign(g, { c, name: cleanName(d.name), inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, bits: 0, hit: 0, ping: 0, seen: performance.now() });
+          if (here) old.close(); else guests.push(g); h.back(g, here); return;
+        }
+        g = { c, pad: !!d.pad, bits: 0, hit: 0, name: cleanName(d.name), look: d.look, team: 0, inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, ping: 0, slot: -1, seen: performance.now() };
+        if (id) pads.set(id, g); guests.push(g); h.joined(g);
       }
       if (!g) return;
       g.seen = performance.now();
       if (d.k === 't') h.swap(g);
+      if (d.k === 'n' && g.pad && NAV.includes(d.d)) h.nav(g, d.d);
       if (d.k === 'e') h.emote(g, num(d.e, 0, 9) | 0);
       if (d.k === 'p') { g.ping = Math.round(num(d.r, 0, 9999)); put(c, { k: 'p', t: num(d.t, 0, 1e12), l: guests.map(q => q.ping) }); h.pings(); }
       if (d.k === 'i') {
         const n = num(d.n, 0, 1e9), bits = num(d.b, 0, 255) | 0;
         BTN.forEach((k, i) => { if (bits >> i & 1) g.taps[k] = true; }); // un appui bref n'est jamais perdu
-        if (Array.isArray(d.s)) { const x = num(d.s[0], -1, 1), z = num(d.s[1], -1, 1); if (x || z) g.skill = { x, z }; }
-        if (n > g.seq) { g.seq = n; g.inp.mx = num(d.x, -1, 1); g.inp.mz = num(d.z, -1, 1); const l = Math.hypot(g.inp.mx, g.inp.mz); if (l > 1) { g.inp.mx /= l; g.inp.mz /= l; } BTN.forEach((k, i) => { g.inp[k] = !!(bits >> i & 1); }); g.inp.touch = !!d.f; }
+        if (Array.isArray(d.s)) { const x = num(d.s[0], -1, 1), z = num(d.s[1], -1, 1); if (x || z) g.skill = { x, z }; else if (g.pad) g.skill = 'face'; }
+        if (n > g.seq) { g.seq = n; g.hit |= bits & ~g.bits; g.bits = bits; g.inp.mx = num(d.x, -1, 1); g.inp.mz = num(d.z, -1, 1); const l = Math.hypot(g.inp.mx, g.inp.mz); if (l > 1) { g.inp.mx /= l; g.inp.mz /= l; } BTN.forEach((k, i) => { g.inp[k] = !!(bits >> i & 1); }); g.inp.touch = !!d.f; }
       }
     });
     c.on('close', drop); c.on('error', drop);
   }
   // Commandes d'un invité pour un pas de simulation
-  function take(g) { const o = { ...g.inp, skill: g.skill }; for (const k in g.taps) o[k] = true; g.taps = {}; g.skill = null; return o; }
-  function join(to, name, look, handlers) {
+  function take(g) {
+    if (g.pad && performance.now() - g.seen > 400) g.inp = Sim.emptyInput(); // téléphone muet : on lâche tout
+    const o = { ...g.inp, skill: g.skill }; for (const k in g.taps) o[k] = true; g.taps = {}; g.skill = null; return o;
+  }
+  function join(to, name, look, handlers, extra) {
     leave(); role = 'guest'; h = handlers; code = to; seq = 0; rtts = [];
     const p = peer = new Peer(opts());
     timer = setTimeout(() => p === peer && fail('slow'), 15000);
@@ -69,7 +84,7 @@ const Net = (() => {
     p.on('open', () => {
       if (p !== peer || link) return;
       const c = link = p.connect(PRE + to, { serialization: 'json', reliable: false });
-      c.on('open', () => { if (p !== peer) return; clearTimeout(timer); put(c, { k: 'hi', v: V, name, look }); const ask = () => put(c, { k: 'p', t: performance.now(), r: rtts.length ? Math.max(1, Math.round(median(rtts))) : 0 }); ask(); ping = setInterval(ask, 1000); });
+      c.on('open', () => { if (p !== peer) return; clearTimeout(timer); put(c, { k: 'hi', v: V, name, look, ...extra }); const ask = () => put(c, { k: 'p', t: performance.now(), r: rtts.length ? Math.max(1, Math.round(median(rtts))) : 0 }); ask(); ping = setInterval(ask, 1000); });
       c.on('data', d => { if (p !== peer || !d) return; if (d.k === 'no') fail(d.why); else if (d.k === 'p') { rtts = [...rtts, performance.now() - d.t].slice(-5); h.ping(Math.max(1, Math.round(median(rtts))), Array.isArray(d.l) ? d.l.map(v => Math.round(num(v, 0, 9999))) : []); } else h.data(d); });
       c.on('close', () => p === peer && fail('lost')); c.on('error', () => p === peer && fail('lost'));
     });
@@ -79,9 +94,9 @@ const Net = (() => {
     put(link, { k: 'i', n: ++seq, x: +i.mx.toFixed(3), z: +i.mz.toFixed(3), b, ...(i.touch ? { f: 1 } : {}), ...(i.skill ? { s: [i.skill.x, i.skill.z] } : {}) }); return seq;
   }
   // Un invité dont l'onglet a disparu sans prévenir finit par libérer sa place
-  setInterval(() => { if (role === 'host') for (const g of guests.slice()) if (performance.now() - g.seen > 9000) g.c.close(); }, 3000);
+  setInterval(() => { if (role === 'host') for (const g of guests.slice()) if (performance.now() - g.seen > (g.pad ? 4000 : 9000)) g.c.close(); }, 1000);
   return {
-    host, join, leave, take, input, cleanName, swap: () => put(link, { k: 't' }), emote: e => put(link, { k: 'e', e }), all: d => { for (const g of guests) put(g.c, d); }, to: (g, d) => put(g.c, d),
+    host, join, leave, take, input, cleanName, swap: () => put(link, { k: 't' }), emote: e => put(link, { k: 'e', e }), nav: d => put(link, { k: 'n', d }), all: d => { for (const g of guests) if (!g.pad) put(g.c, d); }, to: (g, d) => put(g.c, d),
     get role() { return role; }, get guests() { return guests; }, get code() { return code; }
   };
 })();
