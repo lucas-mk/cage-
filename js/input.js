@@ -71,8 +71,9 @@ const Input = (() => {
     if (!two) return [g.reduce(merge, kb), null];
     return g.length > 1 ? [merge(g[0], kb), g[1]] : [kb, g[0] || Sim.emptyInput()];
   }
-  // Un seul appareil : 'kb' (clavier et tactile) ou le numéro d'une manette. Débranchée, elle ne fait rien
-  function device(d, face) {
+  // Les appareils d'un joueur : 'kb' (clavier et tactile) ou des numéros de manette. Débranchée, une manette ne fait rien
+  const device = (list, face) => list.map(d => one(d, face)).reduce(merge);
+  function one(d, face) {
     if (d === 'kb') return merge(readKeys(face), Touch.read(face));
     const g = pads().find(q => q.index === d); return g ? readPad(g) : Sim.emptyInput();
   }
@@ -93,7 +94,7 @@ const Input = (() => {
     return out;
   }
   function rumble(i, exact, strong, weak, ms) {
-    const g = exact ? pads().find(q => q.index === i) : pads()[i]; const a = g && g.vibrationActuator;
+    const g = exact ? pads().find(q => i.includes(q.index)) : pads()[i]; const a = g && g.vibrationActuator;
     if (a && a.playEffect) try { a.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {}); } catch (e) { /* pas de vibreur */ }
   }
   function labels() {
