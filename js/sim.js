@@ -364,7 +364,7 @@ const Sim = (() => {
       if (ov > 0 && !sup) b.wild = 1;
       p.h = a; b.shot = { t: 0, by: p, roll: Math.random(), miss: false, sup };
       m.stats[p.team].shots++;
-      m.ev.push({ k: 'shot', p: pow, d: D }); if (sup) m.ev.push({ k: 'super', team: p.team });
+      m.ev.push({ k: 'shot', p: pow, d: D, o: b.wild ? 1 : 0 }); if (sup) m.ev.push({ k: 'super', team: p.team });
       return;
     }
     const d = hyp(gx - b.x, b.z), g2 = m.gw / 2 - 0.35, gk = keeper(m, 1 - p.team), low = m.gh / GH;
