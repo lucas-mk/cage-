@@ -290,6 +290,11 @@ const Sim = (() => {
       T = (0.95 + d0 * 0.034) * Math.pow(15 / m.world.g, 0.25); // un centre de 36 m monte à près de 9 m
       if (spot) { tx = spot.x; tz = spot.z; T = (0.95 + hyp(tx - b.x, tz - b.z) * 0.034) * Math.pow(15 / m.world.g, 0.25); } else { tx += q.vx * T * 0.8; tz += q.vz * T * 0.8; }
       if (tx * s > m.L / 2 - 2) tx = s * (m.L / 2 - 2);
+    } else if (kind === 'over') {
+      // Profondeur lobée : le ballon retombe dans la course du partenaire, par-dessus la défense
+      const lead = 5 + pow * 8, dx = Math.max(q.x * s, Math.min(q.x * s + lead, m.L / 2 - 4)) - q.x * s;
+      tx += s * dx; tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 2;
+      T = Math.max(0.85 + hyp(tx - b.x, tz - b.z) * 0.028, dx / 8.3) * Math.pow(15 / m.world.g, 0.25);
     } else {
       if (kind === 'thru') { const lead = 3.5 + pow * 4.7; tx += s * lead; if (tx * s > m.L / 2 - 4) tx = s * Math.max(m.L / 2 - 4, q.x * s); tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 1.6; }
       T = d0 / (groundSpeed(d0) * 0.8);
@@ -298,16 +303,16 @@ const Sim = (() => {
     tx = clamp(tx + gauss() * e, -m.L / 2 + 1.2, m.L / 2 - 1.2);
     tz = clamp(tz + gauss() * e, -m.W / 2 + 0.8, m.W / 2 - 0.8);
     const d = hyp(tx - b.x, tz - b.z);
-    if (kind === 'lob') launch(m, p, tx, 1.3, tz, Math.max(4, d / T));
+    if (kind === 'lob' || kind === 'over') launch(m, p, tx, kind === 'lob' ? 1.3 : 0.5, tz, Math.max(4, d / T));
     else {
       const v = groundSpeed(d) * (hard ? 1.35 : kind === 'thru' ? 1.04 + pow * 0.38 : 1.05);
       b.vx = (tx - b.x) / (d || 1) * v; b.vz = (tz - b.z) / (d || 1) * v; b.vy = held ? 1 : 0.4;
     }
     p.h = Math.atan2(tz - p.z, tx - p.x);
     act(p, held ? 'throw' : b.y > 1.35 ? 'head' : 'kick', 0.32);
-    b.target = q; b.tt = 0; if (kind === 'thru') b.deep = { x: Math.min(q.x * s + 3, tx * s) };
+    b.target = q; b.tt = 0; if (kind === 'thru' || kind === 'over') b.deep = { x: Math.min(q.x * s + 3, tx * s) };
     m.stats[p.team].pass++;
-    m.ev.push({ k: 'kick', p: kind === 'lob' ? 0.45 : 0.25 });
+    m.ev.push({ k: 'kick', p: kind === 'lob' || kind === 'over' ? 0.45 : 0.25 });
   }
 
   function play(m, p, cmd, first) {
@@ -318,8 +323,8 @@ const Sim = (() => {
     }
     // Centre maintenu : on vise plus loin, jusqu'à l'autre côté du terrain
     let spot = null;
-    const lob = cmd.k === 'lob', want = cmd.k === 'thru' ? 14 : lob && cmd.pow > 0.3 ? 8 + (cmd.pow - 0.3) * 50 : cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
-    let q = choose(m, p, aim, want, cmd.k === 'thru', lob);
+    const over = cmd.k === 'thru' && cmd.mod === 'chip', lob = cmd.k === 'lob', want = cmd.k === 'thru' ? 14 : lob && cmd.pow > 0.3 ? 8 + (cmd.pow - 0.3) * 50 : cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
+    let q = choose(m, p, aim, want, cmd.k === 'thru', lob || over);
     if (lob && !p.gk && p.x * s > m.L / 2 - 11 && Math.abs(p.z) > m.W * 0.2) {
       // Près du but : le partenaire dans l'axe, ou au second poteau si le centre est maintenu
       const side = Math.sign(p.z), far = cmd.pow > 0.7;
@@ -332,11 +337,11 @@ const Sim = (() => {
       if (c.p) { const k = Math.min(1, 15 / (c.d || 1)); q = c.p; spot = { x: q.x + (x - q.x) * k, z: q.z + (z - q.z) * k }; }
     }
     if (q) {
-      passTo(m, p, q, cmd.k, cmd.pow, cmd.mod === 'fin', spot);
-      if (cmd.mod === 'chip') p.run = 2.2; // une-deux : le passeur part vers l'avant
+      passTo(m, p, q, over ? 'over' : cmd.k, cmd.pow, cmd.mod === 'fin', spot);
+      if (cmd.mod === 'chip' && !over) p.run = 2.2; // une-deux : le passeur part vers l'avant
     } else {
       const b = m.ball; release(m, p); act(p, 'kick', 0.32);
-      const v = 9 + cmd.pow * 12; b.vx = aim.x * v; b.vz = aim.z * v; b.vy = lob ? 8 + cmd.pow * 7 : 0.4;
+      const v = 9 + cmd.pow * 12; b.vx = aim.x * v; b.vz = aim.z * v; b.vy = lob || over ? 8 + cmd.pow * 7 : 0.4;
       p.h = Math.atan2(aim.z, aim.x); m.ev.push({ k: 'kick', p: 0.3 });
     }
   }
@@ -456,9 +461,9 @@ const Sim = (() => {
     }
     if (!mine) { c.charge = null; if (inp.fin) c.second = true; }
     if (c.charge) {
-      c.charge.t += dt;
+      c.charge.t += dt; if (inp.sw) c.charge.chip = true; // L1 peut être lâché avant △
       if (!inp[c.charge.k] || c.charge.t >= CHARGE[c.charge.k]) {
-        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * c.charge.t / CHARGE[c.charge.k], 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw ? 'chip' : null, ttl: 0.7 };
+        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * c.charge.t / CHARGE[c.charge.k], 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
         if (inp[c.charge.k]) c.dead[c.charge.k] = true;
         c.charge = null;
       }

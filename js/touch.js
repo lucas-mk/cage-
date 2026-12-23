@@ -27,7 +27,7 @@ const Touch = (() => {
   root.addEventListener('pointermove', e => {
     const p = by.get(e.pointerId); if (!p) return; const x = e.clientX - p.x, y = e.clientY - p.y;
     if (p.stick) { setStick(x, y); return; }
-    if (attack && (p.b === 'shoot' || p.b === 'pass')) { const l = Math.hypot(x, y); p.mod = l < 36 ? null : -y > Math.abs(x) ? 'sw' : 'fin'; mod = p.mod; modLeft = Infinity; p.el.dataset.mod = p.mod || ''; }
+    if (attack && (p.b === 'shoot' || p.b === 'pass' || p.b === 'thru')) { const l = Math.hypot(x, y); p.mod = l < 36 ? null : -y > Math.abs(x) ? 'sw' : p.b === 'thru' ? null : 'fin'; mod = p.mod; modLeft = Infinity; p.el.dataset.mod = p.mod || ''; }
   });
   const up = e => {
     const p = by.get(e.pointerId); if (!p) return; by.delete(e.pointerId);

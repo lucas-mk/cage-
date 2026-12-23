@@ -86,7 +86,7 @@ body.touch[data-screen=play] #touch{display:block;position:fixed;inset:0;touch-a
 #touch button.down{background:var(--on);color:var(--onink);border-color:var(--onink)}
 #touch button[data-mod=fin],#touch button[data-mod=sw]{background:var(--go);color:var(--onink)}
 #touch button[data-mod=fin]::after,#touch button[data-mod=sw]::after{position:absolute;left:50%;bottom:108%;transform:translateX(-50%);white-space:nowrap;background:var(--go);color:var(--onink);padding:4px 8px}
-#touch [data-b=shoot][data-mod=fin]::after{content:"Enroulé"}#touch [data-b=shoot][data-mod=sw]::after{content:"Piqué"}#touch [data-b=pass][data-mod=fin]::after{content:"Appuyée"}#touch [data-b=pass][data-mod=sw]::after{content:"Une-deux"}
+#touch [data-b=shoot][data-mod=fin]::after{content:"Enroulé"}#touch [data-b=shoot][data-mod=sw]::after{content:"Piqué"}#touch [data-b=pass][data-mod=fin]::after{content:"Appuyée"}#touch [data-b=pass][data-mod=sw]::after{content:"Une-deux"}#touch [data-b=thru][data-mod=sw]::after{content:"Lobée"}
 #touch [data-b=pass]{--x:92px;--y:14px}#touch [data-b=shoot]{--x:14px;--y:78px}#touch [data-b=lob]{--x:170px;--y:78px}#touch [data-b=thru]{--x:92px;--y:142px}
 #touch [data-b=jockey]{--x:176px;--y:14px;--d:58px;font-size:11px}#touch [data-b=sw]{--x:14px;--y:14px;--d:58px;font-size:11px}#touch [data-b=extra]{--x:14px;--y:154px;--d:58px;font-size:12px}
 #stick{position:absolute;left:calc(96px + env(safe-area-inset-left));top:calc(100% - 92px);width:0;height:0;opacity:.55}
