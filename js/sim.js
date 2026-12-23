@@ -30,6 +30,7 @@ const Sim = (() => {
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
   const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0 };
   const CHARGE = { shoot: 0.36, lob: 0.36, thru: 0.3 }; // secondes pour remplir la jauge : courte, pour que le geste parte vite
+  const DIP = 1.9; // ballons lobés : ils retombent plus vite, pour arriver tôt sans perdre de hauteur
   const TOL = 4 * Math.PI / 180;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw'];
 
@@ -114,10 +115,10 @@ const Sim = (() => {
   /* ---------- ballon ---------- */
   function stepBall(m, b, dt, live) {
     if (b.curve) { b.vx += b.curve.ax * dt; b.vz += b.curve.az * dt; if ((b.curve.t -= dt) <= 0) b.curve = null; }
-    if (b.y > R + 0.001 || b.vy > 0) b.vy -= m.world.g * dt;
+    if (b.y > R + 0.001 || b.vy > 0) b.vy -= m.world.g * (b.dip || 1) * dt;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
     if (b.y <= R) {
-      b.y = R;
+      b.y = R; if (b.dip) { b.dip = 0; b.vx *= 0.45; b.vz *= 0.45; } // passe lobée : l'effet freine le ballon au rebond
       if (b.vy < -1.4) { if (live) m.ev.push({ k: 'bounce', v: -b.vy }); b.vy *= -m.world.bounce; b.vx *= 0.88; b.vz *= 0.88; }
       else b.vy = 0;
       if (live && b.curve) b.curve = null;
@@ -192,13 +193,13 @@ const Sim = (() => {
 
   function release(m, p) {
     const b = m.ball;
-    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.hold = 0;
+    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.hold = 0;
     p.noBall = 0.32;
   }
   function launch(m, p, tx, ty, tz, speed) {
     const b = m.ball, d = Math.max(0.5, hyp(tx - b.x, tz - b.z)), T = d / speed;
     b.vx = (tx - b.x) / T; b.vz = (tz - b.z) / T;
-    b.vy = (ty - b.y + 0.5 * m.world.g * T * T) / T;
+    b.vy = (ty - b.y + 0.5 * m.world.g * (b.dip || 1) * T * T) / T;
     return T;
   }
 
@@ -284,17 +285,17 @@ const Sim = (() => {
     const held = b.hold > 0;
     let tx = q.x, tz = q.z;
     const d0 = hyp(tx - b.x, tz - b.z);
-    release(m, p);
+    release(m, p); if (kind === 'lob' || kind === 'over') b.dip = DIP;
     let T;
     if (kind === 'lob') {
-      T = (0.95 + d0 * 0.034) * Math.pow(15 / m.world.g, 0.25); // un centre de 36 m monte à près de 9 m
-      if (spot) { tx = spot.x; tz = spot.z; T = (0.95 + hyp(tx - b.x, tz - b.z) * 0.034) * Math.pow(15 / m.world.g, 0.25); } else { tx += q.vx * T * 0.8; tz += q.vz * T * 0.8; }
+      T = (0.62 + d0 * 0.023) * Math.pow(15 / m.world.g, 0.25); // un centre de 36 m arrive en 1,45 s et monte à plus de 7 m
+      if (spot) { tx = spot.x; tz = spot.z; T = (0.62 + hyp(tx - b.x, tz - b.z) * 0.023) * Math.pow(15 / m.world.g, 0.25); } else { tx += q.vx * T * 0.8; tz += q.vz * T * 0.8; }
       if (tx * s > m.L / 2 - 2) tx = s * (m.L / 2 - 2);
     } else if (kind === 'over') {
       // Profondeur lobée : le ballon retombe dans la course du partenaire, par-dessus la défense
-      const lead = 5 + pow * 8, dx = Math.max(q.x * s, Math.min(q.x * s + lead, m.L / 2 - 4)) - q.x * s;
+      const lead = 3.5 + pow * 5, dx = Math.max(q.x * s, Math.min(q.x * s + lead, m.L / 2 - 4)) - q.x * s;
       tx += s * dx; tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 2;
-      T = Math.max(0.85 + hyp(tx - b.x, tz - b.z) * 0.028, dx / 8.3) * Math.pow(15 / m.world.g, 0.25);
+      T = Math.max(0.55 + hyp(tx - b.x, tz - b.z) * 0.019, dx / 11) * Math.pow(15 / m.world.g, 0.25);
     } else {
       if (kind === 'thru') { const lead = 3.5 + pow * 4.7; tx += s * lead; if (tx * s > m.L / 2 - 4) tx = s * Math.max(m.L / 2 - 4, q.x * s); tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 1.6; }
       T = d0 / (groundSpeed(d0) * 0.8);
@@ -334,7 +335,7 @@ const Sim = (() => {
       // Transversale : le ballon part à la distance demandée, le partenaire le plus proche de la chute y court
       const x = clamp(p.x + aim.x * want, -m.L / 2 + 4, m.L / 2 - 4), z = clamp(p.z + aim.z * want, -m.W / 2 + 3, m.W / 2 - 3);
       const c = near(mates(m, p).filter(o => !o.gk && !gone(o)), x, z);
-      if (c.p) { const k = Math.min(1, 15 / (c.d || 1)); q = c.p; spot = { x: q.x + (x - q.x) * k, z: q.z + (z - q.z) * k }; }
+      if (c.p) { const k = Math.min(1, 9 / (c.d || 1)); q = c.p; spot = { x: q.x + (x - q.x) * k, z: q.z + (z - q.z) * k }; }
     }
     if (q) {
       passTo(m, p, q, over ? 'over' : cmd.k, cmd.pow, cmd.mod === 'fin', spot);
@@ -628,7 +629,7 @@ const Sim = (() => {
       // Où le ballon va-t-il passer à ma hauteur ?
       const tt = (p.x - b.x) / b.vx;
       if (tt > 0 && tt < 1.1 && (!sh || sh.t > lv.react)) {
-        const az = b.curve ? b.curve.az : 0, z = b.z + b.vz * tt + 0.5 * az * tt * tt, y = b.y + b.vy * tt - 0.5 * m.world.g * tt * tt;
+        const az = b.curve ? b.curve.az : 0, z = b.z + b.vz * tt + 0.5 * az * tt * tt, y = b.y + b.vy * tt - 0.5 * m.world.g * (b.dip || 1) * tt * tt;
         if (Math.abs(z) < m.gw / 2 + 0.6 && y < m.gh + 0.4) {
           const off = z - p.z;
           if (tt < 0.62 && Math.abs(off) > 0.75) act(p, 'dive', 0.95, { vx: 0, vz: clamp(off / Math.max(0.12, tt), -7.6, 7.6), d: Math.sign(off), top: clamp(y, 0.2, 1.7), stop: Math.max(0.2, tt) });
