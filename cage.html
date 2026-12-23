@@ -238,7 +238,7 @@ body.watch #touch,body.watch #emoBtn{display:none!important}
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 23 décembre à 11:01</p>
+  <p id="version">Version du 23 décembre à 11:09</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -625,16 +625,25 @@ const Sim = (() => {
     let spot = null;
     const over = cmd.k === 'thru' && cmd.mod === 'chip', lob = cmd.k === 'lob', want = cmd.k === 'thru' ? 14 : lob && cmd.pow > 0.3 ? 8 + (cmd.pow - 0.3) * 50 : cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
     let q = choose(m, p, aim, want, cmd.k === 'thru', lob || over);
-    if (lob && !p.gk && p.x * s > m.L / 2 - 11 && Math.abs(p.z) > m.W * 0.2) {
+    const box = lob && !p.gk && p.x * s > m.L / 2 - 11 && Math.abs(p.z) > m.W * 0.2, back = box && ctlOf(m, p) && aim.x * s < -0.15;
+    if (box && !back) {
       // Près du but : le partenaire dans l'axe, ou au second poteau si le centre est maintenu
       const side = Math.sign(p.z), far = cmd.pow > 0.7;
       const c = mates(m, p).filter(o => !o.gk && o.x * s > m.L / 2 - 12).sort((a, b) => far ? (a.z - b.z) * side : Math.abs(a.z) - Math.abs(b.z))[0];
       if (c) q = c;
-    } else if (lob && cmd.pow > 0.5 && ctlOf(m, p)) {
-      // Transversale : le ballon part à la distance demandée, le partenaire le plus proche de la chute y court
-      const x = clamp(p.x + aim.x * want, -m.L / 2 + 4, m.L / 2 - 4), z = clamp(p.z + aim.z * want, -m.W / 2 + 3, m.W / 2 - 3);
-      const c = near(mates(m, p).filter(o => !o.gk && !gone(o)), x, z);
-      if (c.p) { const k = Math.min(1, 9 / (c.d || 1)); q = c.p; spot = { x: q.x + (x - q.x) * k, z: q.z + (z - q.z) * k }; }
+    } else if (back || (lob && cmd.pow > 0.5 && ctlOf(m, p))) {
+      // Transversale, ou centre en retrait quand le stick pointe vers l'arrière : le ballon part à la distance demandée, le partenaire le plus proche de la chute y court
+      const want = back ? 11 + (cmd.pow - 0.3) * 17 : 8 + (cmd.pow - 0.3) * 50, x = clamp(p.x + aim.x * want, -m.L / 2 + 4, m.L / 2 - 4), z = clamp(p.z + aim.z * want, -m.W / 2 + 3, m.W / 2 - 3);
+      const at = (o, r) => { const d = hyp(x - o.x, z - o.z), k = Math.min(1, r / (d || 1)); return { x: o.x + (x - o.x) * k, z: o.z + (z - o.z) * k, d }; }, them = field(m, 1 - p.team).filter(o => !gone(o));
+      let bs = 1e9;
+      for (const o of mates(m, p)) {
+        if (o.gk || gone(o) || (back && o.x * s > p.x * s - 1)) continue;
+        // En retrait, la chute la plus proche du point visé où le partenaire devance son marqueur
+        for (const r of back ? [2, 5, 9] : [9]) {
+          const a = at(o, r), sc = back ? hyp(a.x - x, a.z - z) - 1.5 * clamp(near(them, a.x, a.z).d - hyp(a.x - o.x, a.z - o.z), -6, 3) : a.d;
+          if (sc < bs) { bs = sc; q = o; spot = a; }
+        }
+      }
     }
     if (q) {
       passTo(m, p, q, over ? 'over' : cmd.k, cmd.pow, cmd.mod === 'fin', spot);
