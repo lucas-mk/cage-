@@ -1,7 +1,7 @@
 /* Jeu en ligne de navigateur à navigateur (WebRTC, mis en relation par PeerJS).
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 15, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 16, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, seq = 0;
   const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
@@ -52,7 +52,7 @@ const Net = (() => {
         const n = num(d.n, 0, 1e9), bits = num(d.b, 0, 255) | 0;
         BTN.forEach((k, i) => { if (bits >> i & 1) g.taps[k] = true; }); // un appui bref n'est jamais perdu
         if (Array.isArray(d.s)) { const x = num(d.s[0], -1, 1), z = num(d.s[1], -1, 1); if (x || z) g.skill = { x, z }; }
-        if (n > g.seq) { g.seq = n; g.inp.mx = num(d.x, -1, 1); g.inp.mz = num(d.z, -1, 1); const l = Math.hypot(g.inp.mx, g.inp.mz); if (l > 1) { g.inp.mx /= l; g.inp.mz /= l; } BTN.forEach((k, i) => { g.inp[k] = !!(bits >> i & 1); }); }
+        if (n > g.seq) { g.seq = n; g.inp.mx = num(d.x, -1, 1); g.inp.mz = num(d.z, -1, 1); const l = Math.hypot(g.inp.mx, g.inp.mz); if (l > 1) { g.inp.mx /= l; g.inp.mz /= l; } BTN.forEach((k, i) => { g.inp[k] = !!(bits >> i & 1); }); g.inp.touch = !!d.f; }
       }
     });
     c.on('close', drop); c.on('error', drop);
@@ -74,7 +74,7 @@ const Net = (() => {
   }
   function input(i) {
     let b = 0; BTN.forEach((k, j) => { if (i[k]) b |= 1 << j; });
-    put(link, { k: 'i', n: ++seq, x: +i.mx.toFixed(3), z: +i.mz.toFixed(3), b, ...(i.skill ? { s: [i.skill.x, i.skill.z] } : {}) }); return seq;
+    put(link, { k: 'i', n: ++seq, x: +i.mx.toFixed(3), z: +i.mz.toFixed(3), b, ...(i.touch ? { f: 1 } : {}), ...(i.skill ? { s: [i.skill.x, i.skill.z] } : {}) }); return seq;
   }
   // Un invité dont l'onglet a disparu sans prévenir finit par libérer sa place
   setInterval(() => { if (role === 'host') for (const g of guests.slice()) if (performance.now() - g.seen > 9000) g.c.close(); }, 3000);

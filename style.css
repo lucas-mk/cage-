@@ -61,7 +61,7 @@ body[data-screen=play] #hud,body[data-screen=pause] #hud{display:block}
 .tag span{font:800 14px/1.2 Figtree,sans-serif;color:#fff;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;white-space:nowrap;display:block;margin:0 -60px 3px}
 .tag.other span{font-size:13px;opacity:.92}.tag.other div{display:none}
 .tag div{height:5px;background:#16264a;border:1px solid #16264a;margin-top:2px}.tag i{display:block;height:100%;width:0;background:#fff}
-.tag .pow{height:9px;visibility:hidden}.tag .pow{background:linear-gradient(90deg,#16264a 61%,#fff 61% 64%,#8d1f2b 64%)}.tag .pow i{background:linear-gradient(90deg,#7be07b,#ffd21f 61%,#fff 61% 64%,#ff3b30 64%) 0/74px}
+.tag .pow{height:9px;visibility:hidden}.tag .pow{background:linear-gradient(90deg,#16264a 51%,#fff 51% 54%,#8d1f2b 54%)}.tag .pow i{background:linear-gradient(90deg,#7be07b,#ffd21f 51%,#fff 51% 54%,#ff3b30 54%) 0/74px}
 .tag .pow.safe{background:#16264a}.tag .pow.safe i{background:linear-gradient(90deg,#7be07b,#ffd21f 90%) 0/74px}.tag .pow.over{border-color:#ff3b30;box-shadow:0 0 0 2px #ff3b30}
 .tag .sta{width:60%;margin-inline:auto}
 #net{position:absolute;left:26px;top:76px;font-weight:800;font-size:14px;-webkit-text-stroke:4px #16264a;paint-order:stroke fill}

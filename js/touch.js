@@ -41,7 +41,7 @@ const Touch = (() => {
 
   function read(face) {
     const i = Sim.emptyInput(); if (!touched) return i;
-    i.mx = move.x; i.mz = move.z; i.sprint = move.run;
+    i.mx = move.x; i.mz = move.z; i.sprint = move.run; i.touch = Object.keys(state).some(k => state[k].down || state[k].left > 0);
     // Avec le ballon, Passe part au lever du doigt pour laisser le temps de glisser vers une variante
     for (const k in state) { if (k === 'pass' && attack && state[k].down) continue; const b = state[k]; if (b.down || b.left > 0) i[k] = true; b.left--; } // un appui très bref est tenu au moins quatre lectures
     if (mod) { if (modLeft-- > 0) i[mod] = true; else mod = null; }
