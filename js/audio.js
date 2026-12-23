@@ -36,6 +36,7 @@ const Audio2 = (() => {
     super: () => { tone('sawtooth', 90, 900, 0.4, 0.35); hiss(2200, 0.4, 0.6, 0.6); }, ready: () => [523, 659, 784].forEach((f, i) => setTimeout(() => tone('triangle', f, f, 0.16, 0.12), i * 80)),
     crack: () => { hiss(900, 0.16, 0.5, 0.3); tone('square', 210, 90, 0.18, 0.2); },
     break: () => { hiss(500, 0.4, 0.9, 0.5); tone('square', 140, 35, 0.6, 0.35); },
+    fans: () => { hiss(800, 0.5, 0.45, 0.9); tone('sine', 170, 70, 0.4, 0.12); },
     save: () => { tone('sine', 170, 60, 0.6, 0.14); hiss(300, 0.7, 0.4, 0.12); },
     skill: () => hiss(2600, 1.4, 0.13, 0.16), call: () => tone('sine', 620, 900, 0.1, 0.12),
     ui: () => tone('triangle', 420, 520, 0.12, 0.05), ok: () => tone('triangle', 420, 840, 0.2, 0.12),

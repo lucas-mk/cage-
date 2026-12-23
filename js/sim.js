@@ -29,8 +29,8 @@ const Sim = (() => {
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
   const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0 };
-  const RED = 0.35; // au-delà de la jauge pleine, une zone rouge de 35 % : le geste est surdosé
-  const CHARGE = { shoot: 0.36, lob: 0.36, thru: 0.3 }; // secondes pour remplir la jauge : courte, pour que le geste parte vite
+  // Secondes pour atteindre le trait blanc : très court, le bon dosage se joue à quelques centièmes. Au-delà, zone rouge de 60 % : geste surdosé
+  const RED = 0.6, CHARGE = { shoot: 0.24, lob: 0.25, thru: 0.22 };
   const DIP = 1.9; // ballons lobés : ils retombent plus vite, pour arriver tôt sans perdre de hauteur
   const TOL = 4 * Math.PI / 180;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw'];
@@ -193,6 +193,17 @@ const Sim = (() => {
   }
 
   /* ---------- ballon ---------- */
+  // Les supporters renvoient le ballon : le plus souvent sur le terrain, sinon il retombe derrière la clôture
+  const FENCE = 1.3, BACK = 0.6;
+  function fans(m, b, live) {
+    const hx = m.L / 2, hz = m.W / 2, end = Math.abs(b.x) - hx > Math.abs(b.z) - hz, sx = Math.sign(b.x), sz = Math.sign(b.z), pick = (lo, hi) => live ? rnd(lo, hi) : (lo + hi) / 2;
+    const deep = !live || Math.random() < BACK ? -pick(3, 9) : pick(1.2, OUT - 1); // mètres au-delà de la clôture
+    const x = end ? sx * (hx + deep) : clamp(b.x + pick(-4, 4), -hx + 2, hx - 2), z = end ? clamp(b.z + pick(-4, 4), -hz + 2, hz - 2) : sz * (hz + deep);
+    const y = Math.max(b.y, 1.6), T = 0.95 * Math.pow(15 / m.world.g, 0.5);
+    b.y = y; b.vx = (x - b.x) / T; b.vz = (z - b.z) / T; b.vy = (R - y + 0.5 * m.world.g * T * T) / T;
+    b.wild = b.dip = 0; b.curve = b.shot = b.target = null; b.hop = deep < 0 ? 1 : 0; b.toss = 1;
+    if (live) m.ev.push({ k: 'fans' });
+  }
   function stepBall(m, b, dt, live) {
     const ox = b.x, oz = b.z;
     if (b.curve) { b.vx += b.curve.ax * dt; b.vz += b.curve.az * dt; if ((b.curve.t -= dt) <= 0) b.curve = null; }
@@ -219,6 +230,13 @@ const Sim = (() => {
     const g2 = m.gw / 2, sz = Math.sign(b.z), back = () => { if (b.bank) { b.bank = 1; b.bt = 0; } b.shot = null; };
     // Venu du couloir, un ballon levé passe par-dessus la clôture ; dans l'autre sens, elle le garde sur le terrain
     if (reg(m, ox, oz) < 0 && Math.abs(b.x) < hx - R && Math.abs(b.z) < hz - R) b.hop = 0;
+    // Surdosé : au-dessus de la clôture ou de la barre, plus rien ne le retient. Dans la tribune, les supporters le renvoient
+    if (b.wild) {
+      const dx = Math.abs(b.x) - hx - OUT, dz = Math.abs(b.z) - hz - OUT, e = Math.max(dx, dz);
+      if (b.vy <= 0 && (b.y <= R || e < 0 && b.y < 0.9)) b.wild = 0;
+      else if (e > 0 && (b.y < 1.6 + e * 0.8 || e > (b.z > 0 && dz > dx ? 2 : 6))) { fans(m, b, live); return; }
+      else if (b.y > (Math.abs(b.z) < m.gw / 2 + 0.17 && Math.abs(b.x) > hx - R ? m.gh + 0.17 : FENCE)) { if (live && e > -OUT) back(); return; }
+    }
     const entering = b.hop || (b.y > 0.95 && reg(m, ox, oz) >= 0 && (Math.abs(oz) > hz ? b.vz * oz < 0 : b.vx * ox < 0));
     // Un panneau arrête le ballon, ou cède : un tir violent le casse, une frappe forte le fissure
     const holds = (id, v) => {
@@ -233,8 +251,9 @@ const Sim = (() => {
       back(); if (v > 1) m.ev.push({ k, v });
       if (b.target && reg(m, b.x, b.z) >= 0 && reg(m, b.target.x, b.target.z) < 0) b.target = null; // la passe reste dans le couloir, elle n'arrivera pas
     };
-    if (Math.abs(b.z) > hz + OUT - R) { const v = Math.abs(b.vz); b.z = sz * (hz + OUT - R); b.vz *= -0.6; hit(v); }
-    if (Math.abs(b.x) > hx + OUT - R) { const v = Math.abs(b.vx); b.x = sx * (hx + OUT - R); b.vx *= -0.6; hit(v); }
+    if (b.toss && Math.abs(b.z) < hz + OUT - R && Math.abs(b.x) < hx + OUT - R) b.toss = 0; // renvoyé par la tribune : il franchit le bord librement
+    if (!b.toss && Math.abs(b.z) > hz + OUT - R) { const v = Math.abs(b.vz); b.z = sz * (hz + OUT - R); b.vz *= -0.6; hit(v); }
+    if (!b.toss && Math.abs(b.x) > hx + OUT - R) { const v = Math.abs(b.vx); b.x = sx * (hx + OUT - R); b.vx *= -0.6; hit(v); }
     if (Math.abs(b.x) <= hx + TH && Math.abs(b.z) > hz - R && Math.abs(b.z) < hz + TH + R && holds(panel(m, sz > 0 ? 1 : 0, b.x), Math.abs(b.vz))) {
       const w = Math.abs(oz) < hz + TH / 2 ? 1 : -1, v = Math.abs(b.vz); b.z = sz * (w > 0 ? hz - R : hz + TH + R); b.vz = -sz * w * v * 0.7; b.vx *= 0.92; hit(v);
     }
@@ -303,7 +322,7 @@ const Sim = (() => {
 
   function release(m, p) {
     const b = m.ball;
-    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.bank = 0; b.gap = -1; b.hop = 0; b.hold = 0;
+    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.bank = 0; b.gap = -1; b.hop = b.wild = b.toss = 0; b.hold = 0;
     p.noBall = 0.32;
   }
   function launch(m, p, tx, ty, tz, speed) {
@@ -342,6 +361,7 @@ const Sim = (() => {
       if (ov > 0 && !sup) ty += ov * 2 * m.gh * clamp(D / 12, 0.8, 1.5); // surdosé : le ballon s'envole au-dessus de la barre
       const tx = b.x + Math.cos(a) * D, tz = b.z + Math.sin(a) * D, T = launch(m, p, tx, ty, tz, speed);
       if (mod === 'fin') { const c = clamp(4.2 / (T * T), 3, 16) * (Math.sign(tz) || 1); b.vz -= 0.5 * c * T; b.curve = { ax: 0, az: c, t: T }; }
+      if (ov > 0 && !sup) b.wild = 1;
       p.h = a; b.shot = { t: 0, by: p, roll: Math.random(), miss: false, sup };
       m.stats[p.team].shots++;
       m.ev.push({ k: 'shot', p: pow, d: D }); if (sup) m.ev.push({ k: 'super', team: p.team });
@@ -421,8 +441,8 @@ const Sim = (() => {
       if (kind !== 'thru') { tx += q.vx * T * 0.75; tz += q.vz * T * 0.75; }
     }
     // Surdosé : la balle passe au-dessus du partenaire, ou file devant lui, et retombe bien plus loin
-    if (ov > 0) { const l = hyp(tx - b.x, tz - b.z) || 1, k = 1 + (4.5 + ov * 9) / l; if (kind !== 'thru') { T *= 1 + (k - 1) * 0.45; } tx = b.x + (tx - b.x) * k; tz = b.z + (tz - b.z) * k; }
-    const far = ov > 0 ? 4 : 0;
+    if (ov > 0) { const l = hyp(tx - b.x, tz - b.z) || 1, k = 1 + (2.8 + ov * 10) / l; if (kind !== 'thru') { T *= 1 + (k - 1) * 0.45; } tx = b.x + (tx - b.x) * k; tz = b.z + (tz - b.z) * k; }
+    const far = ov > 0 ? 9 : 0; if (far && kind !== 'thru') b.wild = 1;
     tx = clamp(tx + gauss() * e, -m.L / 2 + 1.2 - far, m.L / 2 - 1.2 + far);
     tz = clamp(tz + gauss() * e, -m.W / 2 + 0.8 - far, m.W / 2 - 0.8 + far);
     const d = hyp(tx - b.x, tz - b.z);
@@ -449,7 +469,7 @@ const Sim = (() => {
     // Centre maintenu : on vise plus loin, jusqu'à l'autre côté du terrain
     let spot = null;
     const over = cmd.k === 'thru' && cmd.mod === 'chip', lob = cmd.k === 'lob', want = cmd.k === 'thru' ? 14 : lob && cmd.pow > 0.3 ? 8 + (cmd.pow - 0.3) * 50 : cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
-    if (cmd.k === 'thru' && cmd.aim && cmd.pow >= 0.3 && ctlOf(m, p) && m.ball.hold <= 0 && atWall(m, p, aim)) {
+    if (cmd.k === 'thru' && cmd.aim && cmd.pow >= 0.5 && ctlOf(m, p) && m.ball.hold <= 0 && atWall(m, p, aim)) {
       // Passe vers la clôture : aucune aide, le ballon suit le stick et rebondit
       const b = m.ball, v = 15 + cmd.pow * 11, up = b.y > 1.35; release(m, p); act(p, up ? 'head' : 'kick', 0.32);
       if (over) { b.dip = DIP; launch(m, p, b.x + aim.x * (9 + cmd.pow * 12), 0.5, b.z + aim.z * (9 + cmd.pow * 12), 14 + cmd.pow * 6); } else { b.vx = aim.x * v; b.vz = aim.z * v; b.vy = 0.4; }
@@ -613,7 +633,7 @@ const Sim = (() => {
       // Super frappe prête : pas de zone rouge, elle part à jauge pleine
       const x = c.charge.t / CHARGE[c.charge.k], max = c.charge.k === 'shoot' && m.sup[team] >= 1 ? 1 : 1 + RED;
       if (!inp[c.charge.k] || x >= max) {
-        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * x, 0, 1), ov: clamp((x - 1.07) / (RED - 0.07), 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
+        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * x, 0, 1), ov: clamp((x - 1) / RED, 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
         if (inp[c.charge.k]) c.dead[c.charge.k] = true;
         c.charge = null;
       }

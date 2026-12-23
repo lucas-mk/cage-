@@ -426,6 +426,7 @@
       if (e.k === 'shot') { hype = Math.max(hype, 0.45); shake = Math.max(shake, clamp(+e.p, 0, 1) * 0.12); shook(0.3, 0.5, 90); }
       if (e.k === 'tackle') { shake = 0.12; shook(0.7, 0.3, 130); }
       if (e.k === 'post') { hype = 0.8; shake = 0.2; banner('Poteau !', '', 0.8); shook(1, 0.4, 200); }
+      if (e.k === 'fans') hype = 1; // la tribune renvoie le ballon
       if (e.k === 'save') { hype = Math.max(hype, 0.7); shake = 0.15; }
       if (e.k === 'boom') { hype = Math.max(hype, 0.6); shake = 0.22; shook(1, 0.6, 180); }
       if (e.k === 'super') { hype = 1; shake = 0.35; shook(1, 1, 350); banner('Super !', '', 0.8); }
@@ -521,7 +522,7 @@
       if (!mine.includes(i)) return;
       const pw = el.children[1]; pw.style.visibility = c.charge ? 'visible' : 'hidden'; if (c.charge) {
         const x = c.charge.t / (Sim.CHARGE[c.charge.k] || 1), full = c.charge.k === 'shoot' && m.sup[c.t] >= 1; // super frappe prête : pas de zone rouge
-        pw.classList.toggle('safe', full); pw.classList.toggle('over', !full && x > 1.07); pw.children[0].style.width = Math.min(1, x / (full ? 1 : 1 + Sim.RED)) * 100 + '%';
+        pw.classList.toggle('safe', full); pw.classList.toggle('over', !full && x > 1); pw.children[0].style.width = Math.min(1, x / (full ? 1 : 1 + Sim.RED)) * 100 + '%';
       }
       el.children[2].children[0].style.width = q.stam * 100 + '%';
     });
