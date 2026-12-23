@@ -22,7 +22,7 @@
   let cup = null; // tournoi en cours, chez l'hôte ou en local
   const me0 = { team: 0 }, sides = () => opt.cup ? 4 : 2;
   let mode = 'demo', scene, st, actors = [], marks = [], tags = [], m, kit, names = [], mine = [], prev, cur, ring = [], replay = null;
-  let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, emos = {}, looks = {}, place = 0, bannerT = 0, padKey = '', gaugeKey = '';
+  let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, emos = {}, looks = {}, place = 0, bannerT = 0, padKey = '', gaugeKey = '', stop = 0, punch = 0, aimRing = null;
   const look = new THREE.Vector3(), eye = new THREE.Vector3(0, 9, 30), v3 = new THREE.Vector3();
   const online = () => mode === 'host' || mode === 'guest';
 
@@ -52,6 +52,8 @@
       g.add(flat(new T.RingGeometry(w ? 0.5 : 0.56, w ? 0.76 : 0.7, 4, 1, Math.PI / 4), '#16264a', 0.055), flat(new T.RingGeometry(w ? 0.55 : 0.6, w ? 0.71 : 0.66, 4, 1, Math.PI / 4), me === 0 ? '#ffd046' : me === 1 ? '#39e0ff' : kit[c.t].c, 0.065));
       g.visible = false; scene.add(g); return g;
     });
+    // Sous le partenaire qui recevra la passe
+    aimRing = new T.Group(); aimRing.add(flat(new T.RingGeometry(0.42, 0.62, 4, 1), '#16264a', 0.05), flat(new T.RingGeometry(0.46, 0.58, 4, 1), '#ffffff', 0.06)); aimRing.visible = false; scene.add(aimRing);
     $('tags').textContent = '';
     tags = m.ctrl.map((c, i) => { const e = document.createElement('div'); e.className = 'tag' + (mine.includes(i) ? '' : ' other'); e.innerHTML = '<span></span><div class="pow"><i></i></div><div class="sta"><i></i></div>'; e.style.display = 'none'; $('tags').append(e); return e; });
   }
@@ -83,7 +85,7 @@
 
   const CMD = [
     ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Glisser à gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick poussé à fond'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage'], ['Pause', 'Options / Menu', 'Échap', 'Bouton en haut à droite'],
-    ['Avec le ballon'], ['Passe au sol (maintenir pour viser plus loin)', '✕ / A', 'J', 'Passe'], ['Tir (maintenir pour la puissance)', '○ / B', 'K', 'Tir'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', 'Tir maintenu'], ['Passe lobée, centre', '□ / X', 'L', 'Centre'], ['Passe en profondeur', '△ / Y', 'I', 'Profondeur'],
+    ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', 'Passe'], ['Tir (maintenir pour la puissance)', '○ / B', 'K', 'Tir'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', 'Tir maintenu'], ['Passe lobée, centre', '□ / X', 'L', 'Centre'], ['Passe en profondeur', '△ / Y', 'I', 'Profondeur'],
     ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'Tir, glisser sur le côté'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'Passe, glisser sur le côté'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'Tir, glisser vers le haut'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'Passe, glisser vers le haut'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'Appel'],
     ['Protéger le ballon', 'L2 / LT', 'O', 'Protéger'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Geste, toucher ou glisser'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', 'Tir puis Passe'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', 'Tir avant de recevoir'],
     ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'Changer'], ['Presser le porteur (maintenir)', '✕ / A', 'J', 'Presser'], ['Tacle debout', '○ / B', 'K', 'Tacle'], ['Tacle glissé', '□ / X', 'L', 'Glisser'], ['Faire sortir le gardien (maintenir)', '△ / Y', 'I', 'Gardien'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'Renfort'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Face à lui'],
@@ -266,7 +268,7 @@
     const v = cur, b = m.ball;
     const s = { k: 's', n: snapN, w: Math.round(performance.now()), ph: m.phase, pt: q2(m.pt), sc: m.score, tm: q2(m.time), g: m.gold ? 1 : 0, b: [q2(b.x), q2(b.y), q2(b.z), v.b.f], su: m.sup.map(q2), br: m.broken, ow: b.owner ? b.owner.id : -1, tg: b.target ? b.target.id : -1,
       p: v.p.map((p, i) => [q2(p.x), q2(p.y), q2(p.z), q2(p.h), q2(p.v), q2(p.ph), p.a || 0, q2(p.t), p.d, q2(m.players[i].stam)]),
-      c: m.ctrl.map((c, i) => { if (!c) return 0; const p = m.players[c.pid], g = Net.guests.find(q => q.slot === i); return [c.pid, c.attack ? 1 : 0, c.charge ? c.charge.k : 0, c.charge ? q2(c.charge.t) : 0, g ? g.seq : 0, q3(p.vx), q3(p.vz), c.press ? 1 : 0]; }),
+      c: m.ctrl.map((c, i) => { if (!c) return 0; const p = m.players[c.pid], g = Net.guests.find(q => q.slot === i); return [c.pid, c.attack ? 1 : 0, c.charge ? c.charge.k : 0, c.charge ? q2(c.charge.t) : 0, g ? g.seq : 0, q3(p.vx), q3(p.vz), c.press ? 1 : 0, c.tgt === undefined ? -1 : c.tgt]; }),
       e: evq };
     if (m.phase === 'goal') s.ls = m.lastScorer; if (m.phase === 'over') s.st = m.stats;
     evq = []; Net.all(s);
@@ -290,11 +292,11 @@
       m.phase = d.ph; m.pt = d.pt; m.score = [d.sc[0] | 0, d.sc[1] | 0]; m.time = +d.tm; m.gold = !!d.g; if (d.ls) { m.lastScorer = { team: d.ls.team ? 1 : 0, num: d.ls.num | 0, own: !!d.ls.own, id: clamp(d.ls.id | 0, 0, m.players.length - 1) }; m.goalTeam = m.lastScorer.team; } if (d.st) m.stats = d.st.map(o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, +v || 0])));
       m.sup = [+d.su[0] || 0, +d.su[1] || 0]; m.broken = Array.isArray(d.br) ? d.br.slice(0, 12).map(h => ({ x: +h.x || 0, y: +h.y || 0, z: +h.z || 0 })) : [];
       m.ball.owner = m.players[d.ow] || null; m.ball.target = m.players[d.tg] || null;
-      d.c.forEach((c, i) => { if (!c) { m.ctrl[i] = null; return; } const q = m.ctrl[i]; if (!q || !m.players[c[0]]) return; q.pid = c[0]; q.attack = !!c[1]; q.charge = c[2] ? { k: c[2], t: c[3] } : null; q.press = !!c[7]; });
+      d.c.forEach((c, i) => { if (!c) { m.ctrl[i] = null; return; } const q = m.ctrl[i]; if (!q || !m.players[c[0]]) return; q.pid = c[0]; q.attack = !!c[1]; q.charge = c[2] ? { k: c[2], t: c[3] } : null; q.press = !!c[7]; q.tgt = c[8] | 0; });
       d.p.forEach((p, i) => { m.players[i].stam = +p[9]; });
       const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2], f: d.b[3] }, p: d.p.map(p => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8] })) };
       buf.push(v); if (buf.length > 40) buf.shift();
-      if (d.ph === 'play' || (d.ph === 'goal' && d.pt < 0.7)) { ring.push(v); if (ring.length > 125) ring.shift(); } else if (d.ph === 'kickoff') { ring = []; if (replay) stopReplay(); }
+      if (d.ph === 'play' || (d.ph === 'goal' && d.pt < 0.7)) { ring.push(v); if (ring.length > 65) ring.shift(); } else if (d.ph === 'kickoff') { ring = []; if (replay) stopReplay(); }
       events();
     }
   }
@@ -397,6 +399,9 @@
     for (const e of m.ev) {
       if (mode === 'demo') { if (e.k === 'goal') hype = 1; continue; }
       Audio2.play(e.k === 'ask' ? { k: 'call' } : e);
+      // Bref arrêt sur image à l'impact, seul ou à deux sur le même écran
+      if (!calm) stop = Math.max(stop, { shot: e.p > 0.6 ? 0.05 : 0.02, tackle: 0.05, boom: 0.08, super: 0.16, post: 0.05 }[e.k] || 0);
+      if (e.k === 'shot') punch = 0.8 + clamp(+e.p, 0, 1) * 1.6; if (e.k === 'super') punch = 4;
       if (e.k === 'shot') { hype = Math.max(hype, 0.45); shake = Math.max(shake, clamp(+e.p, 0, 1) * 0.12); shook(0.3, 0.5, 90); }
       if (e.k === 'tackle') { shake = 0.12; shook(0.7, 0.3, 130); }
       if (e.k === 'post') { hype = 0.8; shake = 0.2; banner('Poteau !', '', 0.8); shook(1, 0.4, 200); }
@@ -451,23 +456,25 @@
     cam.updateProjectionMatrix();
   }
   addEventListener('resize', size);
+  let base = 30;
   const lastB = { x: 0, z: 0 };
   function draw(v, dt) {
     v.p.forEach((p, i) => st.pose(actors[i], p, time));
     const b = v.b; st.ball.position.set(b.x, b.y, b.z);
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);
-    st.tick(time, hype); st.flame(b); st.smash(m.broken);
+    st.tick(time, hype); st.flame(b); st.dust(v, dt); st.smash(m.broken);
     marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over'; if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
+    { const c = m.ctrl[mine[0]], q = c && !replay && m.phase === 'play' && c.tgt >= 0 && v.p[c.tgt]; aimRing.visible = !!q; if (q) { aimRing.position.set(q.x, 0, q.z); aimRing.scale.setScalar(1 + Math.sin(time * 9) * 0.12); } }
     // Caméra
-    let tx, ty, tz, lx, ly, lz, fov = 30, k = 1 - Math.exp(-dt * 4);
+    let tx, ty, tz, lx, ly, lz, fov = 30, k = 1 - Math.exp(-dt * 5);
     if (mode === 'demo') {
       const a = calm ? 0.4 : time * 0.12; tx = Math.sin(a) * 9 + b.x * 0.3; ty = 8; tz = m.W / 2 + 14; lx = b.x * 0.55; ly = 0.6; lz = b.z * 0.4 - 2; k = 1 - Math.exp(-dt * 1.5);
     } else if (replay) {
       const s = m.goalTeam ? -1 : 1; tx = mix(b.x, s * m.L / 2, 0.4); ty = 5.5; tz = m.W / 2 + 7; lx = mix(b.x, s * m.L / 2, 0.1); ly = 1; lz = b.z * 0.6; fov = 24; k = replay.t < 3 ? 1 : 1 - Math.exp(-dt * 6);
     } else {
-      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 3: 27, 4: 29.5, 5: 32 }[m.n] * (c && c.fixed ? 1.14 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
-      let fx = b.x; if (c) fx = mix(b.x, v.p[c.pid].x, c.fixed ? 0.4 : 0.2);
+      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
+      let fx = b.x; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
       if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { const h = v.p[m.lastScorer.id]; fx = h.x; fov = 22; }
       lx = clamp(fx, -lim, lim) + (Touch.on && c ? 3 : 0); lz = clamp(b.z * 0.78, -m.W * 0.35, m.W * 0.35) + 0.6; ly = 0; tx = lx * 0.94; ty = D * 0.6; tz = lz + D * 0.8;
       if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
@@ -475,8 +482,9 @@
     eye.lerp(v3.set(tx, ty, tz), k); look.lerp(v3.set(lx, ly, lz), k);
     cam.position.copy(eye);
     if (shake > 0.01 && !calm) { cam.position.x += (Math.random() - 0.5) * shake; cam.position.y += (Math.random() - 0.5) * shake; }
+    punch *= Math.exp(-dt * 9);
     shake *= Math.exp(-dt * 7); cam.lookAt(look);
-    if (Math.abs(cam.fov - fov) > 0.05) { cam.fov = mix(cam.fov, fov, k); cam.updateProjectionMatrix(); }
+    base = mix(base, fov, k); const f = base - (calm ? 0 : punch); if (Math.abs(cam.fov - f) > 0.02) { cam.fov = f; cam.updateProjectionMatrix(); }
     paint();
     for (const id in emos) { const e = emos[id], p = v.p[id]; if ((e.t -= dt) <= 0) { e.el.remove(); delete emos[id]; continue; } v3.set(p.x, p.y + 2.7, p.z).project(cam); e.el.style.transform = `translate(${clamp((v3.x + 1) / 2 * vw, 40, vw - 40)}px,${clamp((1 - v3.y) / 2 * vh, 100, vh - 10)}px) translate(-50%,-100%) translateY(-34px) scale(${Math.min(1, e.t * 6, (2 - e.t) * 8 + 0.3)})`; }
     // Étiquettes au-dessus des joueurs contrôlés
@@ -487,7 +495,7 @@
       el.style.transform = `translate(${clamp((v3.x + 1) / 2 * vw, 46, vw - 46)}px,${clamp((1 - v3.y) / 2 * vh, 60, vh - 10)}px) translateY(-100%)`;
       const t = s ? String(s.s).slice(0, 24) : names[i] || (looks[c.pid] && opt.name) || 'Numéro ' + q.num; if (el.children[0].textContent !== t) el.children[0].textContent = t;
       if (!mine.includes(i)) return;
-      const pw = el.children[1]; pw.style.visibility = c.charge ? 'visible' : 'hidden'; if (c.charge) pw.children[0].style.width = Math.min(1, c.charge.t / (c.charge.k === 'shoot' ? 0.85 : 0.75)) * 100 + '%';
+      const pw = el.children[1]; pw.style.visibility = c.charge ? 'visible' : 'hidden'; if (c.charge) pw.children[0].style.width = Math.min(1, c.charge.t / Sim.CHARGE) * 100 + '%';
       el.children[2].children[0].style.width = q.stam * 100 + '%';
     });
   }
@@ -498,7 +506,7 @@
     requestAnimationFrame(frame);
     const raw = (now - lt) / 1000; lt = now; if (raw <= 0) return; tick(Math.min(0.05, raw));
     // Machine modeste : on baisse la finesse plutôt que la fluidité
-    if (raw < 0.2) { slow = mix(slow, raw, 0.03); if (slow > 0.024 && ratio > 0.8 && time > 3) { ratio = Math.max(0.8, ratio * 0.8); slow = 0.016; size(); } }
+    if (raw < 0.2) { slow = mix(slow, raw, 0.03); if (slow > 0.0195 && ratio > 0.7 && time > 3) { ratio = Math.max(0.7, ratio * 0.8); slow = 0.016; size(); } }
   }
   // Si l'hôte change d'onglet, le navigateur coupe l'affichage : un minuteur à part garde le match en vie pour les autres
   try {
@@ -533,18 +541,19 @@
     if (mode === 'guest') {
       gacc = Math.min(gacc + dt, 0.1);
       while (gacc >= Sim.DT) { gacc -= Sim.DT; if (inp[0]) { const i = { ...inp[0] }; sent.push({ n: Net.input(i), i }); if (sent.length > 40) sent.shift(); inp[0].skill = null; } wait[0] = null; }
-      if (m.phase === 'goal' && m.pt > 2.1 && ring.length > 30) startReplay(30);
+      if (m.phase === 'goal' && m.pt > 1.5 && ring.length > 30) startReplay(30);
       cur = guestView(dt);
     } else {
-      acc += dt * (m.phase === 'goal' && m.pt < 0.5 ? 0.45 : 1);
+      let slowed = 1; if (stop > 0) { stop -= dt; if (mode === 'local') slowed = 0.06; }
+      acc += dt * slowed * (m.phase === 'goal' && m.pt < 0.5 ? 0.45 : 1);
       while (acc >= Sim.DT) {
         acc -= Sim.DT; prev = cur;
         const all = m.ctrl.map((_, i) => { const k = mine.indexOf(i); return k >= 0 ? inp[k] : null; });
         if (mode === 'host') for (const g of Net.guests) if (g.slot >= 0) all[g.slot] = Net.take(g);
         Sim.step(m, all); for (const i of inp) i.skill = null; wait[0] = wait[1] = null;
         cur = Sim.view(m); events(); if (mode === 'host') broadcast();
-        if (m.phase === 'play' || (m.phase === 'goal' && m.pt < 0.7)) { ring.push(cur); if (ring.length > 250) ring.shift(); } else if (m.phase === 'kickoff') ring = [];
-        if (m.phase === 'goal' && m.pt > (mode === 'demo' ? 1.6 : 2.3)) {
+        if (m.phase === 'play' || (m.phase === 'goal' && m.pt < 0.7)) { ring.push(cur); if (ring.length > 130) ring.shift(); } else if (m.phase === 'kickoff') ring = [];
+        if (m.phase === 'goal' && m.pt > 1.6) {
           if (mode === 'demo' || ring.length < 60) { Sim.resume(m); prev = cur = Sim.view(m); } else startReplay(60);
           break;
         }

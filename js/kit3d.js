@@ -59,10 +59,10 @@ const Kit = (() => {
   const kits = (team, kit, gk) => gk ? { a: GKC[team][0], b: GKC[team][1] } : { a: kit.c, b: kit.s };
 
   function poseRig(r, v, time) {
-    const run = clamp(v.v / 7.5, 0, 1), ph = v.ph, a = v.a, t = v.t;
+    const run = clamp(v.v / 8.3, 0, 1), ph = v.ph, a = v.a, t = v.t;
     r.g.position.set(v.x, v.y, v.z); r.g.rotation.y = yaw(v.h);
     r.body.rotation.set(0, 0, 0); r.body.position.set(0, 0, 0);
-    r.torso.rotation.set(0.06 + run * 0.3, Math.sin(ph) * run * 0.22, 0); r.head.rotation.set(-run * 0.22, 0, 0);
+    r.torso.rotation.set(0.06 + run * 0.42, Math.sin(ph) * run * 0.22, 0); r.head.rotation.set(-run * 0.32, 0, 0);
     r.hips.rotation.set(0, 0, 0);
     r.hips.position.y = 0.86 + Math.abs(Math.cos(ph)) * run * 0.09 - 0.03 + Math.sin(time * 2.4 + ph) * 0.008;
     r.legs.forEach(l => { const s = Math.sin(ph) * l.s; l.a.rotation.set(-s * run * 1.05, 0, l.s * 0.03); l.b.rotation.x = 0.1 + run * (0.35 + 0.95 * Math.max(0, Math.cos(ph) * l.s)); });

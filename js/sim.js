@@ -11,21 +11,22 @@ const Sim = (() => {
   // Terrains : gravité, freinage du ballon au sol, rebond
   const PLACES = [{ g: 15, roll: 1, bounce: 0.52 }, { g: 15, roll: 0.8, bounce: 0.58 }, { g: 15, roll: 1.7, bounce: 0.36 }, { g: 5.5, roll: 0.75, bounce: 0.68 }];
   const GH = 2.3, NET = 1.5;
-  const JOG = 5.3, SPRINT = 7.9;
+  const JOG = 6, SPRINT = 9.1;
   // Joueurs de champ : d = profondeur par rapport au ballon, w = place dans la largeur
   const SHAPES = {
     2: [{ d: -6, w: -0.22 }, { d: 6, w: 0.24 }],
     3: [{ d: -8, w: 0 }, { d: 3, w: -0.32 }, { d: 5, w: 0.32 }],
     4: [{ d: -9, w: 0 }, { d: 0, w: -0.35 }, { d: 1, w: 0.35 }, { d: 8, w: 0 }]
   };
-  // Niveau de l'ordinateur. room = distance laissée au porteur, greed = envie de tirer
+  // Niveau de l'ordinateur. read = temps pour lire une passe adverse, room = distance laissée au porteur, greed = envie de tirer
   const LEVELS = [
-    { speed: 0.8, steal: 0.35, tackle: 0.12, err: 2.6, gk: 0.72, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4, sup: 0.12 },
-    { speed: 0.89, steal: 0.7, tackle: 0.35, err: 1.9, gk: 0.86, think: 0.42, react: 0.2, skill: 0.15, room: 1.5, greed: 0.65, sup: 0.3 },
-    { speed: 0.95, steal: 1.1, tackle: 0.7, err: 1.4, gk: 0.93, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85, sup: 0.6 }
+    { speed: 0.78, read: 0.6, steal: 0.1, tackle: 0.12, err: 2.6, gk: 0.6, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4, sup: 0.12 },
+    { speed: 0.86, read: 0.42, steal: 0.3, tackle: 0.3, err: 1.9, gk: 0.74, think: 0.42, react: 0.2, skill: 0.15, room: 1.5, greed: 0.65, sup: 0.3 },
+    { speed: 0.94, read: 0.25, steal: 0.8, tackle: 0.6, err: 1.4, gk: 0.88, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85, sup: 0.6 }
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
-  const MATE = { speed: 1, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0 };
+  const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0 };
+  const CHARGE = 0.6; // secondes pour un tir à pleine puissance
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw'];
 
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -206,17 +207,17 @@ const Sim = (() => {
     const d = hyp(gx - b.x, b.z), g2 = m.gw / 2 - 0.35, gk = keeper(m, 1 - p.team);
     let tz;
     if (aim && Math.abs(aim.z) > 0.2) tz = clamp(aim.z * 1.25, -1, 1) * g2;
-    else tz = human ? (gk.z > 0 ? -1 : 1) * g2 * 0.45 : (gk.z - b.z * 0.1 > 0 ? -1 : 1) * g2 * rnd(0.55, 1);
+    else tz = human ? (gk.z > 0 ? -1 : 1) * g2 * 0.75 : (gk.z - b.z * 0.1 > 0 ? -1 : 1) * g2 * rnd(0.55, 1);
     const press = near(field(m, 1 - p.team), p.x, p.z).d < 1.4 ? 1.35 : 1;
     let err = (0.16 + d * 0.021) * (human ? 0.85 : lv.err) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
-    let speed = 16 + pow * 14, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55;
+    let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55;
     if (pow > 0.88) ty += (pow - 0.88) * 9 * (d / 14);
     if (by > 1.35) { speed = 13 + pow * 7; err *= 1.15; }
-    if (mod === 'fin') { speed = 15 + pow * 6; err *= 0.55; tz = Math.sign(tz || 1) * g2 * 0.97; ty = 0.6 + pow * 1.1; }
+    if (mod === 'fin') { speed = 19 + pow * 7; err *= 0.55; tz = Math.sign(tz || 1) * g2 * 0.97; ty = 0.6 + pow * 1.1; }
     tz += gauss() * err; ty = Math.max(0.2, ty + gauss() * err * 0.6);
     if (mod === 'chip') { speed = Math.max(7.5, d / 1.05); ty = 1.1 + pow * 0.6; }
     const sup = m.sup[p.team] >= 1 && !mod && (human ? pow >= 0.92 : Math.random() < lv.sup);
-    if (sup) { speed = 34; tz = clamp(tz - gauss() * err, -g2, g2) + gauss() * Math.max(0, d - 12) * 0.05; ty = rnd(0.7, 1.7); m.sup[p.team] = 0; }
+    if (sup) { speed = 38; tz = clamp(tz - gauss() * err, -g2, g2) + gauss() * Math.max(0, d - 20) * 0.03; ty = rnd(0.7, 1.7); m.sup[p.team] = 0; }
     const T = launch(m, p, gx, ty, tz, speed);
     if (mod === 'fin') {
       const side = Math.sign(tz) || 1, a = clamp(4.2 / (T * T), 3, 16) * side;
@@ -229,20 +230,22 @@ const Sim = (() => {
   }
 
   function choose(m, p, aim, want, fwd) {
-    let best = null, bs = 1e9;
+    let best = null, bs = 1e9; const cone = ctlOf(m, p) ? 2 : 1.25; // un humain trouve toujours quelqu'un, au plus près de son stick
     for (const q of mates(m, p)) {
       if (gone(q)) continue;
       const dx = q.x - p.x, dz = q.z - p.z, d = hyp(dx, dz);
       const a = Math.abs(wrap(Math.atan2(dz, dx) - Math.atan2(aim.z, aim.x)));
-      if (a > 1.25) continue;
+      if (a > cone) continue;
       let sc = a * 6 + d * 0.1 + (q.gk ? 2.5 : 0);
       if (want > 0) sc += Math.abs(d - want) * 0.14;
+      let lane = 3; for (const o of m.players) if (o.team !== p.team && !gone(o)) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, q.x, q.z));
+      if (lane < 1) sc += (1 - lane) * 1.4; // à angle proche, le partenaire démarqué
       if (fwd) sc -= dx * dirOf(p.team) * 0.12;
       if (sc < bs) { bs = sc; best = q; }
     }
     return best;
   }
-  const groundSpeed = d => Math.sqrt(30 + 2 * 5.6 * d);
+  const groundSpeed = d => Math.sqrt(60 + 2 * 6.5 * d);
 
   function passTo(m, p, q, kind, pow, hard) {
     const b = m.ball, s = dirOf(p.team), lv = m.lv[p.team], e = (ctlOf(m, p) ? 0.3 : lv.err * 0.5);
@@ -315,7 +318,7 @@ const Sim = (() => {
   function tackle(m, p, slide) {
     if (p.act) return;
     const b = m.ball, a = Math.atan2(b.z - p.z, b.x - p.x), d = hyp(b.x - p.x, b.z - p.z);
-    const h = d < 4.5 ? a : p.h, v = slide ? 10 : clamp(d * 4.5, 3, 7.5);
+    const h = d < 4.5 ? a : p.h, v = slide ? 11.5 : clamp(d * 5, 3, 9);
     p.h = h;
     act(p, slide ? 'slide' : 'tackle', slide ? 0.85 : 0.42, { vx: Math.cos(h) * v, vz: Math.sin(h) * v, hit: false });
     m.ev.push({ k: slide ? 'slide' : 'step' });
@@ -326,7 +329,7 @@ const Sim = (() => {
     m.stats[p.team].tackles++;
     b.owner = null; b.target = null; b.shot = null; b.last = p; b.hold = 0;
     if (loser) { loser.noBall = hard ? 1.1 : 0.7; if (hard) boom(m, loser, p.h, 3); }
-    gain(m, p.team, hard ? 0.15 : 0.07);
+    gain(m, p.team, hard ? 0.18 : 0.08);
     if (!hard && Math.random() < 0.7) take(m, p);
     else { b.vx = Math.cos(p.h) * rnd(4, 7) + rnd(-2, 2); b.vz = Math.sin(p.h) * rnd(4, 7) + rnd(-2, 2); b.vy = rnd(0.5, 2); }
     m.ev.push({ k: 'tackle' });
@@ -334,10 +337,11 @@ const Sim = (() => {
 
   function take(m, p) {
     const b = m.ball;
-    if (b.target && b.last && b.target.team === b.last.team && p.team === b.last.team && p !== b.last) { m.stats[p.team].ok++; gain(m, p.team, 0.045); }
+    if (b.target && b.last && b.target.team === b.last.team && p.team === b.last.team && p !== b.last) { m.stats[p.team].ok++; gain(m, p.team, 0.06); }
     b.owner = p; b.target = null; b.shot = null; b.curve = null; b.net = false; b.vx = b.vy = b.vz = 0; b.hold = 0;
     p.think = m.lv[p.team].think * rnd(0.5, 1.1);
     p.aim = null;
+    if (ctlOf(m, p) && !p.gk) p.safe = Math.max(p.safe, 0.55); // le temps de contrôler avant d'être attaqué
   }
 
   /* ---------- joueur humain ---------- */
@@ -352,7 +356,7 @@ const Sim = (() => {
     let p = m.players[c.pid];
     const mine = b.owner ? b.owner.team === team : b.target ? b.target.team === team
       : hyp(p.x - b.x, p.z - b.z) < near(field(m, 1 - team), b.x, b.z).d + 0.3;
-    c.attack = mine;
+    c.attack = mine; if (mine) c.was = -1;
 
     if (!c.fixed && !mine && (!b.owner || b.owner.team !== team)) {
       const tm = q => { const i = intercept(m, q); return hyp(i.x - q.x, i.z - q.z) + (gone(q) ? 8 : 0); };
@@ -365,9 +369,9 @@ const Sim = (() => {
           - ((u.x - p.x) * inp.skill.x + (u.z - p.z) * inp.skill.z) / (hyp(u.x - p.x, u.z - p.z) + 3))[0];
         c.pid = q.id; c.skillCd = 0.35; c.far = -1;
       } else {
-        const q = pick(field(m, team));
-        c.far = q.id !== c.pid && tm(p) - tm(q) > 3.5 ? c.far + dt : Math.min(c.far, 0) + (c.far < 0 ? dt : 0);
-        if (c.far > 0.45) { c.pid = q.id; c.far = -0.6; }
+        const q = pick(field(m, team)), gap = tm(p) - tm(q), now = b.owner ? b.owner.id : -1, moved = now >= 0 && now !== c.was; if (now >= 0) c.was = now;
+        c.far = c.far < 0 ? Math.min(0, c.far + dt) : q.id !== c.pid && gap > 8 ? c.far + dt : 0;
+        if (q.id !== c.pid && (gone(p) || (moved && c.far >= 0 && gap > 1.5) || c.far > 0.5)) { c.pid = q.id; c.far = -0.8; }
       }
       p = m.players[c.pid];
     }
@@ -400,7 +404,8 @@ const Sim = (() => {
             act(p, 'feint', 0.28, { vx: (aim ? aim.x : Math.cos(p.h)) * 6.5, vz: (aim ? aim.z : Math.sin(p.h)) * 6.5 });
             if (aim) p.h = Math.atan2(aim.z, aim.x);
             p.safe = 0.3; m.ev.push({ k: 'skill', name: 'Feinte de frappe', team, id: p.id });
-          } else c.charge = { k, t: 0 };
+          } else if (k === 'shoot') c.charge = { k, t: 0 };
+          else { c.buf = { k, pow: k === 'thru' ? 0.4 : 0.2, aim, mod: inp.fin ? 'fin' : inp.sw ? 'chip' : null, ttl: 0.6 }; c.charge = null; c.dead[k] = true; } // la passe part à l'appui
         }
       } else if (!c.dead[k]) {
         if (k === 'pass' && down) c.press = true;
@@ -411,10 +416,9 @@ const Sim = (() => {
     }
     if (!mine) { c.charge = null; if (inp.fin) c.second = true; }
     if (c.charge) {
-      const max = c.charge.k === 'shoot' ? 0.85 : 0.75;
       c.charge.t += dt;
-      if (!inp[c.charge.k] || c.charge.t >= max) {
-        c.buf = { k: c.charge.k, pow: clamp(c.charge.t / max, 0.08, 1), aim, mod: inp.fin ? 'fin' : inp.sw ? 'chip' : null, ttl: 0.7 };
+      if (!inp[c.charge.k] || c.charge.t >= CHARGE) {
+        c.buf = { k: c.charge.k, pow: clamp(0.3 + 0.7 * c.charge.t / CHARGE, 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw ? 'chip' : null, ttl: 0.7 };
         if (inp[c.charge.k]) c.dead[c.charge.k] = true;
         c.charge = null;
       }
@@ -426,6 +430,7 @@ const Sim = (() => {
     }
     if (inp.skill && b.owner === p && !p.gk && c.skillCd <= 0 && skill(m, p, inp.skill.x, inp.skill.z)) c.skillCd = 0.5;
     c.prev = { ...inp };
+    const to = b.owner === p && !c.buf && choose(m, p, aim || { x: Math.cos(p.h), z: Math.sin(p.h) }, 0, false); c.tgt = to ? to.id : -1;
 
     // Déplacement
     p = m.players[c.pid];
@@ -456,7 +461,7 @@ const Sim = (() => {
     tx = clamp(tx, -m.L / 2 + 0.5, m.L / 2 - 0.5); tz = clamp(tz, -m.W / 2 + 0.5, m.W / 2 - 0.5);
     const dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz) || 1;
     p.spr = fast && d > 1.5;
-    const v = (p.spr ? sprintOf(p) : JOG) * m.lv[p.team].speed * Math.min(1, d / 0.9);
+    const v = (p.spr ? sprintOf(p) : JOG) * m.lv[p.team].speed * (m.lv[p.team] !== MATE && m.score[p.team] - m.score[1 - p.team] > 1 ? 0.94 : 1) * Math.min(1, d / 0.9);
     p.wx = dx / d * v; p.wz = dz / d * v;
   }
 
@@ -518,7 +523,7 @@ const Sim = (() => {
     let chaser = null;
     if (!own) {
       if (b.target && b.target.team === t) chaser = b.target;
-      else { let bd = 1e9; for (const p of f) { if (!solo && mine.has(p.id)) continue; const i = intercept(m, p), d = hyp(i.x - p.x, i.z - p.z) + (p.act ? 4 : 0); if (d < bd) { bd = d; chaser = p; } } }
+      else if (!b.target || b.tt > lv.read) { let bd = 1e9; for (const p of f) { if (!solo && mine.has(p.id)) continue; const i = intercept(m, p), d = hyp(i.x - p.x, i.z - p.z) + (p.act ? 4 : 0); if (d < bd) { bd = d; chaser = p; } } }
       if (chaser && solo && mine.has(chaser.id) && b.target !== chaser) chaser = null;
     }
     const rest = [];
@@ -529,6 +534,7 @@ const Sim = (() => {
       rest.push(p);
     }
     if (poss) {
+      if (own && !own.gk && rest.length && Math.random() < dt * (cs.length ? 0.55 : 0.2)) { const r = rest.filter(p => p.run <= 0 && !gone(p) && (p.x - b.x) * s > -6); if (r.length) r[Math.floor(Math.random() * r.length)].run = 1.7; }
       for (const p of rest) {
         const q = SHAPES[m.n - 1][p.slot], bz = b.z;
         let tx = b.x + s * q.d * 1.2, w = q.w;
@@ -628,7 +634,7 @@ const Sim = (() => {
     p.jock = false;
   }
   function drive(p, dt, k) {
-    const dx = p.wx * k - p.vx, dz = p.wz * k - p.vz, d = hyp(dx, dz), a = 32 * dt;
+    const dx = p.wx * k - p.vx, dz = p.wz * k - p.vz, d = hyp(dx, dz), a = 60 * dt;
     const f = d > a ? a / d : 1; p.vx += dx * f; p.vz += dz * f;
   }
 
@@ -655,7 +661,7 @@ const Sim = (() => {
       if (hyp(fx - b.x, fz - b.z) < (slide ? 0.95 : 0.8)) {
         a.hit = true;
         if (own && own.safe > 0) continue;
-        if (Math.random() < (slide ? 0.92 : 0.8)) { win(m, p, own, slide); return; }
+        if (Math.random() < (ctlOf(m, p) ? 0.97 : slide ? 0.85 : 0.7)) { win(m, p, own, slide); return; }
       }
     }
     if (own) {
@@ -689,7 +695,7 @@ const Sim = (() => {
         const sh = b.shot;
         if (sh && sh.by.team !== p.team) {
           if (sh.miss) continue;
-          if (sh.roll > m.lv[p.team].gk - Math.max(0, v - 20) * 0.022 - (a ? 0.1 : 0)) { sh.miss = true; continue; }
+          if (sh.roll > m.lv[p.team].gk - Math.max(0, v - 24) * 0.022 - (a ? 0.1 : 0)) { sh.miss = true; continue; }
           m.stats[sh.by.team].on++;
           m.ev.push({ k: 'save' }); gain(m, p.team, 0.08); gain(m, sh.by.team, 0.08);
           if (v > 19 || Math.random() < 0.35) { // repoussé sur le côté
@@ -707,7 +713,7 @@ const Sim = (() => {
     }
     if (!best) return;
     const p = best, c = ctlOf(m, p), isMe = !!c;
-    if (isMe && c.buf) { if (b.target === p) { m.stats[p.team].ok++; gain(m, p.team, 0.045); } const cmd = c.buf; c.buf = null; play(m, p, cmd, true); return; }
+    if (isMe && c.buf) { if (b.target === p) { m.stats[p.team].ok++; gain(m, p.team, 0.06); } const cmd = c.buf; c.buf = null; play(m, p, cmd, true); return; }
     const gd = hyp(dirOf(p.team) * m.L / 2 - p.x, p.z);
     if (!isMe && b.y > 0.6 && gd < 9 && b.last && b.last.team === p.team && Math.random() < 0.75) { shoot(m, p, rnd(0.3, 0.7), null, null, true); return; }
     if (v > 17 && b.target !== p) { // trop fort : contré
@@ -753,7 +759,7 @@ const Sim = (() => {
     if (m.phase === 'kickoff') {
       for (const p of m.players) { p.wx = p.wz = 0; }
       carry(m, dt);
-      if (m.pt > 1.3) { m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' }); }
+      if (m.pt > 0.9) { m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' }); }
       return;
     }
     if (m.phase === 'goal') {
@@ -802,7 +808,7 @@ const Sim = (() => {
   function view(m) {
     const b = m.ball;
     return {
-      b: { x: b.x, y: b.y, z: b.z, f: b.shot && b.shot.sup ? 1 : 0 },
+      b: { x: b.x, y: b.y, z: b.z, f: b.shot && b.shot.sup ? 1 : !b.owner && hyp(b.vx, b.vz) > 19 ? 2 : 0 },
       p: m.players.map(p => ({
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
         a: p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
@@ -817,6 +823,6 @@ const Sim = (() => {
     q.wx = inp.mx * v; q.wz = inp.mz * v; drive(q, dt, q.ball ? 0.93 : 1); q.x += q.vx * dt; q.z += q.vz * dt;
   }
 
-  return { DT, R, NET, SIZES, glide, create, step, resume, view, emptyInput, clamp, wrap };
+  return { DT, R, CHARGE, NET, SIZES, glide, create, step, resume, view, emptyInput, clamp, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

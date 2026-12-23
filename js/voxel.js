@@ -183,10 +183,21 @@ const Voxel = (() => {
 
     // Traînée de feu de la super frappe
     const trail = [], fire = new T.InstancedMesh(box(1, 1, 1), new T.MeshBasicMaterial({ color: '#fff' }), 40); for (let i = 0; i < 40; i++) fire.setColorAt(i, col.set(i < 8 ? '#fff3a0' : i < 20 ? '#ffb020' : i < 32 ? '#ff5a1f' : '#7a2a1a')); fire.frustumCulled = false; fire.visible = false; root.add(fire);
+    let hot = 1;
     const flame = b => {
-      if (b.f) for (let i = 0; i < 4; i++) trail.unshift([b.x + (Math.random() - 0.5) * 0.4, b.y + (Math.random() - 0.5) * 0.4, b.z + (Math.random() - 0.5) * 0.4]); else if (trail.length) trail.splice(-3);
+      if (b.f && b.f !== hot) { hot = b.f; trail.length = 0; for (let i = 0; i < 40; i++) fire.setColorAt(i, col.set(hot === 2 ? '#ffffff' : i < 8 ? '#fff3a0' : i < 20 ? '#ffb020' : i < 32 ? '#ff5a1f' : '#7a2a1a')); fire.instanceColor.needsUpdate = true; }
+      if (b.f === 2) trail.unshift([b.x, b.y, b.z]); else if (b.f) for (let i = 0; i < 4; i++) trail.unshift([b.x + (Math.random() - 0.5) * 0.4, b.y + (Math.random() - 0.5) * 0.4, b.z + (Math.random() - 0.5) * 0.4]); else if (trail.length) trail.splice(-3);
+      if (hot === 2 && trail.length > 11) trail.length = 11; // frappe ou passe appuyée : simple sillage blanc
       if (trail.length > 40) trail.length = 40; fire.visible = trail.length > 0; if (!fire.visible) return;
-      for (let i = 0; i < 40; i++) { const q = trail[i], s = q ? 0.42 * (1 - i / 44) : 0; fire.setMatrixAt(i, M4.makeScale(s, s, s).setPosition(q ? q[0] : 0, q ? q[1] : 0, q ? q[2] : 0)); } fire.instanceMatrix.needsUpdate = true;
+      for (let i = 0; i < 40; i++) { const q = trail[i], s = !q ? 0 : hot === 2 ? 0.24 * (1 - i / 12) : 0.42 * (1 - i / 44); fire.setMatrixAt(i, M4.makeScale(s, s, s).setPosition(q ? q[0] : 0, q ? q[1] : 0, q ? q[2] : 0)); } fire.instanceMatrix.needsUpdate = true;
+    };
+
+    // Mottes soulevées par les sprints, les virages et les tacles
+    const DN = 60, dirt = cubes(Array.from({ length: DN }, (_, i) => [0, -5, 0, [...W.turf, W.tuft[0] || '#ffffff'][i % 3]]), 0.12, false), clod = []; let dn = 0;
+    const dust = (v, dt) => {
+      v.p.forEach(p => { const sl = p.a === 'slide' || p.a === 'tackle'; if (p.a === 'boom' || p.v < 6 || Math.random() > dt * (sl ? 60 : p.v > 7.6 ? 16 : 5)) return; clod[dn++ % DN] = { x: p.x - Math.cos(p.h) * 0.2, y: 0.05, z: p.z - Math.sin(p.h) * 0.2, vx: -Math.cos(p.h) * 1.5 + Math.random() * 2 - 1, vy: 1.5 + Math.random() * 2, vz: -Math.sin(p.h) * 1.5 + Math.random() * 2 - 1, t: 0 }; });
+      clod.forEach((c, i) => { c.t += dt; c.vy -= 11 * dt; c.x += c.vx * dt; c.y = Math.max(0.03, c.y + c.vy * dt); c.z += c.vz * dt; const s = 0.12 * Math.max(0, 1 - c.t / 0.6); dirt.setMatrixAt(i, M4.makeScale(s, s, s).setPosition(c.x, c.y, c.z)); });
+      if (clod.length) dirt.instanceMatrix.needsUpdate = true;
     };
 
     // Flou de miniature : net au centre de l'image, doux en haut et en bas
@@ -205,7 +216,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, player, trophy, confetti, pose, smash, flame, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
+    let last = 0; return { ball, player, trophy, confetti, pose, smash, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
   }
   return { build };
 })();

@@ -12,16 +12,37 @@ const Input = (() => {
   const policy = document.permissionsPolicy || document.featurePolicy;
   if (!navigator.getGamepads || (policy && policy.features && policy.features().includes('gamepad') && !policy.allowsFeature('gamepad'))) blocked = true;
   const isPS = g => /054c|dualsense|dualshock|playstation|wireless controller/i.test(g.id) && !/xbox/i.test(g.id);
-  const dead = (x, y) => { const m = Math.hypot(x, y); if (m < 0.18) return [0, 0]; const k = Math.min(1, (m - 0.18) / 0.72) / m; return [x * k, y * k]; };
+  // Stick : petite zone morte, pleine course dès 72 % d'inclinaison, réponse vive au milieu
+  const dead = (x, y) => { const m = Math.hypot(x, y); if (m < 0.14) return [0, 0]; const k = Math.pow(Math.min(1, (m - 0.14) / 0.58), 0.65) / m; return [x * k, y * k]; };
+  // Certains navigateurs livrent la manette dans l'ordre brut du constructeur : on la remet dans l'ordre standard
+  const linux = () => /linux/i.test(navigator.platform || '') && !/android/i.test(navigator.userAgent);
+  const RAW = {
+    psWin: { b: [1, 2, 0, 3, 4, 5, 6, 7, 8, 9], r: [2, 5] },
+    psLinux: { b: [0, 1, 3, 2, 4, 5, 6, 7, 8, 9], r: [3, 4] },
+    xbLinux: { b: [0, 1, 2, 3, 4, 5, -2, -5, 6, 7], r: [3, 4] } // négatif : gâchette lue sur un axe
+  };
+  function norm(g) {
+    if (g.mapping === 'standard') return { i: g.index, a: [0, 1, 2, 3].map(n => g.axes[n] || 0), v: n => g.buttons[n] ? Math.max(g.buttons[n].value, g.buttons[n].pressed ? 1 : 0) : 0 };
+    const R = isPS(g) ? (linux() ? RAW.psLinux : RAW.psWin) : linux() ? RAW.xbLinux : null, base = rest[g.index] || (rest[g.index] = [...g.axes]), ax = n => Math.abs(base[n] || 0) > 0.5 ? 0 : g.axes[n] || 0; // un axe qui ne repose pas au centre n'est pas un stick
+    const hat = g.axes[9], cross = hat !== undefined && hat >= -1 && hat <= 1 ? Math.round((hat + 1) * 3.5) : -1;
+    return { i: g.index, a: [ax(0), ax(1), R ? ax(R.r[0]) : 0, R ? ax(R.r[1]) : 0], v: n => {
+      if (n >= 12 && n <= 15) return cross === [0, 4, 6, 2][n - 12] || (!R && g.buttons[n] && g.buttons[n].pressed) ? 1 : 0;
+      const k = R ? R.b[n] : n; if (k === undefined) return 0; if (k < 0) return g.axes[-k] === base[-k] ? 0 : ((g.axes[-k] || 0) + 1) / 2; return g.buttons[k] ? Math.max(g.buttons[k].value, g.buttons[k].pressed ? 1 : 0) : 0;
+    } };
+  }
+  const rest = {}, flick = {};
   function readPad(g) {
-    const i = Sim.emptyInput(), b = n => !!(g.buttons[n] && g.buttons[n].pressed), v = n => g.buttons[n] ? g.buttons[n].value : 0;
-    [i.mx, i.mz] = dead(g.axes[0] || 0, g.axes[1] || 0);
-    const cross = [12, 15, 13, 14].findIndex(b) + 1, ck = 'x' + g.index; if (cross && last[ck] !== cross) i.emo = cross; last[ck] = cross; // croix : émotes
+    const p = norm(g), i = Sim.emptyInput(), v = p.v, b = n => v(n) > 0.5, now = performance.now();
+    let x = p.a[0], y = p.a[1], raw = Math.hypot(x, y); const f = flick[p.i] || (flick[p.i] = { t: -1e9, x: 0, y: 0 });
+    // Un stick lâché rebondit un instant dans l'autre sens : ce n'est pas une commande
+    if (raw > 0.6) Object.assign(f, { t: now, x, y }); else if (now - f.t < 110 && x * f.x + y * f.y < 0) x = y = 0;
+    [i.mx, i.mz] = dead(x, y);
+    const cross = [12, 15, 13, 14].findIndex(b) + 1, ck = 'x' + p.i; if (cross && last[ck] !== cross) i.emo = cross; last[ck] = cross; // croix : émotes
     const l = Math.hypot(i.mx, i.mz); if (l > 1) { i.mx /= l; i.mz /= l; }
-    Object.assign(i, { pass: b(0), shoot: b(1), lob: b(2), thru: b(3), sw: b(4), fin: b(5), jockey: v(6) > 0.3, sprint: v(7) > 0.3 });
-    const rx = g.axes[2] || 0, ry = g.axes[3] || 0, m = Math.hypot(rx, ry), was = last[g.index];
-    if (m > 0.7 && !was) i.skill = { x: rx / m, z: ry / m };
-    last[g.index] = m > (was ? 0.4 : 0.7);
+    Object.assign(i, { pass: b(0), shoot: b(1), lob: b(2), thru: b(3), sw: b(4), fin: b(5), jockey: v(6) > 0.2, sprint: v(7) > 0.2 });
+    const rx = p.a[2], ry = p.a[3], m = Math.hypot(rx, ry), was = last[p.i];
+    if (m > 0.6 && !was) i.skill = { x: rx / m, z: ry / m };
+    last[p.i] = m > (was ? 0.35 : 0.6);
     if (l > 0.3 || m > 0.5 || g.buttons.some(q => q.pressed)) { used = 'pad'; if (Touch.on) Touch.off(); }
     return i;
   }
@@ -46,7 +67,7 @@ const Input = (() => {
   function nav() { // appuis pour les menus, avec répétition du stick
     const out = [];
     for (const g of pads()) {
-      const b = n => !!(g.buttons[n] && g.buttons[n].pressed), x = g.axes[0] || 0, y = g.axes[1] || 0;
+      const p = norm(g), b = n => p.v(n) > 0.5, x = p.a[0], y = p.a[1];
       const s = { left: b(14) || x < -0.6, right: b(15) || x > 0.6, up: b(12) || y < -0.6, down: b(13) || y > 0.6, ok: b(0), back: b(1), start: b(9), lb: b(4), rb: b(5) };
       for (const k in s) {
         const id = g.index + k, now = performance.now();

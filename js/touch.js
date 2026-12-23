@@ -32,7 +32,7 @@ const Touch = (() => {
   const up = e => {
     const p = by.get(e.pointerId); if (!p) return; by.delete(e.pointerId);
     if (p.stick) { setStick(0, 0); stick.classList.remove('on'); return; }
-    p.el.classList.remove('down'); p.el.dataset.mod = '';
+    p.el.classList.remove('down'); p.el.dataset.mod = ''; if (p.b === 'pass' && attack) state.pass.left = 4;
     if (p.b === 'extra') { if (soft) state.fin.down = false; else if (e.type === 'pointerup') { const x = e.clientX - p.x, y = e.clientY - p.y, l = Math.hypot(x, y); skill = l > 24 ? { x: x / l, z: y / l } : 'tap'; } return; }
     state[p.b].down = false; if (p.mod) modLeft = 6; // la variante doit survivre au lever du doigt
   };
@@ -42,7 +42,8 @@ const Touch = (() => {
   function read(face) {
     const i = Sim.emptyInput(); if (!touched) return i;
     i.mx = move.x; i.mz = move.z; i.sprint = move.run;
-    for (const k in state) { const b = state[k]; if (b.down || b.left > 0) i[k] = true; b.left--; } // un appui très bref est tenu au moins quatre lectures
+    // Avec le ballon, Passe part au lever du doigt pour laisser le temps de glisser vers une variante
+    for (const k in state) { if (k === 'pass' && attack && state[k].down) continue; const b = state[k]; if (b.down || b.left > 0) i[k] = true; b.left--; } // un appui très bref est tenu au moins quatre lectures
     if (mod) { if (modLeft-- > 0) i[mod] = true; else mod = null; }
     if (skill) { const l = Math.hypot(move.x, move.z); i.skill = skill !== 'tap' ? skill : l > 0.3 ? { x: move.x / l, z: move.z / l } : face; skill = null; }
     return i;
