@@ -495,10 +495,13 @@ const Sim = (() => {
     return true;
   }
 
-  function tackle(m, p, slide) {
+  // La clôture sépare ce joueur du ballon
+  const apart = (m, p) => reg(m, p.x, p.z) < 0 !== reg(m, m.ball.x, m.ball.z) < 0;
+  function tackle(m, p, slide, aim) {
     if (p.act) return;
     const b = m.ball, a = Math.atan2(b.z - p.z, b.x - p.x), d = hyp(b.x - p.x, b.z - p.z);
-    const h = d < 4.5 ? a : p.h, v = slide ? 11.5 : clamp(d * 5, 3, 9);
+    // Ballon de l'autre côté : le tacle suit le stick, pour casser le panneau voulu
+    const h = apart(m, p) ? (aim ? Math.atan2(aim.z, aim.x) : a) : d < 4.5 ? a : p.h, v = slide ? 11.5 : clamp(d * 5, 3, 9);
     p.h = h;
     act(p, slide ? 'slide' : 'tackle', slide ? 0.85 : 0.42, { vx: Math.cos(h) * v, vz: Math.sin(h) * v, hit: false });
     m.ev.push({ k: slide ? 'slide' : 'step' });
@@ -539,7 +542,7 @@ const Sim = (() => {
     }
     let p = m.players[c.pid];
     const mine = b.owner ? b.owner.team === team : b.target ? b.target.team === team
-      : hyp(p.x - b.x, p.z - b.z) < near(field(m, 1 - team), b.x, b.z).d + 0.3;
+      : !apart(m, p) && hyp(p.x - b.x, p.z - b.z) < near(field(m, 1 - team), b.x, b.z).d + 0.3;
     c.attack = mine; if (mine) c.was = -1;
 
     if (!c.fixed && !mine && (!b.owner || b.owner.team !== team)) {
@@ -595,8 +598,8 @@ const Sim = (() => {
       } else if (!c.dead[k]) {
         if (k === 'pass' && down) c.press = true;
         if (k === 'thru' && down) { if (m.mini) c.second = true; else c.rush = true; }
-        if (k === 'shoot' && edge) { tackle(m, p, false); c.dead[k] = true; }
-        if (k === 'lob' && edge) { tackle(m, p, true); c.dead[k] = true; }
+        if (k === 'shoot' && edge) { tackle(m, p, false, aim); c.dead[k] = true; }
+        if (k === 'lob' && edge) { tackle(m, p, true, aim); c.dead[k] = true; }
       }
     }
     if (!mine) { c.charge = null; if (inp.fin) c.second = true; }
