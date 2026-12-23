@@ -24,7 +24,7 @@ const Sim = (() => {
   // Niveau de l'ordinateur. read = temps pour lire une passe adverse, room = distance laissée au porteur, greed = envie de tirer
   const LEVELS = [
     { speed: 0.78, read: 0.6, steal: 0.1, tackle: 0.12, err: 2.6, gk: 0.6, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4, sup: 0.12 },
-    { speed: 0.86, read: 0.42, steal: 0.3, tackle: 0.3, err: 1.9, gk: 0.74, think: 0.42, react: 0.2, skill: 0.15, room: 1.5, greed: 0.65, sup: 0.3 },
+    { speed: 0.82, read: 0.5, steal: 0.2, tackle: 0.21, err: 2.2, gk: 0.68, think: 0.51, react: 0.23, skill: 0.1, room: 1.9, greed: 0.53, sup: 0.2 },
     { speed: 0.94, read: 0.25, steal: 0.8, tackle: 0.6, err: 1.4, gk: 0.88, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85, sup: 0.6 }
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
@@ -235,7 +235,7 @@ const Sim = (() => {
     if (!gk) tz = 0;
     else tz = (gk.z - b.z * 0.1 > 0 ? -1 : 1) * g2 * rnd(0.55, 1);
     const press = near(field(m, 1 - p.team), p.x, p.z).d < 1.4 ? 1.35 : 1;
-    let err = (0.16 + d * 0.021) * lv.err * (gk || lv === MATE ? 1 : 1.8) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
+    let err = (0.16 + d * 0.021) * lv.err * (gk || lv === MATE ? 1 : 2.2) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
     let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55 * (gk ? 1 : 0.4);
     if (pow > 0.88) ty += (pow - 0.88) * 9 * (d / 14);
     if (by > 1.35) { speed = 13 + pow * 7; err *= 1.15; }
@@ -500,7 +500,7 @@ const Sim = (() => {
   }
 
   function carrier(m, p, dt) {
-    const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team], greed = lv.greed * (m.mini && lv !== MATE ? 0.45 : 1), opp = m.players.filter(q => q.team !== p.team);
+    const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team], greed = lv.greed * (m.mini && lv !== MATE ? 0.38 : 1), opp = m.players.filter(q => q.team !== p.team);
     const nd = near(opp.filter(q => !q.gk), p.x, p.z), dg = hyp(gx - p.x, p.z);
     p.think -= dt;
     if (p.think <= 0 && !p.act) {
