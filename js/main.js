@@ -378,7 +378,16 @@
   // Montre l'émote au-dessus du joueur
   function react(pid, e) { if (!m.players[pid] || !FACES[e - 1]) return; if (emos[pid]) emos[pid].el.remove(); const el = document.createElement('div'); el.className = 'emo'; el.append(face(e)); $('emos').append(el); emos[pid] = { t: 2, el }; Audio2.play({ k: 'emo', e }); }
   function say2(pid, e) { react(pid, e); if (mode === 'host') Net.all({ k: 'e', id: pid, e }); }
+  // Aide-mémoire : l'émote de chaque direction de la croix, ou de chaque chiffre au clavier
+  let emoFor = null;
+  function emoKeys() {
+    const pad = Input.labels().pad; if (pad === emoFor) return; emoFor = pad;
+    const box = $('emoKeys'); box.textContent = ''; box.className = pad ? 'cross' : '';
+    for (let e = 1; e <= (pad ? 4 : 6); e++) { const d = document.createElement('div'); d.append(face(e)); if (!pad) { const k = document.createElement('kbd'); k.textContent = e; d.append(k); } box.append(d); }
+    if (pad) box.append(document.createElement('i'));
+  }
   function emote(slot, e) {
+    const hint = slot === mine[0] && $('emoKeys').children[e - 1]; if (hint && hint.animate) hint.animate([{ transform: 'scale(1.35)' }, { transform: 'none' }], 260);
     const now = performance.now(), c = m.ctrl[slot]; if (!c || !FACES[e - 1] || now - (last[slot] || -1e4) < 700) return; last[slot] = now;
     if (mode === 'guest') { Net.emote(e); react(c.pid, e); } else say2(c.pid, e);
   }
@@ -566,7 +575,7 @@
     }
     if (blind) return;
     draw(mode === 'guest' ? cur : blend(prev, cur, acc / Sim.DT), dt);
-    if (mode !== 'demo') { const s = Math.ceil(m.time), t = m.gold ? 'But en or' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== t) $('clock').textContent = t; radar(cur); padHelp(); gauge(); const l = mode === 'guest' ? `Délai ${lag} ms` : ''; if ($('net').textContent !== l) $('net').textContent = l; }
+    if (mode !== 'demo') { const s = Math.ceil(m.time), t = m.gold ? 'But en or' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== t) $('clock').textContent = t; radar(cur); padHelp(); emoKeys(); gauge(); const l = mode === 'guest' ? `Délai ${lag} ms` : ''; if ($('net').textContent !== l) $('net').textContent = l; }
   }
 
   const hash = location.hash.slice(1).toUpperCase();

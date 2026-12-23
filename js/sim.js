@@ -138,7 +138,7 @@ const Sim = (() => {
     if (Math.abs(b.z) > hz - R) {
       if (live) smash(m, b.x, b.y, Math.sign(b.z) * hz);
       b.z = Math.sign(b.z) * (hz - R); b.vz *= -0.7; b.vx *= 0.92; b.curve = null;
-      if (live) { m.ev.push({ k: 'wall', v: Math.abs(b.vz) }); b.shot = null; }
+      if (live) { if (b.bank) { b.bank = 1; b.bt = 0; } m.ev.push({ k: 'wall', v: Math.abs(b.vz) }); b.shot = null; }
     }
     if (Math.abs(b.x) > hx - R) {
       const az = Math.abs(b.z), g2 = m.gw / 2;
@@ -152,7 +152,7 @@ const Sim = (() => {
         const post = !(hole && far) && az < g2 + 0.17 && b.y < m.gh + 0.17;
         b.x = sx * (hx - R); b.vx *= post ? -0.62 : -0.6; b.curve = null;
         if (post) b.vz += rnd(-3, 3) * (live ? 1 : 0);
-        if (live) { m.ev.push({ k: post ? 'post' : 'wall', v: Math.abs(b.vx) }); b.shot = null; }
+        if (live) { if (b.bank) { b.bank = 1; b.bt = 0; } m.ev.push({ k: post ? 'post' : 'wall', v: Math.abs(b.vx) }); b.shot = null; }
       }
     }
   }
@@ -193,7 +193,7 @@ const Sim = (() => {
 
   function release(m, p) {
     const b = m.ball;
-    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.hold = 0;
+    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.bank = 0; b.hold = 0;
     p.noBall = 0.32;
   }
   function launch(m, p, tx, ty, tz, speed) {
@@ -262,6 +262,14 @@ const Sim = (() => {
     m.ev.push({ k: 'shot', p: pow, d }); if (sup) m.ev.push({ k: 'super', team: p.team });
   }
 
+  // Le stick vise-t-il la clôture ? Oui si elle est à portée dans cette direction et qu'aucun partenaire n'est dans l'axe
+  function atWall(m, p, aim) {
+    const hx = m.L / 2 - R, hz = m.W / 2 - R, s = dirOf(p.team), dx = aim.x ? (Math.sign(aim.x) * hx - p.x) / aim.x : 1e9, dz = aim.z ? (Math.sign(aim.z) * hz - p.z) / aim.z : 1e9, d = Math.min(dx, dz);
+    if (d > 22 || (dx < dz && Math.abs(p.z + aim.z * dx) < m.gw / 2 + 0.5)) return false;
+    const off = (x, z) => Math.abs(wrap(Math.atan2(z - p.z, x - p.x) - Math.atan2(aim.z, aim.x)));
+    return !mates(m, p).some(q => !gone(q) && hyp(q.x - p.x, q.z - p.z) < d + 3 && Math.min(off(q.x, q.z), off(q.x + s * 5, q.z)) < 0.3);
+  }
+
   function choose(m, p, aim, want, fwd, air) {
     let best = null, bs = 1e9; const cone = ctlOf(m, p) ? 2 : 1.25; // un humain trouve toujours quelqu'un, au plus près de son stick
     for (const q of mates(m, p)) {
@@ -325,6 +333,12 @@ const Sim = (() => {
     // Centre maintenu : on vise plus loin, jusqu'à l'autre côté du terrain
     let spot = null;
     const over = cmd.k === 'thru' && cmd.mod === 'chip', lob = cmd.k === 'lob', want = cmd.k === 'thru' ? 14 : lob && cmd.pow > 0.3 ? 8 + (cmd.pow - 0.3) * 50 : cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
+    if (cmd.k === 'thru' && cmd.aim && cmd.pow >= 0.3 && ctlOf(m, p) && m.ball.hold <= 0 && atWall(m, p, aim)) {
+      // Passe vers la clôture : aucune aide, le ballon suit le stick et rebondit
+      const b = m.ball, v = 15 + cmd.pow * 11, up = b.y > 1.35; release(m, p); act(p, up ? 'head' : 'kick', 0.32);
+      if (over) { b.dip = DIP; launch(m, p, b.x + aim.x * (9 + cmd.pow * 12), 0.5, b.z + aim.z * (9 + cmd.pow * 12), 14 + cmd.pow * 6); } else { b.vx = aim.x * v; b.vz = aim.z * v; b.vy = 0.4; }
+      b.bank = 0.001; p.h = Math.atan2(aim.z, aim.x); m.stats[p.team].pass++; m.ev.push({ k: 'kick', p: 0.35 }); return;
+    }
     let q = choose(m, p, aim, want, cmd.k === 'thru', lob || over);
     const box = lob && !p.gk && p.x * s > m.L / 2 - 11 && Math.abs(p.z) > m.W * 0.2, back = box && ctlOf(m, p) && aim.x * s < -0.15;
     if (box && !back) {
@@ -393,7 +407,7 @@ const Sim = (() => {
   function take(m, p) {
     const b = m.ball;
     if (b.target && b.last && b.target.team === b.last.team && p.team === b.last.team && p !== b.last) { m.stats[p.team].ok++; gain(m, p.team, 0.06); }
-    b.owner = p; b.target = null; b.shot = null; b.curve = null; b.net = false; b.vx = b.vy = b.vz = 0; b.hold = 0;
+    b.owner = p; b.target = null; b.bank = 0; b.shot = null; b.curve = null; b.net = false; b.vx = b.vy = b.vz = 0; b.hold = 0;
     p.think = m.lv[p.team].think * rnd(0.5, 1.1);
     p.aim = null;
     if (ctlOf(m, p) && !p.gk) p.safe = Math.max(p.safe, 0.55); // le temps de contrôler avant d'être attaqué
@@ -486,7 +500,7 @@ const Sim = (() => {
     }
     if (inp.skill && b.owner === p && !p.gk && c.skillCd <= 0 && skill(m, p, inp.skill.x, inp.skill.z)) c.skillCd = 0.5;
     c.prev = { ...inp };
-    const to = b.owner === p && !c.buf && choose(m, p, aim || { x: Math.cos(p.h), z: Math.sin(p.h) }, 0, false); c.tgt = to ? to.id : -1;
+    const to = b.owner === p && !c.buf && !(c.charge && c.charge.k === 'thru' && aim && atWall(m, p, aim)) && choose(m, p, aim || { x: Math.cos(p.h), z: Math.sin(p.h) }, 0, false); c.tgt = to ? to.id : -1;
 
     // Déplacement
     p = m.players[c.pid];
@@ -579,6 +593,7 @@ const Sim = (() => {
     let chaser = null;
     if (!own) {
       if (b.target && b.target.team === t) chaser = b.target;
+      else if (b.bank && b.last.team !== t && (b.bank < 1 || b.bt < lv.read)) chaser = null; // il ne devine pas le rebond
       else if (!b.target || b.tt > lv.read) { let bd = 1e9; for (const p of f) { if (!solo && mine.has(p.id)) continue; const i = intercept(m, p), d = hyp(i.x - p.x, i.z - p.z) + (p.act ? 4 : 0); if (d < bd) { bd = d; chaser = p; } } }
       if (chaser && solo && mine.has(chaser.id) && b.target !== chaser) chaser = null;
     }
@@ -839,6 +854,7 @@ const Sim = (() => {
     }
     m.time -= dt;
     if (b.shot) b.shot.t += dt;
+    if (b.bank) b.bt = (b.bt || 0) + dt;
     if (b.target) { b.tt += dt; if (b.tt > 3.6) b.target = null; }
     if (b.owner) m.stats[b.owner.team].poss += dt;
     predict(m);
