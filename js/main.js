@@ -194,6 +194,8 @@
     if (sideways) { if (tall) c.setViewOffset(vw, vh, 0, vh * 0.32, vw, vh); else c.setViewOffset(vw, vh, -$('perso').offsetWidth / 2, 0, vw, vh); } else if (wins) c.setViewOffset(vw, vh, 0, vh * 0.12, vw, vh); else c.clearViewOffset();
     c.updateProjectionMatrix(); st.post(renderer, stage.s, c);
   }
+  // Tout bouton sans son à lui répond quand même
+  document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#emoPanel')) Audio2.play({ k: /^(close|resume|quit|toMenu)/.test(b.id) ? 'back' : 'ui' }); });
   addEventListener('pointerdown', () => { Audio2.start(); body.classList.remove('pad'); });
 
   /* ---------- salon en ligne ---------- */
@@ -299,7 +301,7 @@
     if (won) {
       const looks = v.looks.map(Kit.cleanLook), n = v.n, order = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2)), list = [];
       order.forEach((slot, i) => { const l = looks[i]; list[slot] = { team: 0, kit: T(v.win), i: i + 1, gk: false, num: l ? l.nb : [10, 7, 9, 5, 1][i], look: l, ce: l ? l.ce + 1 : 1 + i % 4 }; });
-      makeStage(list, true); Audio2.start(); Audio2.play({ k: 'goal' });
+      makeStage(list, true); Audio2.start(); Audio2.play({ k: 'cup' });
     }
     show('cup');
   }
@@ -367,7 +369,7 @@
   function navigate(k) {
     if (k === 'start') { if (screen === 'play') return pause(); if (screen === 'pause') return show('play'); if (screen === 'menu' || screen === 'setup') return start(); }
     if (screen === 'play') return;
-    if (k === 'back') { if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') show('menu'); else if (screen === 'pause') show('play'); else if (screen === 'online') toMenu(); return; }
+    if (k === 'back') { Audio2.play({ k: 'back' }); if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') show('menu'); else if (screen === 'pause') show('play'); else if (screen === 'online') toMenu(); return; }
     const root = $(screen), list = [...root.querySelectorAll('button,input,[role=spinbutton]')].filter(b => b.offsetParent && !b.disabled && b.tabIndex >= 0), a = document.activeElement;
     if (k === 'ok') { Audio2.start(); if (list.includes(a)) a.click(); return; }
     if (screen === 'help') { root.querySelector('.scroll').scrollBy(0, k === 'down' ? 90 : k === 'up' ? -90 : 0); return; }
@@ -382,11 +384,11 @@
       const along = x * dx + y * dy, side = Math.abs(dx ? y : x); if (along < 8 || (dx && side > 20)) continue;
       const s = along * (dy ? 3 : 1) + side; if (s < bs) { bs = s; best = b; }
     }
-    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); Audio2.play({ k: 'ui' }); }
+    if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); Audio2.play({ k: 'move' }); }
   }
   addEventListener('keydown', e => {
     Audio2.start();
-    if (e.code === 'Escape') { if (screen === 'play') pause(); else if (screen === 'pause') show('play'); else if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') show('menu'); else if (screen === 'online') toMenu(); return; }
+    if (e.code === 'Escape') { Audio2.play({ k: 'back' }); if (screen === 'play') pause(); else if (screen === 'pause') show('play'); else if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') show('menu'); else if (screen === 'online') toMenu(); return; }
     if (screen === 'play') { if (replay && !e.repeat && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) endReplay(); if (e.code === 'Tab') e.preventDefault(); return; }
     const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code];
     if (e.target.getAttribute && e.target.getAttribute('role') === 'spinbutton' && ['Enter', 'Space'].includes(e.code)) { e.preventDefault(); navigate('ok'); return; }
@@ -467,7 +469,8 @@
     if (mode === 'host') evq.push(...m.ev);
     for (const e of m.ev) {
       if (mode === 'demo') { if (e.k === 'goal') hype = 1; continue; }
-      Audio2.play(e.k === 'ask' ? { k: 'call' } : e);
+      const at = e.x !== undefined ? +e.x : m.players[e.id] ? m.players[e.id].x : cur.b.x, sad = e.k === 'goal' && mine.length > 0 && mine.every(i => m.ctrl[i] && m.ctrl[i].t !== e.team);
+      Audio2.play(e.k === 'ask' ? { k: 'call' } : sad ? { ...e, sad } : e, (at - look.x) / 16);
       // Bref arrêt sur image à l'impact, seul ou à deux sur le même écran
       if (!calm) stop = Math.max(stop, { shot: e.p > 0.6 ? 0.05 : 0.02, tackle: 0.05, boom: 0.08, super: 0.16, post: 0.05 }[e.k] || 0);
       if (e.k === 'shot') punch = 0.8 + clamp(+e.p, 0, 1) * 1.6; if (e.k === 'super') punch = 4;
@@ -496,6 +499,23 @@
       if (e.k === 'end') setTimeout(ending, 1500, m);
     }
     m.ev.length = 0;
+  }
+  // Sons tirés de l'image, donc identiques chez l'hôte et l'invité : foulées, sauts et danse de célébration
+  let feet = [], acts = [], beat = 0;
+  function moves(v) {
+    if (mode === 'demo' || screen !== 'play') return;
+    mine.forEach((i, n) => {
+      const c = m.ctrl[i], p = c && v.p[c.pid]; if (!p) return;
+      const f = Math.floor(p.ph / Math.PI); if (f !== feet[n] && p.v > 2 && !p.a && p.y < 0.05) Audio2.play({ k: 'run', v: p.v }, (p.x - look.x) / 16); feet[n] = f;
+    });
+    v.p.forEach((p, i) => {
+      if (p.a === acts[i]) return; const pan = (p.x - look.x) / 16;
+      if (m.phase === 'goal') { if (p.a === 'jump' || p.a === 'flip') Audio2.play({ k: p.a }, pan); else if (acts[i] === 'jump' || acts[i] === 'flip') Audio2.play({ k: 'land' }, pan); }
+      acts[i] = p.a;
+    });
+    // Le public tape des mains en rythme pendant la danse
+    const h = m.phase === 'goal' && m.party && m.pt > 1.6 && m.ctrl.some(c => c && c.t === m.goalTeam && v.p[c.pid] && v.p[c.pid].a === 'cele'), b = Math.floor(time / 0.42);
+    if (h && b !== beat) Audio2.play({ k: 'beat', up: b % 2 }); beat = b;
   }
   function ending(of) {
     if (of !== m || mode === 'demo' || screen === 'cup') return;
@@ -643,7 +663,7 @@
       }
     }
     if (blind) return;
-    draw(mode === 'guest' ? cur : blend(prev, cur, acc / Sim.DT), dt);
+    draw(mode === 'guest' ? cur : blend(prev, cur, acc / Sim.DT), dt); moves(cur);
     if (mode !== 'demo') { const s = Math.ceil(m.time), t = m.gold ? 'But en or' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== t) $('clock').textContent = t; radar(cur); padHelp(); emoKeys(); gauge(); const l = mode === 'guest' ? `Délai ${lag} ms` : ''; if ($('net').textContent !== l) $('net').textContent = l; }
   }
 
