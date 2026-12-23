@@ -293,7 +293,7 @@ body.touch:not(.pad) .brick:active{--c:#ffd046;--lit:#ffe695;--side:#c08a10;colo
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 23 décembre à 13:02</p>
+  <p id="version">Version du 23 décembre à 13:48</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -1839,7 +1839,7 @@ const Voxel = (() => {
 /* Tous les sons sont synthétisés, aucun fichier à charger. */
 const Audio2 = (() => {
   const VOL = 0.66, rnd = (a, b) => a + Math.random() * (b - a), num = (v, a, b) => { v = +v; return isFinite(v) ? Math.max(a, Math.min(b, v)) : a; };
-  let ac, out, dry, wet, noise, crowdGain, crowdTone, muted = false, to = null, now = 0;
+  let ac, out, dry, wet, noise, crowdGain, muted = false, to = null, now = 0;
   const buf = {}, last = {};
 
   /* ---------- mise en route ---------- */
@@ -1856,12 +1856,11 @@ const Audio2 = (() => {
     const n = Math.floor(ac.sampleRate * 0.9), ir = ac.createBuffer(2, n, ac.sampleRate);
     for (let c = 0; c < 2; c++) { const q = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += (Math.random() * 2 - 1 - lp) * (0.5 - 0.35 * k); q[i] = i < ac.sampleRate * 0.018 ? 0 : lp * Math.pow(1 - k, 3); } }
     wet = ac.createConvolver(); wet.buffer = ir; const wg = ac.createGain(); wg.gain.value = 0.5; wet.connect(wg); wg.connect(dry);
-    crowdTone = ac.createBiquadFilter(); crowdTone.type = 'lowpass'; crowdTone.frequency.value = 900; crowdGain = ac.createGain(); crowdGain.gain.value = 0;
-    crowdTone.connect(crowdGain); crowdGain.connect(dry);
-    const loop = (b, v) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.loop = true; g.gain.value = v; s.connect(g); g.connect(crowdTone); s.start(); };
-    loop(noise, 0.12); buf.applause = applause(3, 420); buf.clap = applause(0.3, 16);
-    // Les voix du public se préparent hors du fil principal, sans saccade
-    voices(6.6, 26, murmur).then(b => { if (b) loop(seamless(b, 0.6), 0.9); });
+    // Fond du public : un souffle lointain, sans voix. Les voix en boucle fatiguaient l'oreille
+    const far = ac.createBufferSource(), tone = ac.createBiquadFilter(); far.buffer = noise; far.loop = true; tone.type = 'bandpass'; tone.frequency.value = 620; tone.Q.value = 0.5;
+    crowdGain = ac.createGain(); crowdGain.gain.value = 0; far.connect(tone); tone.connect(crowdGain); crowdGain.connect(dry); far.start();
+    buf.applause = applause(3, 420); buf.clap = applause(0.3, 16);
+    // Les voix des réactions se préparent hors du fil principal, sans saccade
     voices(3.6, 34, roar).then(b => { buf.roar = b; }); voices(1.7, 26, ooh).then(b => { buf.ooh = b; });
   }
 
@@ -1880,15 +1879,6 @@ const Audio2 = (() => {
     } catch (e) { return Promise.resolve(null); }
   }
   function level(b) { const d = b.getChannelData(0); let s = 0; for (const v of d) s += v * v; const k = 0.16 / (Math.sqrt(s / d.length) || 1); for (let i = 0; i < d.length; i++) d[i] = Math.tanh(d[i] * k); return b; }
-  function seamless(b, fade) {
-    const n = Math.floor(fade * b.sampleRate), len = b.length - n, r = ac.createBuffer(1, len, b.sampleRate), s = b.getChannelData(0), d = r.getChannelData(0);
-    for (let i = 0; i < len; i++) { const k = i / n; d[i] = k < 1 ? s[i] * Math.sqrt(k) + s[len + i] * Math.sqrt(1 - k) : s[i]; }
-    return r;
-  }
-  function murmur(f, g, f0, dur, i) {
-    f.value = f0; for (let t = 0; t < dur; t += rnd(0.12, 0.4)) { g.setTargetAtTime(Math.random() < 0.6 ? rnd(0.3, 1) : 0, t, 0.04); f.setTargetAtTime(f0 * rnd(0.88, 1.2), t, 0.06); }
-    return 'aoe'[i % 3];
-  }
   function roar(f, g, f0, dur, i) {
     const t = rnd(0, 0.28), end = rnd(1.5, dur - 0.7), hi = f0 * rnd(1.7, 2.2);
     f.setValueAtTime(f0 * 1.2, 0); f.setTargetAtTime(hi, t, 0.09); for (let q = t + 0.4; q < end; q += 0.15) f.setTargetAtTime(hi * rnd(0.94, 1.05), q, 0.05); f.setTargetAtTime(f0, end, 0.4);
@@ -1984,8 +1974,8 @@ const Audio2 = (() => {
   }
   return {
     start, play,
-    // Plus le public s'anime, plus il est fort et clair
-    crowd(v) { if (!crowdGain) return; const t = ac.currentTime; crowdGain.gain.setTargetAtTime(v * 1.6, t, 0.25); crowdTone.frequency.setTargetAtTime(900 + Math.min(1, v * 3) * 3600, t, 0.3); },
+    // Presque silencieux au calme, le fond ne monte que sur les temps forts
+    crowd(v) { if (crowdGain) crowdGain.gain.setTargetAtTime(Math.max(0, v - 0.02) * 0.5, ac.currentTime, 0.25); },
     mute(v) { muted = v; if (out) out.gain.value = v ? 0 : VOL; }
   };
 })();
