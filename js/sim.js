@@ -423,6 +423,7 @@ const Sim = (() => {
 
     // Boutons
     c.press = false; c.rush = false; c.second = false;
+    c.lift = inp.sw ? 0.4 : Math.max(0, (c.lift || 0) - dt); // L1 compte encore un instant après avoir été lâché
     for (const k of BTN) {
       const down = inp[k], edge = down && !c.prev[k];
       if (k === 'sw') {
@@ -461,7 +462,7 @@ const Sim = (() => {
     }
     if (!mine) { c.charge = null; if (inp.fin) c.second = true; }
     if (c.charge) {
-      c.charge.t += dt; if (inp.sw) c.charge.chip = true; // L1 peut être lâché avant △
+      c.charge.t += dt; if (c.lift) c.charge.chip = true;
       if (!inp[c.charge.k] || c.charge.t >= CHARGE[c.charge.k]) {
         c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * c.charge.t / CHARGE[c.charge.k], 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
         if (inp[c.charge.k]) c.dead[c.charge.k] = true;

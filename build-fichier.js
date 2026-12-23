@@ -1,6 +1,13 @@
 // Rassemble le jeu en un seul fichier HTML, à ouvrir directement dans un navigateur : node build-fichier.js
 const fs = require('fs'), path = require('path'), rd = f => fs.readFileSync(path.join(__dirname, f), 'utf8');
+const crypto = require('crypto');
+// Chaque fichier porte l'empreinte de son contenu : après une mise à jour, le navigateur ne peut pas réutiliser l'ancien
+const old = rd('index.html'), stamped = old.replace(/(src|href)="((?:js\/)?[\w.-]+\.(?:js|css))(?:\?v=\w+)?"/g, (_, a, f) => `${a}="${f}?v=${crypto.createHash('sha1').update(rd(f)).digest('hex').slice(0, 8)}"`);
+if (stamped !== old) {
+  const when = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+  fs.writeFileSync(path.join(__dirname, 'index.html'), stamped.replace(/<p id="version">.*?<\/p>/, `<p id="version">Version du ${when}</p>`));
+}
 const html = rd('index.html')
-  .replace('<link rel="stylesheet" href="style.css">', () => `<style>\n${rd('style.css')}</style>`)
-  .replace(/<script src="(js\/[^"]+)"><\/script>/g, (_, f) => `<script>\n${rd(f).replace(/<\/script/gi, '<\\/script')}</script>`);
+  .replace(/<link rel="stylesheet" href="style\.css[^"]*">/, () => `<style>\n${rd('style.css')}</style>`)
+  .replace(/<script src="(js\/[^"?]+)[^"]*"><\/script>/g, (_, f) => `<script>\n${rd(f).replace(/<\/script/gi, '<\\/script')}</script>`);
 fs.writeFileSync(path.join(__dirname, 'cage.html'), html);
