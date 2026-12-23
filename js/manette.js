@@ -44,8 +44,8 @@
     body.style.setProperty('--k', HUE.test(s.kit) ? s.kit : '#fff'); body.style.setProperty('--hue', HUE.test(s.hue) ? s.hue : '#fff');
     $('nick').textContent = s.name; $('side').textContent = s.team; const c = $('chip').children; c[1].textContent = s.name;
     if (s.play) { Touch.label({}, s.atk, false); body.classList.toggle('fete', !!s.fete); body.classList.toggle('ready', !!s.ready); body.classList.toggle('replay', !!s.replay); }
-    $('hint').textContent = s.wait ? 'Un match est en cours, tu entres au prochain.' : s.lobby ? 'Tu es dans le match. Les flèches et OK commandent le menu de l’ordinateur.' : 'Les flèches et OK commandent le menu de l’ordinateur.';
-    $('swapTeam').hidden = !s.lobby; $('cross').hidden = !!s.wait; $('backBtn').hidden = !s.back; show(s.play ? 'play' : 'remote');
+    $('hint').textContent = s.wait ? 'Un match est en cours, tu entres au prochain.' : s.pick ? 'Flèches gauche et droite : choisis ton côté. OK lance le match quand tout le monde a choisi.' : s.lobby ? 'Tu es dans le match. Les flèches et OK commandent le menu de l’ordinateur.' : 'Les flèches et OK commandent le menu de l’ordinateur.';
+    $('swapTeam').hidden = !s.lobby || !s.duel; $('cross').hidden = !!s.wait; $('backBtn').hidden = !s.back; show(s.play ? 'play' : 'remote');
   }
 
   $('go').onclick = () => {
