@@ -61,6 +61,8 @@ const Voxel = (() => {
     for (let i = 0; i < m.L * 2; i++) { put(-hx + 0.25 + i * 0.5, -hz - 0.25, 2, i); wall.push([-hx + 0.25 + i * 0.5, 0.05, hz + 0.25, BR[(i >> 2) % 4]]); }
     for (const s of [-1, 1]) for (let i = 0; i < m.W * 2; i++) { const z = -hz + 0.25 + i * 0.5; if (Math.abs(z) > m.gw / 2 + 0.1) put(s * (hx + 0.25), z, 2, i); }
     const wallM = cubes(wall, 0.5);
+    // Zone interdite, avec les petites cages
+    if (m.zone) for (const s of [-1, 1]) { const z = mesh(new T.CircleGeometry(m.zone, 28, s > 0 ? PI / 2 : -PI / 2, PI), new T.MeshBasicMaterial({ color: '#ff6257', transparent: true, opacity: 0.34, depthWrite: false }), s * hx, 0.03, 0, false); z.rotation.x = -PI / 2; root.add(z); }
     // Buts
     const post = []; for (const s of [-1, 1]) { for (let y = 0; y < m.gh * 5; y++) for (const k of [-1, 1]) post.push([s * hx, 0.1 + y * 0.2, k * m.gw / 2, '#ffffff'], [s * (hx + Sim.NET), 0.1 + y * 0.2, k * m.gw / 2, '#dfe6ea', 0.7]); for (let z = -m.gw / 2; z <= m.gw / 2 + 0.01; z += 0.2) post.push([s * hx, m.gh, z, '#ffffff'], [s * (hx + Sim.NET), m.gh, z, '#dfe6ea', 0.7]); }
     const postM = cubes(post, 0.2);

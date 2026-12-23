@@ -28,6 +28,7 @@ const Audio2 = (() => {
     bounce: e => tone('sine', 130, 60, Math.min(0.3, e.v * 0.05), 0.08),
     wall: e => { tone('triangle', 120, 60, Math.min(0.6, 0.1 + e.v * 0.05), 0.16); hiss(420, 1, Math.min(0.4, e.v * 0.04), 0.14); },
     post: () => { tone('triangle', 880, 830, 0.5, 0.7); tone('sine', 1410, 1370, 0.25, 0.5); },
+    far: () => tone('triangle', 300, 140, 0.4, 0.25),
     slide: () => hiss(900, 0.7, 0.2, 0.4), step: () => hiss(500, 0.7, 0.12, 0.1),
     tackle: () => { tone('sine', 120, 45, 0.5, 0.12); hiss(700, 0.6, 0.25, 0.09); },
     boom: () => { tone('square', 210, 50, 0.4, 0.2); hiss(1100, 0.5, 0.5, 0.22); [0, 70, 130, 210].forEach((t, i) => setTimeout(() => tone('triangle', 300 + i * 90, 200, 0.12, 0.05), 250 + t)); [0, 60, 120, 180, 240].forEach((t, i) => setTimeout(() => tone('triangle', 260 + i * 80, 300 + i * 90, 0.1, 0.05), 950 + t)); },

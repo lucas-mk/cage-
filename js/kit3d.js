@@ -35,7 +35,7 @@ const Kit = (() => {
   const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647;
 
   function lines(c, m, s, o) {
-    const W = m.L * s, H = m.W * s, g = (m.gw / 2 + 2.6) * s, i = 0.25 * s;
+    const W = m.L * s, H = m.W * s, g = (m.zone || m.gw / 2 + 2.6) * s, i = 0.25 * s;
     c.strokeStyle = o.line; c.fillStyle = o.line; c.lineWidth = o.lw * s; c.lineJoin = 'round';
     c.strokeRect(i, i, W - 2 * i, H - 2 * i);
     c.beginPath(); c.moveTo(W / 2, i); c.lineTo(W / 2, H - i); c.stroke();

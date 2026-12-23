@@ -10,12 +10,15 @@ const Sim = (() => {
   };
   // Terrains : gravité, freinage du ballon au sol, rebond
   const PLACES = [{ g: 15, roll: 1, bounce: 0.52 }, { g: 15, roll: 0.8, bounce: 0.58 }, { g: 15, roll: 1.7, bounce: 0.36 }, { g: 5.5, roll: 0.75, bounce: 0.68 }];
+  // Petites cages : pas de gardien, but de 2,2 m sur 1,2 m. zone = demi-cercle où personne n'entre, sauf pour un ballon qui y traîne
+  const MINI = { gw: 2.2, gh: 1.2, zone: 3 };
   const GH = 2.3, NET = 1.5;
   const JOG = 6, SPRINT = 9.1;
   // Joueurs de champ : d = profondeur par rapport au ballon, w = place dans la largeur
   const SHAPES = {
     2: [{ d: -6, w: -0.22 }, { d: 6, w: 0.24 }],
     3: [{ d: -8, w: 0 }, { d: 3, w: -0.32 }, { d: 5, w: 0.32 }],
+    5: [{ d: -13, w: 0 }, { d: -5, w: -0.28 }, { d: -4, w: 0.28 }, { d: 4, w: -0.3 }, { d: 8, w: 0.18 }],
     4: [{ d: -9, w: 0 }, { d: 0, w: -0.35 }, { d: 1, w: 0.35 }, { d: 8, w: 0 }]
   };
   // Niveau de l'ordinateur. read = temps pour lire une passe adverse, room = distance laissée au porteur, greed = envie de tirer
@@ -45,9 +48,9 @@ const Sim = (() => {
   /* humans : l'équipe de chaque humain, par exemple [0] ou [0, 0, 1].
      Seul dans son équipe, on la pilote entière en changeant de joueur. À plusieurs, chacun garde le même
      joueur du début à la fin, l'attaque d'abord et le gardien en dernier ; l'ordinateur joue les autres. */
-  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0 } = {}) {
+  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false } = {}) {
     const m = {
-      n, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], celes: {}, ...SIZES[n], gh: GH, players: [], score: [0, 0], time: minutes * 60, gold: false,
+      n, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], celes: {}, ...SIZES[n], gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
       phase: 'kickoff', pt: 0, ev: [], lastScorer: null, clock: 0, kickTeam: 0,
       lv: [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level]),
       ctrl: humans.map((t, i) => {
@@ -62,7 +65,7 @@ const Sim = (() => {
     for (let t = 0; t < 2; t++) {
       for (let i = 0; i < n; i++) {
         m.players.push({
-          id: m.players.length, team: t, num: i ? [0, 10, 7, 9, 5][i] : 1, gk: i === 0, slot: i - 1,
+          id: m.players.length, team: t, num: [mini ? 6 : 1, 10, 7, 9, 5][i], gk: !mini && i === 0, slot: mini ? i : i - 1,
           x: 0, y: 0, z: 0, vx: 0, vz: 0, wx: 0, wz: 0, h: t ? Math.PI : 0, stam: 1, ph: rnd(6),
           act: null, noBall: 0, think: rnd(0.3), run: 0, safe: 0, spr: false, aim: null, seed: rnd(100)
         });
@@ -92,7 +95,7 @@ const Sim = (() => {
       const s = dirOf(p.team);
       if (p.gk) { p.x = -s * (m.L / 2 - 0.8); p.z = 0; }
       else {
-        const f = SHAPES[m.n - 1][p.slot];
+        const f = SHAPES[m.f][p.slot];
         p.x = -s * clamp(7 - f.d * 0.5, 4, m.L / 2 - 5); p.z = f.w * m.W;
       }
       Object.assign(p, { vx: 0, vz: 0, wx: 0, wz: 0, y: 0, h: s > 0 ? 0 : Math.PI, act: null, noBall: 0, run: 0, safe: 0 });
@@ -137,11 +140,14 @@ const Sim = (() => {
     }
     if (Math.abs(b.x) > hx - R) {
       const az = Math.abs(b.z), g2 = m.gw / 2;
-      const inside = az < g2 - 0.12 && b.y < m.gh - 0.1;
+      const hole = az < g2 - 0.12 && b.y < m.gh - 0.1;
+      // Petites cages : un tir parti de son propre camp ne compte pas, la cage le renvoie
+      const far = m.mini && b.last && sx === dirOf(b.last.team) && b.from * sx < 0, inside = hole && !far;
+      if (hole && far && live) m.ev.push({ k: 'far', team: b.last.team });
       if (inside) { if (Math.abs(b.x) > hx + R) { b.net = true; b.curve = null; } }
       else {
         if (live) smash(m, sx * hx, b.y, b.z);
-        const post = az < g2 + 0.17 && b.y < m.gh + 0.17;
+        const post = !(hole && far) && az < g2 + 0.17 && b.y < m.gh + 0.17;
         b.x = sx * (hx - R); b.vx *= post ? -0.62 : -0.6; b.curve = null;
         if (post) b.vz += rnd(-3, 3) * (live ? 1 : 0);
         if (live) { m.ev.push({ k: post ? 'post' : 'wall', v: Math.abs(b.vx) }); b.shot = null; }
@@ -184,7 +190,7 @@ const Sim = (() => {
 
   function release(m, p) {
     const b = m.ball;
-    b.owner = null; b.last = p; b.shot = null; b.curve = null; b.target = null; b.hold = 0;
+    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.hold = 0;
     p.noBall = 0.32;
   }
   function launch(m, p, tx, ty, tz, speed) {
@@ -204,20 +210,21 @@ const Sim = (() => {
       const v = 13 + pow * 13; b.vx = aim.x * v; b.vz = aim.z * v; b.vy = 3 + pow * 5; p.h = Math.atan2(aim.z, aim.x);
       m.ev.push({ k: 'kick', p: pow }); return;
     }
-    const d = hyp(gx - b.x, b.z), g2 = m.gw / 2 - 0.35, gk = keeper(m, 1 - p.team);
+    const d = hyp(gx - b.x, b.z), g2 = m.gw / 2 - 0.35, gk = keeper(m, 1 - p.team), low = m.gh / GH;
     let tz;
     if (aim && Math.abs(aim.z) > 0.2) tz = clamp(aim.z * 1.25, -1, 1) * g2;
+    else if (!gk) tz = 0;
     else tz = human ? (gk.z > 0 ? -1 : 1) * g2 * 0.75 : (gk.z - b.z * 0.1 > 0 ? -1 : 1) * g2 * rnd(0.55, 1);
     const press = near(field(m, 1 - p.team), p.x, p.z).d < 1.4 ? 1.35 : 1;
-    let err = (0.16 + d * 0.021) * (human ? 0.85 : lv.err) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
-    let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55;
+    let err = (0.16 + d * 0.021) * (human ? 0.85 : lv.err * (gk || lv === MATE ? 1 : 1.35)) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
+    let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55 * (gk ? 1 : 0.4);
     if (pow > 0.88) ty += (pow - 0.88) * 9 * (d / 14);
     if (by > 1.35) { speed = 13 + pow * 7; err *= 1.15; }
-    if (mod === 'fin') { speed = 19 + pow * 7; err *= 0.55; tz = Math.sign(tz || 1) * g2 * 0.97; ty = 0.6 + pow * 1.1; }
+    if (mod === 'fin') { speed = 19 + pow * 7; err *= 0.55; tz = Math.sign(tz || 1) * g2 * 0.97; ty = (0.6 + pow * 1.1) * low; }
     tz += gauss() * err; ty = Math.max(0.2, ty + gauss() * err * 0.6);
-    if (mod === 'chip') { speed = Math.max(7.5, d / 1.05); ty = 1.1 + pow * 0.6; }
+    if (mod === 'chip') { speed = Math.max(7.5, d / 1.05); ty = (1.1 + pow * 0.6) * low; }
     const sup = m.sup[p.team] >= 1 && !mod && (human ? pow >= 0.92 : Math.random() < lv.sup);
-    if (sup) { speed = 38; tz = clamp(tz - gauss() * err, -g2, g2) + gauss() * Math.max(0, d - 20) * 0.03; ty = rnd(0.7, 1.7); m.sup[p.team] = 0; }
+    if (sup) { speed = 38; tz = clamp(tz - gauss() * err, -g2, g2) + gauss() * Math.max(0, d - 20) * 0.03; ty = rnd(0.7, 1.7) * low; m.sup[p.team] = 0; }
     const T = launch(m, p, gx, ty, tz, speed);
     if (mod === 'fin') {
       const side = Math.sign(tz) || 1, a = clamp(4.2 / (T * T), 3, 16) * side;
@@ -409,7 +416,7 @@ const Sim = (() => {
         }
       } else if (!c.dead[k]) {
         if (k === 'pass' && down) c.press = true;
-        if (k === 'thru' && down) c.rush = true;
+        if (k === 'thru' && down) { if (m.mini) c.second = true; else c.rush = true; }
         if (k === 'shoot' && edge) { tackle(m, p, false); c.dead[k] = true; }
         if (k === 'lob' && edge) { tackle(m, p, true); c.dead[k] = true; }
       }
@@ -466,7 +473,7 @@ const Sim = (() => {
   }
 
   function carrier(m, p, dt) {
-    const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team], opp = m.players.filter(q => q.team !== p.team);
+    const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team], greed = lv.greed * (m.mini && lv !== MATE ? 0.45 : 1), opp = m.players.filter(q => q.team !== p.team);
     const nd = near(opp.filter(q => !q.gk), p.x, p.z), dg = hyp(gx - p.x, p.z);
     p.think -= dt;
     if (p.think <= 0 && !p.act) {
@@ -484,10 +491,10 @@ const Sim = (() => {
         return;
       }
       let lane = 3; for (const o of opp) if (!o.gk && (o.x - p.x) * s > 0) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, gx, clamp(p.z, -1.5, 1.5)));
-      const range = m.L * 0.32, ang = Math.abs(p.z) / Math.max(1, Math.abs(gx - p.x));
+      const range = m.L * (m.mini ? 0.25 : 0.32), ang = Math.abs(p.z) / Math.max(1, Math.abs(gx - p.x));
       let ps = dg < range ? (1 - dg / range) * 1.1 * (lane > 0.75 ? 1 : 0.35) * (ang > 1.6 ? 0.25 : 1) : 0;
       if (dg < 6 && ang < 1.6) ps = Math.max(ps, 0.6);
-      if (Math.random() < ps * lv.greed) {
+      if (Math.random() < ps * greed) {
         const fin = dg < 14 && Math.random() < 0.3;
         return shoot(m, p, clamp(0.35 + dg * 0.025 + rnd(-0.1, 0.2), 0, 0.9), null, fin ? 'fin' : null);
       }
@@ -536,9 +543,9 @@ const Sim = (() => {
     if (poss) {
       if (own && !own.gk && rest.length && Math.random() < dt * (cs.length ? 0.55 : 0.2)) { const r = rest.filter(p => p.run <= 0 && !gone(p) && (p.x - b.x) * s > -6); if (r.length) r[Math.floor(Math.random() * r.length)].run = 1.7; }
       for (const p of rest) {
-        const q = SHAPES[m.n - 1][p.slot], bz = b.z;
+        const q = SHAPES[m.f][p.slot], bz = b.z;
         let tx = b.x + s * q.d * 1.2, w = q.w;
-        if (m.n === 3 && Math.sign(bz) === Math.sign(w) && Math.abs(bz) > 2) w = -w;
+        if (m.f === 2 && Math.sign(bz) === Math.sign(w) && Math.abs(bz) > 2) w = -w;
         let tz = w * m.W + Math.sin(m.clock * 0.5 + p.seed) * 2 + (q.w === 0 ? -bz * 0.2 : 0);
         tx = clamp(tx * s, -m.L / 2 + 6, m.L / 2 - 4) * s;
         if (p.run > 0) { tx = s * (m.L / 2 - 4.5); tz = p.z * 0.75; }
@@ -558,8 +565,8 @@ const Sim = (() => {
       }
       list.sort((u, v) => (u.x - v.x) * s);
       list.forEach((p, i) => {
-        if (i === 0 && own && (list.length > 1 || m.n > 3)) { // dernier rempart entre ballon et but
-          used.add(p); go(m, p, gx + (b.x - gx) * 0.5, b.z * 0.5, hyp(p.x - gx, p.z) > hyp(b.x - gx, b.z)); return;
+        if (i === 0 && own && (list.length > 1 || m.f > 2)) { // dernier rempart entre ballon et but
+          used.add(p); { const h = m.mini ? Math.max(0.3, 4 / Math.max(4, hyp(b.x - gx, b.z))) : 0.5; go(m, p, gx + (b.x - gx) * h, b.z * h, hyp(p.x - gx, p.z) > hyp(b.x - gx, b.z)); } return;
         }
         let o = null, bd = 1e9;
         for (const q of opp) { if (q === own || used.has(q)) continue; const d = hyp(q.x - p.x, q.z - p.z) + (q.x - gx) * s * 0.3; if (d < bd) { bd = d; o = q; } }
@@ -571,7 +578,8 @@ const Sim = (() => {
   }
 
   function goalie(m, t, dt, poss) {
-    const b = m.ball, s = dirOf(t), p = keeper(m, t), c = ctlOf(m, p), lv = m.lv[t], gx = -s * m.L / 2;
+    const b = m.ball, s = dirOf(t), p = keeper(m, t), c = p && ctlOf(m, p), lv = m.lv[t], gx = -s * m.L / 2;
+    if (!p) return;
     if (b.owner === p) { if (!c) carrier(m, p, dt); return; }
     if (c && b.target === p) return;
     if (p.act) return;
@@ -622,6 +630,10 @@ const Sim = (() => {
     if (p.spr && hyp(p.vx, p.vz) > JOG) p.stam = Math.max(0, p.stam - dt * 0.13); else p.stam = Math.min(1, p.stam + dt * 0.09);
     p.x = clamp(p.x + p.vx * dt, -m.L / 2 + 0.3, m.L / 2 - 0.3);
     p.z = clamp(p.z + p.vz * dt, -m.W / 2 + 0.3, m.W / 2 - 0.3);
+    if (m.zone) for (const sd of [-1, 1]) { // le demi-cercle repousse tout le monde
+      const gx = sd * m.L / 2, free = hyp(b.x - gx, b.z) < m.zone && (!b.owner || dirOf(b.owner.team) !== sd), dx = p.x - gx, d = hyp(dx, p.z) || 1;
+      if (d < m.zone && !free) { const q = Math.min(m.zone - d, 9 * dt); p.x += (Math.abs(dx) < 0.4 ? Math.sign(-gx) : dx / d) * q; p.z += p.z / d * q; }
+    }
     const v = hyp(p.vx, p.vz);
     p.ph += v * dt * 2.1;
     if (!a) {
