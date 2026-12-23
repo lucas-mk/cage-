@@ -90,7 +90,7 @@
 
   const CMD = [
     ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Glisser à gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick poussé à fond'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage'], ['Pause', 'Options / Menu', 'Échap', 'Bouton en haut à droite'],
-    ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', 'Passe'], ['Tir, dans la direction du stick (maintenir pour la puissance)', '○ / B', 'K', 'Tir'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', 'Tir maintenu'], ['Centre, transversale (maintenir pour aller plus loin)', '□ / X', 'L', 'Centre'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', 'Profondeur'], ['Passe en profondeur lobée', 'L1 / LB + profondeur', 'Espace + I', 'Profondeur, glisser vers le haut'],
+    ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', 'Passe'], ['Tir, dans la direction du stick (maintenir pour la puissance ; dans le rouge, il passe au-dessus)', '○ / B', 'K', 'Tir'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', 'Tir maintenu'], ['Centre, transversale (maintenir pour aller plus loin ; dans le rouge, il dépasse le partenaire)', '□ / X', 'L', 'Centre'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', 'Profondeur'], ['Passe en profondeur lobée', 'L1 / LB + profondeur', 'Espace + I', 'Profondeur, glisser vers le haut'],
     ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'Tir, glisser sur le côté'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'Passe, glisser sur le côté'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'Tir, glisser vers le haut'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'Passe, glisser vers le haut'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'Appel'],
     ['Protéger le ballon', 'L2 / LT', 'O', 'Protéger'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Geste, toucher ou glisser'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', 'Tir puis Passe'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', 'Tir avant de recevoir'],
     ['Après un but de ton équipe'], ['Sauter, ou salto en courant', '○ / B', 'K', 'Sauter'], ['Glisser (casse la clôture)', '□ / X', 'L', 'Glisser'], ['Danser, puis changer de danse', '△ / Y', 'I', 'Danser'], ['Passer au ralenti', '✕ / A', 'J', 'Ralenti'],
@@ -519,7 +519,10 @@
       el.style.transform = `translate(${clamp((v3.x + 1) / 2 * vw, 46, vw - 46)}px,${clamp((1 - v3.y) / 2 * vh, 60, vh - 10)}px) translateY(-100%)`;
       const t = s ? String(s.s).slice(0, 24) : names[i] || (looks[c.pid] && opt.name) || 'Numéro ' + q.num; if (el.children[0].textContent !== t) el.children[0].textContent = t;
       if (!mine.includes(i)) return;
-      const pw = el.children[1]; pw.style.visibility = c.charge ? 'visible' : 'hidden'; if (c.charge) pw.children[0].style.width = Math.min(1, c.charge.t / (Sim.CHARGE[c.charge.k] || 1)) * 100 + '%';
+      const pw = el.children[1]; pw.style.visibility = c.charge ? 'visible' : 'hidden'; if (c.charge) {
+        const x = c.charge.t / (Sim.CHARGE[c.charge.k] || 1), full = c.charge.k === 'shoot' && m.sup[c.t] >= 1; // super frappe prête : pas de zone rouge
+        pw.classList.toggle('safe', full); pw.classList.toggle('over', !full && x > 1.07); pw.children[0].style.width = Math.min(1, x / (full ? 1 : 1 + Sim.RED)) * 100 + '%';
+      }
       el.children[2].children[0].style.width = q.stam * 100 + '%';
     });
   }

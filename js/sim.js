@@ -29,6 +29,7 @@ const Sim = (() => {
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
   const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0 };
+  const RED = 0.35; // au-delà de la jauge pleine, une zone rouge de 35 % : le geste est surdosé
   const CHARGE = { shoot: 0.36, lob: 0.36, thru: 0.3 }; // secondes pour remplir la jauge : courte, pour que le geste parte vite
   const DIP = 1.9; // ballons lobés : ils retombent plus vite, pour arriver tôt sans perdre de hauteur
   const TOL = 4 * Math.PI / 180;
@@ -312,7 +313,7 @@ const Sim = (() => {
     return T;
   }
 
-  function shoot(m, p, pow, aim, mod, first) {
+  function shoot(m, p, pow, aim, mod, first, ov = 0) {
     const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team];
     const human = !!ctlOf(m, p), by = b.y;
     release(m, p);
@@ -333,12 +334,12 @@ const Sim = (() => {
       const press = near(field(m, 1 - p.team), p.x, p.z).d < 1.4 ? 1.35 : 1, sup = m.sup[p.team] >= 1 && !mod && pow >= 0.92;
       const D = cs > 0.35 ? (gx - b.x) * s / cs : 18, low = m.gh / GH, wob = sup ? 0.008 : (mod === 'fin' ? 0.01 : 0.018) * press * (first ? 1.4 : 1) * (p.spr ? 1.2 : 1);
       let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55 * (m.mini ? 0.4 : 1), a = ang + gauss() * wob;
-      if (pow > 0.88) ty += (pow - 0.88) * (m.mini ? 1.8 : 9) * (Math.min(D, 25) / 14);
       if (by > 1.35) speed = 13 + pow * 7;
       if (mod === 'fin') { speed = 19 + pow * 7; ty = (0.6 + pow * 1.1) * low; }
       if (mod === 'chip') { speed = Math.max(7.5, D / 1.05); ty = (1.1 + pow * 0.6) * low; }
       if (sup) { speed = 38; ty = rnd(0.7, 1.7) * low; m.sup[p.team] = 0; }
       ty = Math.max(0.2, ty + gauss() * D * 0.012);
+      if (ov > 0 && !sup) ty += ov * 2 * m.gh * clamp(D / 12, 0.8, 1.5); // surdosé : le ballon s'envole au-dessus de la barre
       const tx = b.x + Math.cos(a) * D, tz = b.z + Math.sin(a) * D, T = launch(m, p, tx, ty, tz, speed);
       if (mod === 'fin') { const c = clamp(4.2 / (T * T), 3, 16) * (Math.sign(tz) || 1); b.vz -= 0.5 * c * T; b.curve = { ax: 0, az: c, t: T }; }
       p.h = a; b.shot = { t: 0, by: p, roll: Math.random(), miss: false, sup };
@@ -398,7 +399,7 @@ const Sim = (() => {
   }
   const groundSpeed = d => Math.sqrt(60 + 2 * 6.5 * d);
 
-  function passTo(m, p, q, kind, pow, hard, spot) {
+  function passTo(m, p, q, kind, pow, hard, spot, ov = 0) {
     const b = m.ball, s = dirOf(p.team), lv = m.lv[p.team], e = (ctlOf(m, p) ? 0.3 : lv.err * 0.5);
     const held = b.hold > 0;
     let tx = q.x, tz = q.z;
@@ -419,18 +420,22 @@ const Sim = (() => {
       T = d0 / (groundSpeed(d0) * 0.8);
       if (kind !== 'thru') { tx += q.vx * T * 0.75; tz += q.vz * T * 0.75; }
     }
-    tx = clamp(tx + gauss() * e, -m.L / 2 + 1.2, m.L / 2 - 1.2);
-    tz = clamp(tz + gauss() * e, -m.W / 2 + 0.8, m.W / 2 - 0.8);
+    // Surdosé : la balle passe au-dessus du partenaire, ou file devant lui, et retombe bien plus loin
+    if (ov > 0) { const l = hyp(tx - b.x, tz - b.z) || 1, k = 1 + (4.5 + ov * 9) / l; if (kind !== 'thru') { T *= 1 + (k - 1) * 0.45; } tx = b.x + (tx - b.x) * k; tz = b.z + (tz - b.z) * k; }
+    const far = ov > 0 ? 4 : 0;
+    tx = clamp(tx + gauss() * e, -m.L / 2 + 1.2 - far, m.L / 2 - 1.2 + far);
+    tz = clamp(tz + gauss() * e, -m.W / 2 + 0.8 - far, m.W / 2 - 0.8 + far);
     const d = hyp(tx - b.x, tz - b.z);
     if (kind === 'lob' || kind === 'over') launch(m, p, tx, kind === 'lob' ? 1.3 : 0.5, tz, Math.max(4, d / T));
     else {
-      const v = groundSpeed(d) * (hard ? 1.35 : kind === 'thru' ? 1.04 + pow * 0.38 : 1.05);
+      const v = groundSpeed(d) * (hard ? 1.35 : kind === 'thru' ? 1.04 + pow * 0.38 + ov * 0.3 : 1.05);
       b.vx = (tx - b.x) / (d || 1) * v; b.vz = (tz - b.z) / (d || 1) * v; b.vy = held ? 1 : 0.4;
     }
     p.h = Math.atan2(tz - p.z, tx - p.x);
     act(p, held ? 'throw' : b.y > 1.35 ? 'head' : 'kick', 0.32);
     if ((kind === 'lob' || kind === 'over') && reg(m, p.x, p.z) >= 0) b.hop = 1;
     b.target = q; b.tt = 0; if (kind === 'thru' || kind === 'over') b.deep = { x: Math.min(q.x * s + 3, tx * s) };
+    if (ov > 0 && (kind === 'lob' || kind === 'over')) { b.target = null; const c = ctlOf(m, p); if (c && !c.fixed && !ctlOf(m, q)) c.pid = q.id; } // personne ne l'attend là-bas : au partenaire de courir après
     m.stats[p.team].pass++;
     m.ev.push({ k: 'kick', p: kind === 'lob' || kind === 'over' ? 0.45 : 0.25 });
   }
@@ -439,7 +444,7 @@ const Sim = (() => {
     const s = dirOf(p.team), aim = cmd.aim || { x: Math.cos(p.h), z: Math.sin(p.h) };
     if (cmd.k === 'shoot') {
       if (m.ball.hold > 0) return play(m, p, { ...cmd, k: 'lob' }, first);
-      return shoot(m, p, cmd.pow, cmd.aim, cmd.mod, first);
+      return shoot(m, p, cmd.pow, cmd.aim, cmd.mod, first, cmd.ov);
     }
     // Centre maintenu : on vise plus loin, jusqu'à l'autre côté du terrain
     let spot = null;
@@ -472,7 +477,7 @@ const Sim = (() => {
       }
     }
     if (q) {
-      passTo(m, p, q, over ? 'over' : cmd.k, cmd.pow, cmd.mod === 'fin', spot);
+      passTo(m, p, q, over ? 'over' : cmd.k, cmd.pow, cmd.mod === 'fin', spot, cmd.ov);
       if (cmd.mod === 'chip' && !over) p.run = 2.2; // une-deux : le passeur part vers l'avant
     } else {
       const b = m.ball; release(m, p); act(p, 'kick', 0.32);
@@ -605,8 +610,10 @@ const Sim = (() => {
     if (!mine) { c.charge = null; if (inp.fin) c.second = true; }
     if (c.charge) {
       c.charge.t += dt; if (c.lift) c.charge.chip = true;
-      if (!inp[c.charge.k] || c.charge.t >= CHARGE[c.charge.k]) {
-        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * c.charge.t / CHARGE[c.charge.k], 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
+      // Super frappe prête : pas de zone rouge, elle part à jauge pleine
+      const x = c.charge.t / CHARGE[c.charge.k], max = c.charge.k === 'shoot' && m.sup[team] >= 1 ? 1 : 1 + RED;
+      if (!inp[c.charge.k] || x >= max) {
+        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * x, 0, 1), ov: clamp((x - 1.07) / (RED - 0.07), 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
         if (inp[c.charge.k]) c.dead[c.charge.k] = true;
         c.charge = null;
       }
@@ -1064,6 +1071,6 @@ const Sim = (() => {
     q.wx = inp.mx * v; q.wz = inp.mz * v; drive(q, dt, q.ball ? 0.93 : 1); q.x += q.vx * dt; q.z += q.vz * dt;
   }
 
-  return { DT, R, CHARGE, NET, SIZES, glide, create, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
+  return { DT, R, CHARGE, RED, NET, SIZES, glide, create, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
