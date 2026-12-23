@@ -42,8 +42,8 @@
   const HUE = /^#[0-9a-f]{6}$/i;
   function draw() {
     body.style.setProperty('--k', HUE.test(s.kit) ? s.kit : '#fff'); body.style.setProperty('--hue', HUE.test(s.hue) ? s.hue : '#fff');
-    $('nick').textContent = s.name; $('side').textContent = s.team; const c = $('chip').children; c[1].textContent = s.name; c[2].textContent = s.team;
-    if (s.play) { Touch.label(s.replay ? { ...s.t, pass: 'Passer le ralenti' } : s.t, s.atk, s.fixed); body.classList.toggle('fete', !!s.fete); body.classList.toggle('ready', !!s.ready); body.classList.toggle('replay', !!s.replay); }
+    $('nick').textContent = s.name; $('side').textContent = s.team; const c = $('chip').children; c[1].textContent = s.name;
+    if (s.play) { Touch.label({}, s.atk, false); body.classList.toggle('fete', !!s.fete); body.classList.toggle('ready', !!s.ready); body.classList.toggle('replay', !!s.replay); }
     $('hint').textContent = s.wait ? 'Un match est en cours, tu entres au prochain.' : s.lobby ? 'Tu es dans le match. Les flèches et OK commandent le menu de l’ordinateur.' : 'Les flèches et OK commandent le menu de l’ordinateur.';
     $('swapTeam').hidden = !s.lobby; $('cross').hidden = !!s.wait; $('backBtn').hidden = !s.back; show(s.play ? 'play' : 'remote');
   }
@@ -66,7 +66,9 @@
   function send(i, now) { const k = JSON.stringify(i); if (k === last && now - sentAt < 50) return; last = k; sentAt = now; Net.input(i); }
   function loop(now) {
     requestAnimationFrame(loop); if (!s || now - readAt < 14) return; readAt = now; // écrans à 120 Hz : 60 lectures suffisent
-    send(s.play ? Touch.read(FACE) : Sim.emptyInput(), now);
+    const i = s.play ? Touch.read(FACE) : Sim.emptyInput();
+    if (s.atk && i.fin && !(i.pass || i.shoot || i.lob || i.thru)) i.jockey = true; // R1 seul protège le ballon, faute de L2
+    send(i, now);
   }
   requestAnimationFrame(loop);
   // Liaison muette (réseau perdu, téléphone réveillé) : on la refait sans attendre

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
 <link rel="stylesheet" href="style.css?v=f3e447e6">
-<link rel="stylesheet" href="manette.css?v=9a40e15d">
+<link rel="stylesheet" href="manette.css?v=10529b45">
 </head>
 <body class="manette" data-screen="enter">
 <main id="enter">
@@ -29,22 +29,23 @@
   <button id="backBtn" data-n="back">Retour</button>
 </section>
 
-<div id="chip"><i></i><b></b><span></span></div>
+<div id="chip"><i></i><b></b></div>
 <div id="touch" aria-hidden="true">
   <div id="stick"><i></i><b id="knob"></b></div>
-  <button tabindex="-1" data-b="thru"><span>Profondeur</span></button><button tabindex="-1" data-b="lob"><span>Centre</span></button><button tabindex="-1" data-b="shoot"><span>Tir</span></button><button tabindex="-1" data-b="pass"><span>Passe</span></button>
-  <button tabindex="-1" data-b="extra"><span>Geste</span></button><button tabindex="-1" data-b="jockey"><span>Protéger</span></button><button tabindex="-1" data-b="sw"><span>Appel</span></button>
+  <div id="stick2"><i></i><b id="knob2"></b></div>
+  <button tabindex="-1" data-b="sw"><span>L1</span></button><button tabindex="-1" data-b="fin"><span>R1</span></button>
+  <button tabindex="-1" data-b="thru"><svg viewBox="0 0 24 24"><path d="M12 4 21 19.5H3Z"/></svg></button><button tabindex="-1" data-b="lob"><svg viewBox="0 0 24 24"><path d="M4.5 4.5h15v15h-15Z"/></svg></button><button tabindex="-1" data-b="shoot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></svg></button><button tabindex="-1" data-b="pass"><svg viewBox="0 0 24 24"><path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/></svg></button>
 </div>
-<button id="pauseBtn" tabindex="-1" aria-label="Pause"><i></i><i></i></button>
 <button id="emoBtn" tabindex="-1" aria-label="Émotes"></button>
+<button id="pauseBtn" tabindex="-1" aria-label="Pause"><i></i><i></i></button>
 <div id="emoPanel" hidden></div>
 <div id="off" role="status" hidden>Reconnexion…</div>
 
 <script src="js/sim.js?v=971b17e2"></script>
-<script src="js/touch.js?v=bc5864f8"></script>
+<script src="js/touch.js?v=53a2d4b8"></script>
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=45ad3b52"></script>
-<script src="js/manette.js?v=ca7e45b4"></script>
+<script src="js/net.js?v=1cb1c3ab"></script>
+<script src="js/manette.js?v=b33677a3"></script>
 </body>
 </html>

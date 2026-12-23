@@ -2,7 +2,7 @@
 
 Ouvrir `cage.html` dans Chrome, Edge ou Firefox sur ordinateur, brancher la manette, appuyer sur un bouton.
 Sur téléphone ou tablette, les commandes tactiles s’affichent toutes seules.
-Téléphone comme manette : « Jouer avec un téléphone » affiche un QR code ; chaque téléphone qui le scanne devient une manette, le match reste sur l’ordinateur.
+Téléphone comme manette : « Jouer avec un téléphone » affiche un QR code ; chaque téléphone qui le scanne devient une manette, le match reste sur l’ordinateur. Mêmes boutons qu’une vraie manette (✕ ○ □ △, L1, R1, deux sticks) ; stick gauche à fond pour sprinter, R1 seul pour protéger le ballon.
 Super frappe : la jauge sous le score se remplit avec les beaux gestes ; pleine, maintenir Tir à fond.
 Petites cages (sans gardien) : personne n’entre dans le demi-cercle sauf pour un ballon qui y traîne, et un tir parti de son propre camp ne compte pas.
 Clôture : un tir violent, une super frappe ou un tacle glissé casse un panneau (environ 2 m) ; le jeu continue derrière, dans le couloir. Tout est réparé au match suivant.
