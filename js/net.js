@@ -1,7 +1,7 @@
 /* Jeu en ligne de navigateur à navigateur (WebRTC, mis en relation par PeerJS).
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 8, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 9, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, seq = 0;
   const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });

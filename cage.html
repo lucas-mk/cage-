@@ -466,12 +466,13 @@ const Sim = (() => {
   function predict(m) {
     const b = m.ball, c = { ...b, curve: b.curve && { ...b.curve } };
     m.path = [];
-    for (let i = 1; i <= 40; i++) { stepBall(m, c, 0.05, false); m.path.push({ x: c.x, y: c.y, z: c.z, t: i * 0.05, net: c.net }); }
+    for (let i = 1; i <= 64; i++) { stepBall(m, c, 0.05, false); m.path.push({ x: c.x, y: c.y, z: c.z, t: i * 0.05, net: c.net }); }
   }
-  // Premier point où ce joueur peut rejoindre le ballon
+  // Premier point où ce joueur peut rejoindre le ballon. Sur une profondeur, il court devant lui au lieu de revenir vers le ballon
   function intercept(m, p) {
     const v = SPRINT * 0.92;
-    for (const q of m.path) if (q.y < 1.5 && !q.net && hyp(q.x - p.x, q.z - p.z) < v * q.t + 0.5) return q;
+    const s = dirOf(p.team), run = m.ball.target === p && m.ball.deep;
+    for (const q of m.path) if (q.y < 1.5 && (!run || q.x * s > m.ball.deep.x) && !q.net && hyp(q.x - p.x, q.z - p.z) < v * q.t + 0.5) return q;
     return m.path[m.path.length - 1];
   }
 
@@ -487,7 +488,7 @@ const Sim = (() => {
 
   function release(m, p) {
     const b = m.ball;
-    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.hold = 0;
+    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.hold = 0;
     p.noBall = 0.32;
   }
   function launch(m, p, tx, ty, tz, speed) {
@@ -533,7 +534,7 @@ const Sim = (() => {
     m.ev.push({ k: 'shot', p: pow, d }); if (sup) m.ev.push({ k: 'super', team: p.team });
   }
 
-  function choose(m, p, aim, want, fwd) {
+  function choose(m, p, aim, want, fwd, air) {
     let best = null, bs = 1e9; const cone = ctlOf(m, p) ? 2 : 1.25; // un humain trouve toujours quelqu'un, au plus près de son stick
     for (const q of mates(m, p)) {
       if (gone(q)) continue;
@@ -542,7 +543,7 @@ const Sim = (() => {
       if (a > cone) continue;
       let sc = a * 6 + d * 0.1 + (q.gk ? 2.5 : 0);
       if (want > 0) sc += Math.abs(d - want) * 0.14;
-      let lane = 3; for (const o of m.players) if (o.team !== p.team && !gone(o)) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, q.x, q.z));
+      let lane = 3; if (!air) for (const o of m.players) if (o.team !== p.team && !gone(o)) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, q.x, q.z));
       if (lane < 1) sc += (1 - lane) * 1.4; // à angle proche, le partenaire démarqué
       if (fwd) sc -= dx * dirOf(p.team) * 0.12;
       if (sc < bs) { bs = sc; best = q; }
@@ -551,7 +552,7 @@ const Sim = (() => {
   }
   const groundSpeed = d => Math.sqrt(60 + 2 * 6.5 * d);
 
-  function passTo(m, p, q, kind, pow, hard) {
+  function passTo(m, p, q, kind, pow, hard, spot) {
     const b = m.ball, s = dirOf(p.team), lv = m.lv[p.team], e = (ctlOf(m, p) ? 0.3 : lv.err * 0.5);
     const held = b.hold > 0;
     let tx = q.x, tz = q.z;
@@ -559,11 +560,11 @@ const Sim = (() => {
     release(m, p);
     let T;
     if (kind === 'lob') {
-      T = 0.62 + d0 * 0.042;
-      tx += q.vx * T * 0.8; tz += q.vz * T * 0.8;
+      T = (0.95 + d0 * 0.034) * Math.pow(15 / m.world.g, 0.25); // un centre de 36 m monte à près de 9 m
+      if (spot) { tx = spot.x; tz = spot.z; T = (0.95 + hyp(tx - b.x, tz - b.z) * 0.034) * Math.pow(15 / m.world.g, 0.25); } else { tx += q.vx * T * 0.8; tz += q.vz * T * 0.8; }
       if (tx * s > m.L / 2 - 2) tx = s * (m.L / 2 - 2);
     } else {
-      if (kind === 'thru') { const lead = 4 + pow * 6; tx += s * lead; tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 1.6; }
+      if (kind === 'thru') { const lead = 5 + pow * 8; tx += s * lead; if (tx * s > m.L / 2 - 4) tx = s * Math.max(m.L / 2 - 4, q.x * s); tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 1.6; }
       T = d0 / (groundSpeed(d0) * 0.8);
       if (kind !== 'thru') { tx += q.vx * T * 0.75; tz += q.vz * T * 0.75; }
     }
@@ -572,12 +573,12 @@ const Sim = (() => {
     const d = hyp(tx - b.x, tz - b.z);
     if (kind === 'lob') launch(m, p, tx, 1.3, tz, Math.max(4, d / T));
     else {
-      const v = groundSpeed(d) * (hard ? 1.35 : kind === 'thru' ? 0.98 : 1.05);
+      const v = groundSpeed(d) * (hard ? 1.35 : kind === 'thru' ? 1.42 : 1.05);
       b.vx = (tx - b.x) / (d || 1) * v; b.vz = (tz - b.z) / (d || 1) * v; b.vy = held ? 1 : 0.4;
     }
     p.h = Math.atan2(tz - p.z, tx - p.x);
     act(p, held ? 'throw' : b.y > 1.35 ? 'head' : 'kick', 0.32);
-    b.target = q; b.tt = 0;
+    b.target = q; b.tt = 0; if (kind === 'thru') b.deep = { x: Math.min(q.x * s + 3, tx * s) };
     m.stats[p.team].pass++;
     m.ev.push({ k: 'kick', p: kind === 'lob' ? 0.45 : 0.25 });
   }
@@ -588,19 +589,27 @@ const Sim = (() => {
       if (m.ball.hold > 0) return play(m, p, { ...cmd, k: 'lob' }, first);
       return shoot(m, p, cmd.pow, cmd.aim, cmd.mod, first);
     }
-    const want = cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
-    let q = choose(m, p, aim, want, cmd.k === 'thru');
-    if (cmd.k === 'lob' && !p.gk && p.x * s > m.L / 2 - 11 && Math.abs(p.z) > m.W * 0.2) {
-      // Centre : on cherche le partenaire le mieux placé dans l'axe
-      const c = mates(m, p).filter(o => !o.gk && o.x * s > m.L / 2 - 12).sort((a, b) => Math.abs(a.z) - Math.abs(b.z))[0];
+    // Centre maintenu : on vise plus loin, jusqu'à l'autre côté du terrain
+    let spot = null;
+    const lob = cmd.k === 'lob', want = lob && cmd.pow > 0.3 ? 8 + (cmd.pow - 0.3) * 50 : cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
+    let q = choose(m, p, aim, want, cmd.k === 'thru', lob);
+    if (lob && !p.gk && p.x * s > m.L / 2 - 11 && Math.abs(p.z) > m.W * 0.2) {
+      // Près du but : le partenaire dans l'axe, ou au second poteau si le centre est maintenu
+      const side = Math.sign(p.z), far = cmd.pow > 0.7;
+      const c = mates(m, p).filter(o => !o.gk && o.x * s > m.L / 2 - 12).sort((a, b) => far ? (a.z - b.z) * side : Math.abs(a.z) - Math.abs(b.z))[0];
       if (c) q = c;
+    } else if (lob && cmd.pow > 0.5 && ctlOf(m, p)) {
+      // Transversale : le ballon part à la distance demandée, le partenaire le plus proche de la chute y court
+      const x = clamp(p.x + aim.x * want, -m.L / 2 + 4, m.L / 2 - 4), z = clamp(p.z + aim.z * want, -m.W / 2 + 3, m.W / 2 - 3);
+      const c = near(mates(m, p).filter(o => !o.gk && !gone(o)), x, z);
+      if (c.p) { const k = Math.min(1, 15 / (c.d || 1)); q = c.p; spot = { x: q.x + (x - q.x) * k, z: q.z + (z - q.z) * k }; }
     }
     if (q) {
-      passTo(m, p, q, cmd.k, cmd.pow, cmd.mod === 'fin');
+      passTo(m, p, q, cmd.k, cmd.pow, cmd.mod === 'fin', spot);
       if (cmd.mod === 'chip') p.run = 2.2; // une-deux : le passeur part vers l'avant
     } else {
       const b = m.ball; release(m, p); act(p, 'kick', 0.32);
-      const v = 9 + cmd.pow * 12; b.vx = aim.x * v; b.vz = aim.z * v; b.vy = cmd.k === 'lob' ? 5 + cmd.pow * 4 : 0.4;
+      const v = 9 + cmd.pow * 12; b.vx = aim.x * v; b.vz = aim.z * v; b.vy = lob ? 8 + cmd.pow * 7 : 0.4;
       p.h = Math.atan2(aim.z, aim.x); m.ev.push({ k: 'kick', p: 0.3 });
     }
   }
@@ -708,7 +717,7 @@ const Sim = (() => {
             act(p, 'feint', 0.28, { vx: (aim ? aim.x : Math.cos(p.h)) * 6.5, vz: (aim ? aim.z : Math.sin(p.h)) * 6.5 });
             if (aim) p.h = Math.atan2(aim.z, aim.x);
             p.safe = 0.3; m.ev.push({ k: 'skill', name: 'Feinte de frappe', team, id: p.id });
-          } else if (k === 'shoot') c.charge = { k, t: 0 };
+          } else if (k === 'shoot' || k === 'lob') c.charge = { k, t: 0 };
           else { c.buf = { k, pow: k === 'thru' ? 0.4 : 0.2, aim, mod: inp.fin ? 'fin' : inp.sw ? 'chip' : null, ttl: 0.6 }; c.charge = null; c.dead[k] = true; } // la passe part à l'appui
         }
       } else if (!c.dead[k]) {
@@ -1087,7 +1096,7 @@ const Sim = (() => {
     }
     m.time -= dt;
     if (b.shot) b.shot.t += dt;
-    if (b.target) { b.tt += dt; if (b.tt > 2.6) b.target = null; }
+    if (b.target) { b.tt += dt; if (b.tt > 3.6) b.target = null; }
     if (b.owner) m.stats[b.owner.team].poss += dt;
     predict(m);
     for (let t = 0; t < 2; t++) {
@@ -1679,7 +1688,7 @@ const Input = (() => {
 /* Jeu en ligne de navigateur à navigateur (WebRTC, mis en relation par PeerJS).
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 8, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 9, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, seq = 0;
   const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
@@ -1852,7 +1861,7 @@ const Net = (() => {
 
   const CMD = [
     ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Glisser à gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick poussé à fond'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage'], ['Pause', 'Options / Menu', 'Échap', 'Bouton en haut à droite'],
-    ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', 'Passe'], ['Tir (maintenir pour la puissance)', '○ / B', 'K', 'Tir'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', 'Tir maintenu'], ['Passe lobée, centre', '□ / X', 'L', 'Centre'], ['Passe en profondeur', '△ / Y', 'I', 'Profondeur'],
+    ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', 'Passe'], ['Tir (maintenir pour la puissance)', '○ / B', 'K', 'Tir'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', 'Tir maintenu'], ['Centre, transversale (maintenir pour aller plus loin)', '□ / X', 'L', 'Centre'], ['Passe en profondeur', '△ / Y', 'I', 'Profondeur'],
     ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'Tir, glisser sur le côté'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'Passe, glisser sur le côté'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'Tir, glisser vers le haut'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'Passe, glisser vers le haut'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'Appel'],
     ['Protéger le ballon', 'L2 / LT', 'O', 'Protéger'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Geste, toucher ou glisser'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', 'Tir puis Passe'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', 'Tir avant de recevoir'],
     ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'Changer'], ['Presser le porteur (maintenir)', '✕ / A', 'J', 'Presser'], ['Tacle debout', '○ / B', 'K', 'Tacle'], ['Tacle glissé', '□ / X', 'L', 'Glisser'], ['Faire sortir le gardien, ou appeler un renfort sans gardien (maintenir)', '△ / Y', 'I', 'Gardien'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'Renfort'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Face à lui'],
@@ -2244,7 +2253,9 @@ const Net = (() => {
       const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
       let fx = b.x; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
       if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { const h = v.p[m.lastScorer.id]; fx = h.x; fov = 22; }
-      lx = clamp(fx, -lim, lim) + (Touch.on && c ? 3 : 0); lz = clamp(b.z * 0.78, -m.W * 0.35, m.W * 0.35) + 0.6; ly = 0; tx = lx * 0.94; ty = D * 0.6; tz = lz + D * 0.8;
+      lx = clamp(fx, -lim, lim) + (Touch.on && c ? 3 : 0); lz = clamp(b.z * 0.78, -m.W * 0.35, m.W * 0.35) + 0.6; ly = 0;
+      const up = Math.max(0, Math.min(b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
+      tx = lx * 0.94; ty = Z * 0.6; tz = lz + Z * 0.8;
       if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
     }
     eye.lerp(v3.set(tx, ty, tz), k); look.lerp(v3.set(lx, ly, lz), k);
