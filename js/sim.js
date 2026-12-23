@@ -4,9 +4,9 @@
 const Sim = (() => {
   const DT = 1 / 60, R = 0.17;
   const SIZES = {
-    3: { L: 34, W: 21, gw: 4.6 },
-    4: { L: 40, W: 25, gw: 5 },
-    5: { L: 46, W: 29, gw: 5.4 }
+    3: { L: 43, W: 27, gw: 4.8 },
+    4: { L: 50, W: 31, gw: 5.2 },
+    5: { L: 58, W: 36, gw: 5.6 }
   };
   // Terrains : gravité, freinage du ballon au sol, rebond
   const PLACES = [{ g: 15, roll: 1, bounce: 0.52 }, { g: 15, roll: 0.8, bounce: 0.58 }, { g: 15, roll: 1.7, bounce: 0.36 }, { g: 5.5, roll: 0.75, bounce: 0.68 }];
@@ -468,7 +468,7 @@ const Sim = (() => {
       p.think = lv.think * rnd(0.7, 1.4);
       let best = null, bs = -9;
       for (const q of mates(m, p)) {
-        const d = hyp(q.x - p.x, q.z - p.z); if (d < 3.5 || d > 26 || gone(q)) continue;
+        const d = hyp(q.x - p.x, q.z - p.z); if (d < 3.5 || d > 30 || gone(q)) continue;
         let lane = 3; for (const o of opp) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, q.x, q.z));
         const open = near(opp, q.x, q.z).d, qg = hyp(gx - q.x, q.z);
         const sc = (dg - qg) * 0.13 + Math.min(open, 5) * 0.24 + Math.min(lane, 2) * 0.85 - (lane < 0.8 ? 1.6 : 0) - (q.gk ? 1.6 : 0) + rnd(0.3);
@@ -531,7 +531,7 @@ const Sim = (() => {
     if (poss) {
       for (const p of rest) {
         const q = SHAPES[m.n - 1][p.slot], bz = b.z;
-        let tx = b.x + s * q.d, w = q.w;
+        let tx = b.x + s * q.d * 1.2, w = q.w;
         if (m.n === 3 && Math.sign(bz) === Math.sign(w) && Math.abs(bz) > 2) w = -w;
         let tz = w * m.W + Math.sin(m.clock * 0.5 + p.seed) * 2 + (q.w === 0 ? -bz * 0.2 : 0);
         tx = clamp(tx * s, -m.L / 2 + 6, m.L / 2 - 4) * s;

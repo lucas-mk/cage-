@@ -297,9 +297,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 const Sim = (() => {
   const DT = 1 / 60, R = 0.17;
   const SIZES = {
-    3: { L: 34, W: 21, gw: 4.6 },
-    4: { L: 40, W: 25, gw: 5 },
-    5: { L: 46, W: 29, gw: 5.4 }
+    3: { L: 43, W: 27, gw: 4.8 },
+    4: { L: 50, W: 31, gw: 5.2 },
+    5: { L: 58, W: 36, gw: 5.6 }
   };
   // Terrains : gravité, freinage du ballon au sol, rebond
   const PLACES = [{ g: 15, roll: 1, bounce: 0.52 }, { g: 15, roll: 0.8, bounce: 0.58 }, { g: 15, roll: 1.7, bounce: 0.36 }, { g: 5.5, roll: 0.75, bounce: 0.68 }];
@@ -761,7 +761,7 @@ const Sim = (() => {
       p.think = lv.think * rnd(0.7, 1.4);
       let best = null, bs = -9;
       for (const q of mates(m, p)) {
-        const d = hyp(q.x - p.x, q.z - p.z); if (d < 3.5 || d > 26 || gone(q)) continue;
+        const d = hyp(q.x - p.x, q.z - p.z); if (d < 3.5 || d > 30 || gone(q)) continue;
         let lane = 3; for (const o of opp) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, q.x, q.z));
         const open = near(opp, q.x, q.z).d, qg = hyp(gx - q.x, q.z);
         const sc = (dg - qg) * 0.13 + Math.min(open, 5) * 0.24 + Math.min(lane, 2) * 0.85 - (lane < 0.8 ? 1.6 : 0) - (q.gk ? 1.6 : 0) + rnd(0.3);
@@ -824,7 +824,7 @@ const Sim = (() => {
     if (poss) {
       for (const p of rest) {
         const q = SHAPES[m.n - 1][p.slot], bz = b.z;
-        let tx = b.x + s * q.d, w = q.w;
+        let tx = b.x + s * q.d * 1.2, w = q.w;
         if (m.n === 3 && Math.sign(bz) === Math.sign(w) && Math.abs(bz) > 2) w = -w;
         let tz = w * m.W + Math.sin(m.clock * 0.5 + p.seed) * 2 + (q.w === 0 ? -bz * 0.2 : 0);
         tx = clamp(tx * s, -m.L / 2 + 6, m.L / 2 - 4) * s;
@@ -1319,15 +1319,15 @@ const Voxel = (() => {
     const ballOf = (v, r, cy, c, sq = 1) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let d = -r; d <= r; d++) if (a * a + b * b * sq + d * d < r * r + R() * 3 - 0.5) v.set(a, b + cy, d, c(a, b, d)); return v; };
     if (W.cloud) { const cl = []; for (let i = 0; i < 9; i++) { const x = -48 + i * 12 + R() * 5, y = 17 + R() * 7, w = 3 + Math.floor(R() * 4); for (let a = 0; a < w; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) if (!(b && (a === 0 || a === w - 1))) cl.push([x + a * 1.5, y + b * 1.5, -hz - 36 + d * 1.5, W.cloud]); } cubes(cl, 1.5, false); }
     if (place === 0) { // collines et arbres
-      const land = []; for (let x = -46; x < 46; x += 2) for (let z = 0; z < 9; z++) { const h = Math.round(2 + z * 0.8 + Math.sin(x * 0.13) * 2.4 + Math.cos(x * 0.07 + z) * 2); land.push([x, h - 6, -hz - 14 - z * 2, pick(['#6dbd4e', '#62b047', '#79c85a'])]); }
+      const land = []; for (let x = -56; x < 56; x += 2) for (let z = 0; z < 9; z++) { const h = Math.round(2 + z * 0.8 + Math.sin(x * 0.13) * 2.4 + Math.cos(x * 0.07 + z) * 2); land.push([x, h - 6, -hz - 14 - z * 2, pick(['#6dbd4e', '#62b047', '#79c85a'])]); }
       cubes(land, [2, 12, 2], false);
       const G1 = ['#3f9a46', '#4aab50', '#378a3f'], G2 = ['#ff9ec2', '#ffb3d0', '#f588b2'], G3 = ['#ffb03b', '#ff9a2e', '#ffc355'];
-      for (let i = 0; i < 24; i++) { const r = 3 + Math.floor(R() * 2), c = [G1, G1, G2, G1, G3][i % 5]; vox(ballOf(new Vox().fill(0, 0, 0, 1, 4, 1, '#8a5a36'), r, 4 + r - 1, () => pick(c), 1.1), 0.5 + R() * 0.15, -44 + i * 3.8 + R() * 2, 0.5 + (i % 3) * 2.5, -hz - 11 - (i % 3) * 5); }
+      for (let i = 0; i < 30; i++) { const r = 3 + Math.floor(R() * 2), c = [G1, G1, G2, G1, G3][i % 5]; vox(ballOf(new Vox().fill(0, 0, 0, 1, 4, 1, '#8a5a36'), r, 4 + r - 1, () => pick(c), 1.1), 0.5 + R() * 0.15, -55 + i * 3.8 + R() * 2, 0.5 + (i % 3) * 2.5, -hz - 11 - (i % 3) * 5); }
     } else if (place === 1) { // toit d'immeuble, la ville autour
       const slab = mesh(box(m.L + 26, 24, m.W + 20), new T.MeshLambertMaterial({ color: '#8d8799' }), 0, -12.06, -1, false, true); root.add(slab);
       const bl = [], win = [], C = ['#6b5b8c', '#8a5f86', '#a86c7c', '#55528a', '#c07f74'];
       const tower = (x, z, w, h) => { const c = pick(C); for (let y = -22; y < h; y += w) bl.push([x, y + w / 2, z, c, w]); for (let y = -8; y < h - 1; y += 1.5) for (let a = -w / 2 + 0.9; a < w / 2 - 0.4; a += 1.4) if (R() < 0.6) win.push([x + a, y, z + w / 2, R() < 0.7 ? '#ffe08a' : '#fff4cf']); };
-      for (let i = 0; i < 15; i++) tower(-56 + i * 8 + R() * 2, -hz - 20 - R() * 6, 6, 1 + R() * 15); for (let i = 0; i < 14; i++) tower(-60 + i * 9, -hz - 40, 8, 10 + R() * 16);
+      for (let i = 0; i < 15; i++) tower(-60 + i * 8.6 + R() * 2, -hz - 20 - R() * 6, 6, 1 + R() * 15); for (let i = 0; i < 14; i++) tower(-60 + i * 9, -hz - 40, 8, 10 + R() * 16);
       for (const s of [-1, 1]) for (let i = 0; i < 4; i++) tower(s * (hx + 24 + R() * 5), -hz + 2 + i * 9, 6, -5 + R() * 9);
       cubes(bl, 1, false); cubes(win, [0.7, 0.8, 0.12], false);
       const tank = new Vox(); for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if (x * x + z * z < 12) for (let y = 4; y < 11; y++) tank.set(x, y, z, y === 10 ? '#5b3b2c' : x % 2 ? '#a5683f' : '#955c37'); for (const x of [-2, 2]) for (const z of [-2, 2]) tank.fill(x, 0, z, 1, 4, 1, '#4b4657');
@@ -1336,7 +1336,7 @@ const Voxel = (() => {
       const sea = mesh(new T.PlaneGeometry(260, 90), new T.MeshLambertMaterial({ color: '#23b5d6' }), 0, 0.02, -hz - 61, false, true); sea.rotation.x = -PI / 2; root.add(sea);
       const foam = []; for (let x = -60; x < 60; x += 1) for (let k = 0; k < 4; k++) if (k === 0 || R() < 0.25) foam.push([x, 0.08, -hz - 16.5 - k * 7 + Math.sin(x * 0.4 + k) * 0.8, '#ffffff']);
       const fm = cubes(foam, [1, 0.25, 0.6], false); root.remove(fm); wave.add(fm);
-      for (let i = 0; i < 13; i++) { const v = new Vox(), h = 9 + Math.floor(R() * 4); for (let y = 0; y < h; y++) v.set(Math.round(y * y / 60), y, 0, y % 2 ? '#a9743f' : '#8f5f33'); const o = Math.round(h * h / 60); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let k = 0; k < 6; k++) v.set(o + a * k, h + (k < 3 ? 1 : 3 - k + 1), b * k, k % 2 ? '#3fa94d' : '#58c25a'); vox(v, 0.55, -44 + i * 7.3 + R() * 2, 0, -hz - 11.5 - R() * 2); }
+      for (let i = 0; i < 16; i++) { const v = new Vox(), h = 9 + Math.floor(R() * 4); for (let y = 0; y < h; y++) v.set(Math.round(y * y / 60), y, 0, y % 2 ? '#a9743f' : '#8f5f33'); const o = Math.round(h * h / 60); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let k = 0; k < 6; k++) v.set(o + a * k, h + (k < 3 ? 1 : 3 - k + 1), b * k, k % 2 ? '#3fa94d' : '#58c25a'); vox(v, 0.55, -55 + i * 7.3 + R() * 2, 0, -hz - 11.5 - R() * 2); }
       for (let i = 0; i < 12; i++) { const v = new Vox().fill(0, 0, 0, 1, 7, 1, '#ffffff'), c = pick(['#ff6257', '#ffd046', '#3fb0ff']); for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const d = Math.max(Math.abs(a), Math.abs(b)); if (Math.abs(a) + Math.abs(b) < 7) v.set(a, 8 - Math.floor(d / 2), b, (a + b + 20) % 4 < 2 ? c : '#ffffff'); } const s = i % 2 ? 1 : -1; vox(v, 0.4, s * (hx + 13 + R() * 12), 0, -hz + i * 2.6); }
       const b = new Vox().fill(-5, 0, -1, 11, 2, 3, '#ffffff').fill(-4, -1, -1, 9, 1, 3, '#ff6257').fill(0, 2, 0, 1, 12, 1, '#8a5a36'); for (let y = 0; y < 10; y++) b.fill(1, 3 + y, 0, Math.ceil((10 - y) * 0.6), 1, 1, '#fff6e0'); vox(b, 0.9, 14, 0.8, -hz - 34);
     } else { // Lune : cratères, étoiles, la Terre, une fusée
@@ -1621,7 +1621,7 @@ const Input = (() => {
 /* Jeu en ligne de navigateur à navigateur (WebRTC, mis en relation par PeerJS).
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 5, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 6, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, seq = 0;
   const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
@@ -2173,10 +2173,10 @@ const Net = (() => {
     } else if (replay) {
       const s = m.goalTeam ? -1 : 1; tx = mix(b.x, s * m.L / 2, 0.4); ty = 5.5; tz = m.W / 2 + 7; lx = mix(b.x, s * m.L / 2, 0.1); ly = 1; lz = b.z * 0.6; fov = 24; k = replay.t < 3 ? 1 : 1 - Math.exp(-dt * 6);
     } else {
-      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 3: 25, 4: 27.5, 5: 30 }[m.n] * (c && c.fixed ? 1.14 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
+      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 3: 27, 4: 29.5, 5: 32 }[m.n] * (c && c.fixed ? 1.14 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
       let fx = b.x; if (c) fx = mix(b.x, v.p[c.pid].x, c.fixed ? 0.4 : 0.2);
       if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { const h = v.p[m.lastScorer.id]; fx = h.x; fov = 22; }
-      lx = clamp(fx, -lim, lim); lz = clamp(b.z * 0.42, -4, 4) + 0.6; ly = 0; tx = lx * 0.94; ty = D * 0.6; tz = lz + D * 0.8;
+      lx = clamp(fx, -lim, lim) + (Touch.on && c ? 3 : 0); lz = clamp(b.z * 0.78, -m.W * 0.35, m.W * 0.35) + 0.6; ly = 0; tx = lx * 0.94; ty = D * 0.6; tz = lz + D * 0.8;
       if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
     }
     eye.lerp(v3.set(tx, ty, tz), k); look.lerp(v3.set(lx, ly, lz), k);
