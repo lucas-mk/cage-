@@ -211,20 +211,38 @@ const Sim = (() => {
       const v = 13 + pow * 13; b.vx = aim.x * v; b.vz = aim.z * v; b.vy = 3 + pow * 5; p.h = Math.atan2(aim.z, aim.x);
       m.ev.push({ k: 'kick', p: pow }); return;
     }
+    // Joueur humain : aucune aide, le ballon part où pointe le stick (sans stick, droit devant le joueur), même à côté
+    if (human) {
+      const ang = Math.atan2(aim ? aim.z : Math.sin(p.h), aim ? aim.x : Math.cos(p.h)), cs = Math.cos(ang) * s;
+      const press = near(field(m, 1 - p.team), p.x, p.z).d < 1.4 ? 1.35 : 1, sup = m.sup[p.team] >= 1 && !mod && pow >= 0.92;
+      const D = cs > 0.35 ? (gx - b.x) * s / cs : 18, low = m.gh / GH, wob = sup ? 0.008 : (mod === 'fin' ? 0.01 : 0.018) * press * (first ? 1.4 : 1) * (p.spr ? 1.2 : 1);
+      let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55 * (m.mini ? 0.55 : 1), a = ang + gauss() * wob;
+      if (pow > 0.88) ty += (pow - 0.88) * 9 * (Math.min(D, 25) / 14);
+      if (by > 1.35) speed = 13 + pow * 7;
+      if (mod === 'fin') { speed = 19 + pow * 7; ty = (0.6 + pow * 1.1) * low; }
+      if (mod === 'chip') { speed = Math.max(7.5, D / 1.05); ty = (1.1 + pow * 0.6) * low; }
+      if (sup) { speed = 38; ty = rnd(0.7, 1.7) * low; m.sup[p.team] = 0; }
+      ty = Math.max(0.2, ty + gauss() * D * 0.012);
+      const tx = b.x + Math.cos(a) * D, tz = b.z + Math.sin(a) * D, T = launch(m, p, tx, ty, tz, speed);
+      if (mod === 'fin') { const c = clamp(4.2 / (T * T), 3, 16) * (Math.sign(tz) || 1); b.vz -= 0.5 * c * T; b.curve = { ax: 0, az: c, t: T }; }
+      p.h = a; b.shot = { t: 0, by: p, roll: Math.random(), miss: false, sup };
+      m.stats[p.team].shots++;
+      m.ev.push({ k: 'shot', p: pow, d: D }); if (sup) m.ev.push({ k: 'super', team: p.team });
+      return;
+    }
     const d = hyp(gx - b.x, b.z), g2 = m.gw / 2 - 0.35, gk = keeper(m, 1 - p.team), low = m.gh / GH;
     let tz;
-    if (aim && Math.abs(aim.z) > 0.2) tz = clamp(aim.z * 1.25, -1, 1) * g2;
-    else if (!gk) tz = 0;
-    else tz = human ? (gk.z > 0 ? -1 : 1) * g2 * 0.75 : (gk.z - b.z * 0.1 > 0 ? -1 : 1) * g2 * rnd(0.55, 1);
+    if (!gk) tz = 0;
+    else tz = (gk.z - b.z * 0.1 > 0 ? -1 : 1) * g2 * rnd(0.55, 1);
     const press = near(field(m, 1 - p.team), p.x, p.z).d < 1.4 ? 1.35 : 1;
-    let err = (0.16 + d * 0.021) * (human ? 0.85 : lv.err * (gk || lv === MATE ? 1 : 1.35)) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
+    let err = (0.16 + d * 0.021) * lv.err * (gk || lv === MATE ? 1 : 1.8) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
     let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55 * (gk ? 1 : 0.4);
     if (pow > 0.88) ty += (pow - 0.88) * 9 * (d / 14);
     if (by > 1.35) { speed = 13 + pow * 7; err *= 1.15; }
     if (mod === 'fin') { speed = 19 + pow * 7; err *= 0.55; tz = Math.sign(tz || 1) * g2 * 0.97; ty = (0.6 + pow * 1.1) * low; }
     tz += gauss() * err; ty = Math.max(0.2, ty + gauss() * err * 0.6);
     if (mod === 'chip') { speed = Math.max(7.5, d / 1.05); ty = (1.1 + pow * 0.6) * low; }
-    const sup = m.sup[p.team] >= 1 && !mod && (human ? pow >= 0.92 : Math.random() < lv.sup);
+    const sup = m.sup[p.team] >= 1 && !mod && Math.random() < lv.sup;
     if (sup) { speed = 38; tz = clamp(tz - gauss() * err, -g2, g2) + gauss() * Math.max(0, d - 20) * 0.03; ty = rnd(0.7, 1.7) * low; m.sup[p.team] = 0; }
     const T = launch(m, p, gx, ty, tz, speed);
     if (mod === 'fin') {

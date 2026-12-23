@@ -46,11 +46,19 @@ const Input = (() => {
     if (l > 0.3 || m > 0.5 || g.buttons.some(q => q.pressed)) { used = 'pad'; if (Touch.on) Touch.off(); }
     return i;
   }
+  const turn = { a: null, t: 0, k: -1e9 };
   function readKeys(face) {
     const i = Sim.emptyInput(), k = c => keys.has(c);
     i.mx = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0);
     i.mz = (k('KeyS') || k('ArrowDown') ? 1 : 0) - (k('KeyW') || k('ArrowUp') ? 1 : 0);
     if (i.mx && i.mz) { i.mx *= 0.707; i.mz *= 0.707; }
+    // Clavier : pendant la jauge de tir, la direction tourne peu à peu, pour viser entre les huit directions
+    const now = performance.now(), dt = Math.min(0.05, (now - turn.t) / 1000); turn.t = now; if (k('KeyK')) turn.k = now;
+    if (!i.mx && !i.mz) { if (now - turn.k > 80) turn.a = null; }
+    else {
+      const to = Math.atan2(i.mz, i.mx), e = turn.a === null ? 0 : Sim.wrap(to - turn.a);
+      turn.a = turn.a === null || now - turn.k > 80 ? to : Sim.wrap(turn.a + Sim.clamp(e, -3.2 * dt, 3.2 * dt)); i.mx = Math.cos(turn.a); i.mz = Math.sin(turn.a);
+    }
     Object.assign(i, { pass: k('KeyJ'), shoot: k('KeyK'), lob: k('KeyL'), thru: k('KeyI'), fin: k('KeyU'), jockey: k('KeyO'), sw: k('Space'), sprint: k('ShiftLeft') || k('ShiftRight') });
     if (tapSkill) { i.skill = i.mx || i.mz ? { x: i.mx, z: i.mz } : face; tapSkill = false; }
     if (tapEmo) { i.emo = tapEmo; tapEmo = 0; }
