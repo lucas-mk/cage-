@@ -71,7 +71,7 @@ body[data-screen=play] #hud,body[data-screen=pause] #hud{display:block}
 .tag span{font:800 14px/1.2 Figtree,sans-serif;color:#fff;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;white-space:nowrap;display:block;margin:0 -60px 3px}
 .tag.other span{font-size:13px;opacity:.92}.tag.other div{display:none}
 .tag div{height:5px;background:#16264a;border:1px solid #16264a;margin-top:2px}.tag i{display:block;height:100%;width:0;background:#fff}
-.tag .pow{height:9px;visibility:hidden}.tag .pow{background:linear-gradient(90deg,#16264a 61%,#fff 61% 64%,#8d1f2b 64%)}.tag .pow i{background:linear-gradient(90deg,#7be07b,#ffd21f 61%,#fff 61% 64%,#ff3b30 64%) 0/74px}
+.tag .pow{height:9px;visibility:hidden}.tag .pow{background:linear-gradient(90deg,#16264a 51%,#fff 51% 54%,#8d1f2b 54%)}.tag .pow i{background:linear-gradient(90deg,#7be07b,#ffd21f 51%,#fff 51% 54%,#ff3b30 54%) 0/74px}
 .tag .pow.safe{background:#16264a}.tag .pow.safe i{background:linear-gradient(90deg,#7be07b,#ffd21f 90%) 0/74px}.tag .pow.over{border-color:#ff3b30;box-shadow:0 0 0 2px #ff3b30}
 .tag .sta{width:60%;margin-inline:auto}
 #net{position:absolute;left:26px;top:76px;font-weight:800;font-size:14px;-webkit-text-stroke:4px #16264a;paint-order:stroke fill}
@@ -250,7 +250,7 @@ body.fete #touch :is([data-b=extra],[data-b=jockey],[data-b=sw]){visibility:hidd
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 23 décembre à 12:03</p>
+  <p id="version">Version du 23 décembre à 12:37</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -340,8 +340,8 @@ const Sim = (() => {
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
   const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0 };
-  // Secondes pour atteindre le trait blanc : très court, le bon dosage se joue à quelques centièmes. Au-delà, zone rouge de 60 % : geste surdosé
-  const RED = 0.6, CHARGE = { shoot: 0.24, lob: 0.25, thru: 0.22 };
+  // Secondes pour atteindre le trait blanc : très court, le bon dosage se joue à quelques centièmes. Au-delà, zone rouge de 90 % : geste surdosé
+  const RED = 0.9, CHARGE = { shoot: 0.15, lob: 0.16, thru: 0.15 };
   const DIP = 1.9; // ballons lobés : ils retombent plus vite, pour arriver tôt sans perdre de hauteur
   const TOL = 4 * Math.PI / 180;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw'];
@@ -780,7 +780,7 @@ const Sim = (() => {
     // Centre maintenu : on vise plus loin, jusqu'à l'autre côté du terrain
     let spot = null;
     const over = cmd.k === 'thru' && cmd.mod === 'chip', lob = cmd.k === 'lob', want = cmd.k === 'thru' ? 14 : lob && cmd.pow > 0.3 ? 8 + (cmd.pow - 0.3) * 50 : cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
-    if (cmd.k === 'thru' && cmd.aim && cmd.pow >= 0.5 && ctlOf(m, p) && m.ball.hold <= 0 && atWall(m, p, aim)) {
+    if (cmd.k === 'thru' && cmd.aim && cmd.pow >= 0.8 && ctlOf(m, p) && m.ball.hold <= 0 && atWall(m, p, aim)) {
       // Passe vers la clôture : aucune aide, le ballon suit le stick et rebondit
       const b = m.ball, v = 15 + cmd.pow * 11, up = b.y > 1.35; release(m, p); act(p, up ? 'head' : 'kick', 0.32);
       if (over) { b.dip = DIP; launch(m, p, b.x + aim.x * (9 + cmd.pow * 12), 0.5, b.z + aim.z * (9 + cmd.pow * 12), 14 + cmd.pow * 6); } else { b.vx = aim.x * v; b.vz = aim.z * v; b.vy = 0.4; }
@@ -940,11 +940,12 @@ const Sim = (() => {
     }
     if (!mine) { c.charge = null; if (inp.fin) c.second = true; }
     if (c.charge) {
-      c.charge.t += dt; if (c.lift) c.charge.chip = true;
+      // Au doigt, la jauge va moins vite : il faut le temps de glisser hors du bouton
+      c.charge.t += dt * (inp.touch ? 0.6 : 1); if (c.lift) c.charge.chip = true;
       // Super frappe prête : pas de zone rouge, elle part à jauge pleine
       const x = c.charge.t / CHARGE[c.charge.k], max = c.charge.k === 'shoot' && m.sup[team] >= 1 ? 1 : 1 + RED;
       if (!inp[c.charge.k] || x >= max) {
-        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * x, 0, 1), ov: clamp((x - 1) / RED, 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
+        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * x, 0, 1), ov: x > 1 ? clamp(0.12 + 0.88 * (x - 1) / RED, 0, 1) : 0, aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
         if (inp[c.charge.k]) c.dead[c.charge.k] = true;
         c.charge = null;
       }
@@ -1873,7 +1874,7 @@ const Touch = (() => {
 
   function read(face) {
     const i = Sim.emptyInput(); if (!touched) return i;
-    i.mx = move.x; i.mz = move.z; i.sprint = move.run;
+    i.mx = move.x; i.mz = move.z; i.sprint = move.run; i.touch = Object.keys(state).some(k => state[k].down || state[k].left > 0);
     // Avec le ballon, Passe part au lever du doigt pour laisser le temps de glisser vers une variante
     for (const k in state) { if (k === 'pass' && attack && state[k].down) continue; const b = state[k]; if (b.down || b.left > 0) i[k] = true; b.left--; } // un appui très bref est tenu au moins quatre lectures
     if (mod) { if (modLeft-- > 0) i[mod] = true; else mod = null; }
@@ -2003,7 +2004,7 @@ const Input = (() => {
 /* Jeu en ligne de navigateur à navigateur (WebRTC, mis en relation par PeerJS).
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 15, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 16, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, seq = 0;
   const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
@@ -2054,7 +2055,7 @@ const Net = (() => {
         const n = num(d.n, 0, 1e9), bits = num(d.b, 0, 255) | 0;
         BTN.forEach((k, i) => { if (bits >> i & 1) g.taps[k] = true; }); // un appui bref n'est jamais perdu
         if (Array.isArray(d.s)) { const x = num(d.s[0], -1, 1), z = num(d.s[1], -1, 1); if (x || z) g.skill = { x, z }; }
-        if (n > g.seq) { g.seq = n; g.inp.mx = num(d.x, -1, 1); g.inp.mz = num(d.z, -1, 1); const l = Math.hypot(g.inp.mx, g.inp.mz); if (l > 1) { g.inp.mx /= l; g.inp.mz /= l; } BTN.forEach((k, i) => { g.inp[k] = !!(bits >> i & 1); }); }
+        if (n > g.seq) { g.seq = n; g.inp.mx = num(d.x, -1, 1); g.inp.mz = num(d.z, -1, 1); const l = Math.hypot(g.inp.mx, g.inp.mz); if (l > 1) { g.inp.mx /= l; g.inp.mz /= l; } BTN.forEach((k, i) => { g.inp[k] = !!(bits >> i & 1); }); g.inp.touch = !!d.f; }
       }
     });
     c.on('close', drop); c.on('error', drop);
@@ -2076,7 +2077,7 @@ const Net = (() => {
   }
   function input(i) {
     let b = 0; BTN.forEach((k, j) => { if (i[k]) b |= 1 << j; });
-    put(link, { k: 'i', n: ++seq, x: +i.mx.toFixed(3), z: +i.mz.toFixed(3), b, ...(i.skill ? { s: [i.skill.x, i.skill.z] } : {}) }); return seq;
+    put(link, { k: 'i', n: ++seq, x: +i.mx.toFixed(3), z: +i.mz.toFixed(3), b, ...(i.touch ? { f: 1 } : {}), ...(i.skill ? { s: [i.skill.x, i.skill.z] } : {}) }); return seq;
   }
   // Un invité dont l'onglet a disparu sans prévenir finit par libérer sa place
   setInterval(() => { if (role === 'host') for (const g of guests.slice()) if (performance.now() - g.seen > 9000) g.c.close(); }, 3000);

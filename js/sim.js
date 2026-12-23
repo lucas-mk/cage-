@@ -29,8 +29,8 @@ const Sim = (() => {
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
   const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0 };
-  // Secondes pour atteindre le trait blanc : très court, le bon dosage se joue à quelques centièmes. Au-delà, zone rouge de 60 % : geste surdosé
-  const RED = 0.6, CHARGE = { shoot: 0.24, lob: 0.25, thru: 0.22 };
+  // Secondes pour atteindre le trait blanc : très court, le bon dosage se joue à quelques centièmes. Au-delà, zone rouge de 90 % : geste surdosé
+  const RED = 0.9, CHARGE = { shoot: 0.15, lob: 0.16, thru: 0.15 };
   const DIP = 1.9; // ballons lobés : ils retombent plus vite, pour arriver tôt sans perdre de hauteur
   const TOL = 4 * Math.PI / 180;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw'];
@@ -469,7 +469,7 @@ const Sim = (() => {
     // Centre maintenu : on vise plus loin, jusqu'à l'autre côté du terrain
     let spot = null;
     const over = cmd.k === 'thru' && cmd.mod === 'chip', lob = cmd.k === 'lob', want = cmd.k === 'thru' ? 14 : lob && cmd.pow > 0.3 ? 8 + (cmd.pow - 0.3) * 50 : cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
-    if (cmd.k === 'thru' && cmd.aim && cmd.pow >= 0.5 && ctlOf(m, p) && m.ball.hold <= 0 && atWall(m, p, aim)) {
+    if (cmd.k === 'thru' && cmd.aim && cmd.pow >= 0.8 && ctlOf(m, p) && m.ball.hold <= 0 && atWall(m, p, aim)) {
       // Passe vers la clôture : aucune aide, le ballon suit le stick et rebondit
       const b = m.ball, v = 15 + cmd.pow * 11, up = b.y > 1.35; release(m, p); act(p, up ? 'head' : 'kick', 0.32);
       if (over) { b.dip = DIP; launch(m, p, b.x + aim.x * (9 + cmd.pow * 12), 0.5, b.z + aim.z * (9 + cmd.pow * 12), 14 + cmd.pow * 6); } else { b.vx = aim.x * v; b.vz = aim.z * v; b.vy = 0.4; }
@@ -629,11 +629,12 @@ const Sim = (() => {
     }
     if (!mine) { c.charge = null; if (inp.fin) c.second = true; }
     if (c.charge) {
-      c.charge.t += dt; if (c.lift) c.charge.chip = true;
+      // Au doigt, la jauge va moins vite : il faut le temps de glisser hors du bouton
+      c.charge.t += dt * (inp.touch ? 0.6 : 1); if (c.lift) c.charge.chip = true;
       // Super frappe prête : pas de zone rouge, elle part à jauge pleine
       const x = c.charge.t / CHARGE[c.charge.k], max = c.charge.k === 'shoot' && m.sup[team] >= 1 ? 1 : 1 + RED;
       if (!inp[c.charge.k] || x >= max) {
-        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * x, 0, 1), ov: clamp((x - 1) / RED, 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
+        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * x, 0, 1), ov: x > 1 ? clamp(0.12 + 0.88 * (x - 1) / RED, 0, 1) : 0, aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
         if (inp[c.charge.k]) c.dead[c.charge.k] = true;
         c.charge = null;
       }
