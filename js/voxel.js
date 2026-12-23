@@ -56,10 +56,14 @@ const Voxel = (() => {
     for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) if (px[(y * nw + x) * 4 + 3] > 105) ln.push([-hx + (x + 0.5) / g, 0.012, -hz + (y + 0.5) / g, W.line]); else if (W.tuft.length && R() < 0.022) tuft.push([-hx + (x + 0.5) / g, 0.03, -hz + (y + 0.5) / g, W.tuft[Math.floor(R() * 3)]]);
     cubes(ln, [0.25, 0.05, 0.25], false); if (tuft.length) cubes(tuft, [0.11, 0.12, 0.11], false);
     const soil = mesh(new T.PlaneGeometry(260, 200), new T.MeshLambertMaterial({ color: W.soil }), 0, place === 1 ? -22 : -0.05, 0, false, true); soil.rotation.x = -PI / 2; root.add(soil);
-    // Muret de briques colorées
-    const wall = [], BR = ['#ff6257', '#ffd046', '#3fb0ff', '#ffffff'], put = (x, z, h, k) => { for (let j = 0; j < h; j++) wall.push([x, 0.25 + j * 0.5, z, j === h - 1 ? '#ffffff' : BR[(k >> 2) % 4]]); };
-    for (let i = 0; i < m.L * 2; i++) { put(-hx + 0.25 + i * 0.5, -hz - 0.25, 2, i); wall.push([-hx + 0.25 + i * 0.5, 0.05, hz + 0.25, BR[(i >> 2) % 4]]); }
-    for (const s of [-1, 1]) for (let i = 0; i < m.W * 2; i++) { const z = -hz + 0.25 + i * 0.5; if (Math.abs(z) > m.gw / 2 + 0.1) put(s * (hx + 0.25), z, 2, i); }
+    // Couloir autour du terrain, fermé par un muret bas
+    const OUT = Sim.OUT, lane = mesh(new T.PlaneGeometry(m.L + 2 * OUT, m.W + 2 * OUT), new T.MeshLambertMaterial({ color: ['#d8b183', '#6d6590', '#e6c98a', '#959ab0'][place] || '#d8b183' }), 0, -0.02, 0, false, true); lane.rotation.x = -PI / 2; root.add(lane);
+    const rim = []; for (let x = -hx - OUT - 0.25; x <= hx + OUT + 0.3; x += 0.5) rim.push([x, 0.3, -hz - OUT - 0.25, '#e9edf2'], [x, 0.02, hz + OUT + 0.25, '#e9edf2']); for (let z = -hz - OUT + 0.25; z < hz + OUT; z += 0.5) for (const s of [-1, 1]) rim.push([s * (hx + OUT + 0.25), 0.3, z, '#e9edf2']);
+    cubes(rim, [0.5, 0.6, 0.5]);
+    // Clôture de briques colorées, par panneaux destructibles : le cinquième champ relie chaque brique à son panneau
+    const wall = [], BR = ['#ff6257', '#ffd046', '#3fb0ff', '#ffffff'], put = (x, z, h, k, id) => { for (let j = 0; j < h; j++) wall.push(Object.assign([x, 0.25 + j * 0.5, z, h > 1 && j === h - 1 ? '#ffffff' : BR[(k >> 2) % 4]], { id })); };
+    for (let i = 0; i < m.L * 2; i++) { const x = -hx + 0.25 + i * 0.5; put(x, -hz - 0.25, 2, i, Sim.panel(m, 0, x)); put(x, hz + 0.25, 1, i, Sim.panel(m, 1, x)); }
+    for (const s of [-1, 1]) for (let i = 0; i < m.W * 2; i++) { const z = -hz + 0.25 + i * 0.5; if (Math.abs(z) > m.gw / 2 + 0.1) put(s * (hx + 0.25), z, 2, i, Sim.panel(m, s > 0 ? 3 : 2, z)); }
     const wallM = cubes(wall, 0.5);
     // Zone interdite, avec les petites cages
     if (m.zone) for (const s of [-1, 1]) { const z = mesh(new T.CircleGeometry(m.zone, 28, s > 0 ? PI / 2 : -PI / 2, PI), new T.MeshBasicMaterial({ color: '#ff6257', transparent: true, opacity: 0.34, depthWrite: false }), s * hx, 0.03, 0, false); z.rotation.x = -PI / 2; root.add(z); }
@@ -101,12 +105,36 @@ const Voxel = (() => {
       }
       holes = list.length;
     };
+    // Objets à casser : drapeaux, caisses, tonneaux et bancs
+    const PROP = {
+      flag: () => new Vox().fill(0, 0, 0, 1, 12, 1, '#ffffff').fill(1, 9, 0, 4, 3, 1, '#ff6257'),
+      crate: () => new Vox().fill(-3, 0, -3, 7, 7, 7, (x, y, z) => [x, y, z].filter(v => v === 0 || v === 6).length > 1 ? '#8a5a36' : '#c98d52'),
+      barrel: () => new Vox().fill(-3, 0, -3, 7, 9, 7, (x, y, z) => (x % 6 === 0 && z % 6 === 0) ? null : y === 2 || y === 6 ? '#ffffff' : '#3fb0ff'),
+      bench: () => new Vox().fill(-8, 0, -1, 2, 3, 3, '#4b4657').fill(7, 0, -1, 2, 3, 3, '#4b4657').fill(-9, 3, -2, 19, 1, 5, '#ffd046')
+    }, props = m.props.map(q => { const g = mesh(PROP[q.k]().geo(0.12, -0.06, 0, -0.06, R), V, q.x, 0, q.z); root.add(g); return g; });
+    const spray = (x, y, z, n, f) => { for (let i = 0; i < n; i++) { const a = R() * 2 * PI, v = 1 + R() * f; fly[nb++ % 70] = { x: x + (R() - 0.5) * 1.4, y: y + R() * 0.6, z: z + (R() - 0.5) * 1.4, vx: Math.cos(a) * v, vy: 2 + R() * 5, vz: Math.sin(a) * v, r: R() * 6, t: 0 }; } };
+    // État de la clôture et des objets : fissuré = briques de travers et assombries, cassé = gravats au sol
+    const seen = {}, fence = (dmg, quiet) => {
+      for (const k in dmg) {
+        if (seen[k] === dmg[k]) continue; seen[k] = dmg[k]; const id = +k, gone = dmg[k] > 1;
+        if (id >= 400) { const g = props[id - 400]; if (g && gone) { g.visible = false; if (!quiet) spray(g.position.x, 0.4, g.position.z, 16, 4); } continue; }
+        let x = 0, z = 0, n = 0;
+        wall.forEach((q, i) => {
+          if (q.id !== id) return; x += q[0]; z += q[2]; n++;
+          const h = Math.sin(i * 12.9) * 0.5, w = Math.sin(i * 7.7);
+          if (!gone) { wallM.setMatrixAt(i, M4.compose(p3.set(q[0] + h * 0.12, q[1], q[2] + w * 0.07), q4.setFromEuler(e3.set(h * 0.25, w * 0.35, h * 0.3)), s3.set(0.45, 0.45, 0.45))); wallM.setColorAt(i, col.set(q[3]).multiplyScalar(0.62)); }
+          else { const c = i % 3 ? 0 : 0.17; wallM.setMatrixAt(i, M4.compose(p3.set(q[0] + h * 0.7, 0.07, q[2] + w * 0.6), q4.setFromEuler(e3.set(0, h * 6, 0)), s3.set(c, c, c))); }
+        });
+        wallM.instanceMatrix.needsUpdate = true; if (wallM.instanceColor) wallM.instanceColor.needsUpdate = true;
+        if (n && !quiet) spray(x / n, 0.4, z / n, gone ? 26 : 5, gone ? 6 : 2);
+      }
+    };
     const debris = dt => {
       fly.forEach((f, i) => { if (f.t > 4) return; f.t += dt; f.vy -= m.world.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (f.y < 0.1) { f.y = 0.1; f.vy *= -0.4; f.vx *= 0.6; f.vz *= 0.6; } const s = f.t > 3.99 ? 0 : 0.22 * Math.min(1, (4 - f.t) * 2), a = f.r + f.t * Math.hypot(f.vx, f.vz); bits.setMatrixAt(i, M4.compose(p3.set(f.x, f.y, f.z), q4.setFromEuler(e3.set(a, a * 0.7, 0)), s3.set(s, s, s))); });
       if (fly.length) bits.instanceMatrix.needsUpdate = true;
     };
     // Tribunes et public : trois modèles de spectateur, assis ou bras levés
-    const st = [], seats = []; for (let r = 0; r < (place ? 2 : 6); r++) { for (let i = 0; i < m.L + 8; i++) { st.push([-hx - 3.5 + i, 0.45 + r * 0.8, -hz - 2.6 - r, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([-hx - 3.5 + i, 1.0 + r * 0.8, -hz - 2.75 - r, 0]); } for (let i = 0; i < m.W; i++) for (const s of [-1, 1]) { st.push([s * (hx + 4.6 + r), 0.45 + r * 0.8, -hz + 0.5 + i, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([s * (hx + 4.75 + r), 1.0 + r * 0.8, -hz + 0.5 + i, -s * PI / 2]); } }
+    const st = [], seats = []; for (let r = 0; r < (place ? 2 : 6); r++) { for (let i = 0; i < m.L + 8; i++) { st.push([-hx - 3.5 + i, 0.45 + r * 0.8, -hz - OUT - 1.1 - r, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([-hx - 3.5 + i, 1.0 + r * 0.8, -hz - OUT - 1.25 - r, 0]); } for (let i = 0; i < m.W; i++) for (const s of [-1, 1]) { st.push([s * (hx + OUT + 1.1 + r), 0.45 + r * 0.8, -hz + 0.5 + i, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([s * (hx + OUT + 1.25 + r), 1.0 + r * 0.8, -hz + 0.5 + i, -s * PI / 2]); } }
     cubes(st, [1, 0.8, 1]); cubes(st.filter(q => q[1] > 0.5).map(q => [q[0], q[1] / 2 - 0.2, q[2], '#aeb9c7']), [1, 2.4, 1], false);
     const fans = []; const SH = ['#ff4d43', '#ff4d43', '#2d6df6', '#2d6df6', '#ffffff', '#ffd046', '#1f2a44', '#ff8fc0'];
     for (let k = 0; k < 16; k++) {
@@ -232,7 +260,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, player, trophy, confetti, pose, smash, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
+    let last = 0; return { ball, player, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
   }
   return { build };
 })();

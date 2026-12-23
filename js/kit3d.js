@@ -51,7 +51,7 @@ const Kit = (() => {
   function sun(root, m, color, power, pos) {
     const l = new T.DirectionalLight(color, power); l.position.set(...pos); l.castShadow = true;
     l.shadow.mapSize.set(2048, 2048);
-    const c = l.shadow.camera, a = m.L / 2 + 5; c.left = -a; c.right = a; c.top = a * 0.75; c.bottom = -a * 0.75; c.near = 1; c.far = 110;
+    const c = l.shadow.camera, a = m.L / 2 + 6; c.left = -a; c.right = a; c.top = a * 0.75; c.bottom = -a * 0.75; c.near = 1; c.far = 110;
     l.shadow.bias = -0.0006; l.shadow.normalBias = 0.03; root.add(l); return l;
   }
   const yaw = h => Math.atan2(Math.cos(h), Math.sin(h));

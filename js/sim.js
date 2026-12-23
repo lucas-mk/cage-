@@ -52,7 +52,7 @@ const Sim = (() => {
      joueur du début à la fin, l'attaque d'abord et le gardien en dernier ; l'ordinateur joue les autres. */
   function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false } = {}) {
     const m = {
-      n, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], celes: {}, ...SIZES[n], gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
+      n, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...SIZES[n], gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
       phase: 'kickoff', pt: 0, ev: [], lastScorer: null, clock: 0, kickTeam: 0,
       lv: [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level]),
       ctrl: humans.map((t, i) => {
@@ -64,6 +64,7 @@ const Sim = (() => {
       ball: { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, owner: null, last: null, target: null, shot: null, curve: null, net: false, hold: 0 },
       path: []
     };
+    m.props = propsOf(m);
     for (let t = 0; t < 2; t++) {
       for (let i = 0; i < n; i++) {
         m.players.push({
@@ -112,8 +113,87 @@ const Sim = (() => {
     }
   }
 
+  /* ---------- clôture destructible ---------- */
+  // Autour du terrain, un couloir de OUT mètres. La clôture est faite de panneaux d'environ 2 m : 0 intact, 1 fissuré, 2 cassé (m.dmg).
+  // Côtés : 0 et 1 = longueurs (z négatif, positif), 2 et 3 = lignes de but (x négatif, positif). 400 et plus = objets à casser.
+  const OUT = 4, TH = 0.5;
+  const nPan = m => [Math.round(m.L / 2), Math.max(2, Math.round((m.W - m.gw) / 4))];
+  function panel(m, side, t) {
+    const [nx, nz] = nPan(m);
+    if (side < 2) return side * 100 + clamp(Math.floor((t + m.L / 2) / m.L * nx), 0, nx - 1);
+    return side * 100 + (t > 0 ? 50 : 0) + clamp(Math.floor((Math.abs(t) - m.gw / 2) / (m.W / 2 - m.gw / 2) * nz), 0, nz - 1);
+  }
+  function panelAt(m, id) {
+    const [nx, nz] = nPan(m), side = Math.floor(id / 100), i = id % 100, g = m.gw / 2;
+    if (side < 2) return { x: -m.L / 2 + (i + 0.5) * m.L / nx, z: (side ? 1 : -1) * (m.W / 2 + TH / 2) };
+    return { x: (side === 3 ? 1 : -1) * (m.L / 2 + TH / 2), z: (i >= 50 ? 1 : -1) * (g + (i % 50 + 0.5) * (m.W / 2 - g) / nz) };
+  }
+  // Objets : drapeaux de corner, caisses, tonneaux et bancs dans le couloir
+  function propsOf(m) {
+    const hx = m.L / 2, hz = m.W / 2, l = [];
+    for (const a of [-1, 1]) for (const c of [-1, 1]) l.push({ k: 'flag', x: a * (hx - 0.35), z: c * (hz - 0.35) }, { k: 'crate', x: a * hx * 0.62, z: c * (hz + 3) }, { k: 'bench', x: a * hx * 0.26, z: c * (hz + 3.2) }, { k: 'barrel', x: a * (hx + 3), z: c * hz * 0.7 });
+    return l;
+  }
+  const broke = (m, id) => (m.dmg[id] || 0) > 1;
+  function hurt(m, id, n) {
+    if (broke(m, id)) return;
+    m.dmg[id] = Math.min(2, (m.dmg[id] || 0) + n);
+    const q = id < 400 ? panelAt(m, id) : m.props[id - 400]; m.ev.push({ k: broke(m, id) ? 'break' : 'crack', x: q.x, z: q.z, s: id >= 400 ? 1 : 0 });
+  }
+  // Où est ce point ? -1 sur le terrain, sinon le côté du couloir
+  function reg(m, x, z) {
+    if (Math.abs(z) >= m.W / 2 + TH / 2) return z > 0 ? 1 : 0;
+    return Math.abs(x) >= m.L / 2 + TH / 2 ? (x > 0 ? 3 : 2) : -1;
+  }
+  // Garde un joueur ou un ballon porté du bon côté de ce qui est encore debout. (rx, rz) : d'où il vient. bash(id) : casse-t-il le panneau ?
+  function solid(m, o, r, rx, rz, bash) {
+    const hx = m.L / 2, hz = m.W / 2, g = m.gw / 2 + 0.17, bx = hx + NET + 0.5;
+    o.x = clamp(o.x, -hx - OUT + r, hx + OUT - r); o.z = clamp(o.z, -hz - OUT + r, hz + OUT - r);
+    const sx = Math.sign(o.x) || 1, sz = Math.sign(o.z) || 1;
+    if (Math.abs(o.x) <= hx + TH && Math.abs(o.z) > hz - r && Math.abs(o.z) < hz + TH + r) {
+      const id = panel(m, sz > 0 ? 1 : 0, o.x); if (!broke(m, id) && !(bash && bash(id))) o.z = sz * (Math.abs(rz) < hz + TH / 2 ? hz - r : hz + TH + r);
+    }
+    if (Math.abs(o.z) <= hz + TH && Math.abs(o.z) >= g && Math.abs(o.x) > hx - r && Math.abs(o.x) < hx + TH + r) {
+      const id = panel(m, sx > 0 ? 3 : 2, o.z); if (!broke(m, id) && !(bash && bash(id))) o.x = sx * (Math.abs(rx) < hx + TH / 2 ? hx - r : hx + TH + r);
+    }
+    if (Math.abs(o.z) < g + r && Math.abs(o.x) > hx - r && Math.abs(o.x) < bx + r) { // la cage
+      if (Math.abs(rx) <= hx && Math.abs(o.z) < g) o.x = sx * (hx - r);
+      else if (Math.abs(rz) >= g) o.z = (Math.sign(rz) || 1) * (g + r);
+      else if (Math.abs(rx) > hx) o.x = sx * (bx + r);
+    }
+  }
+  // Prochain point à rejoindre pour aller là-bas : par la brèche la plus proche, et par les coins du couloir
+  function route(m, p, tx, tz) {
+    const w = path(m, p, tx, tz), g = m.gw / 2 + 0.6, bx = m.L / 2 + NET + 0.5, sx = Math.sign(p.x);
+    // Derrière une cage : on en fait le tour
+    if (reg(m, p.x, p.z) > 1 && Math.min(p.z, w.z) < g && Math.max(p.z, w.z) > -g && (Math.abs(p.x) < bx + 0.3 || Math.abs(w.x) < bx + 0.3) && !(Math.abs(p.z) >= g && Math.abs(w.z) >= g && p.z * w.z > 0))
+      return Math.abs(p.x) < bx + 0.35 ? { x: sx * (bx + 0.9), z: p.z } : Math.abs(w.z) < g ? w : { x: sx * (bx + 0.9), z: Math.sign(w.z) * (g + 0.2) };
+    return w;
+  }
+  function path(m, p, tx, tz) {
+    const hx = m.L / 2, hz = m.W / 2, c = reg(m, tx, tz), corner = Math.abs(p.x) > hx + TH / 2 && Math.abs(p.z) > hz + TH / 2;
+    let a = reg(m, p.x, p.z); const alt = corner ? (p.x > 0 ? 3 : 2) : a;
+    const turn = (from, to) => { // d'un côté du couloir à un autre
+      const z = from < 2 ? from : to < 2 ? to : p.z > 0 ? 1 : 0, x = from > 1 ? from : to > 1 ? to : p.x + tx > 0 ? 3 : 2;
+      return { x: (x === 3 ? 1 : -1) * (hx + 2.3), z: (z ? 1 : -1) * (hz + 2.3) };
+    };
+    if (a === c || (alt === c && a >= 0)) return { x: tx, z: tz };
+    if (a >= 0 && c >= 0) return turn(corner && c < 2 ? alt : a, c);
+    let h = null, bd = 1e9, side = 0; const on = a >= 0 ? a : c;
+    for (const k in m.dmg) {
+      const id = +k; if (id >= 400 || !broke(m, id)) continue;
+      const q = panelAt(m, id), e = Math.floor(id / 100), d = hyp(q.x - p.x, q.z - p.z) + hyp(q.x - tx, q.z - tz) + (e === on || (a >= 0 && e === alt) ? 0 : 14);
+      if (d < bd) { bd = d; h = q; side = e; }
+    }
+    if (!h) return { x: clamp(tx, -hx + 0.5, hx - 0.5), z: clamp(tz, -hz + 0.5, hz - 0.5) };
+    if (a >= 0 && side !== a && side !== alt) return turn(corner && side < 2 ? alt : a, side);
+    const nx = side > 1 ? Math.sign(h.x) : 0, nz = side < 2 ? Math.sign(h.z) : 0, w = a >= 0 ? 1 : -1, lat = nx ? Math.abs(p.z - h.z) : Math.abs(p.x - h.x), q = lat > 0.7 ? w : -w;
+    return { x: h.x + nx * q * 1.1, z: h.z + nz * q * 1.1 };
+  }
+
   /* ---------- ballon ---------- */
   function stepBall(m, b, dt, live) {
+    const ox = b.x, oz = b.z;
     if (b.curve) { b.vx += b.curve.ax * dt; b.vz += b.curve.az * dt; if ((b.curve.t -= dt) <= 0) b.curve = null; }
     if (b.y > R + 0.001 || b.vy > 0) b.vy -= m.world.g * (b.dip || 1) * dt;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
@@ -135,13 +215,32 @@ const Sim = (() => {
       if (Math.abs(b.x) < hx + R) { b.x = sx * (hx + R); b.vx = Math.abs(b.vx) * sx * 0.2; }
       return;
     }
-    if (Math.abs(b.z) > hz - R) {
-      if (live) smash(m, b.x, b.y, Math.sign(b.z) * hz);
-      b.z = Math.sign(b.z) * (hz - R); b.vz *= -0.7; b.vx *= 0.92; b.curve = null;
-      if (live) { if (b.bank) { b.bank = 1; b.bt = 0; } m.ev.push({ k: 'wall', v: Math.abs(b.vz) }); b.shot = null; }
+    const g2 = m.gw / 2, sz = Math.sign(b.z), back = () => { if (b.bank) { b.bank = 1; b.bt = 0; } b.shot = null; };
+    // Un panneau arrête le ballon, ou cède : un tir violent le casse, une frappe forte le fissure
+    const holds = (id, v) => {
+      if (broke(m, id) || b.gap === id) return false;
+      const sup = b.shot && b.shot.sup, n = sup || v >= 27 ? 2 : v >= 15 ? 1 : 0;
+      if (live && n) { hurt(m, id, n); if (sup) for (const k of [id - 1, id + 1]) if (panel(m, Math.floor(k / 100), k >= 200 ? panelAt(m, k).z : panelAt(m, k).x) === k) hurt(m, k, 2); }
+      if ((live ? m.dmg[id] || 0 : (m.dmg[id] || 0) + n) < 2) return true;
+      b.gap = id; b.vx *= 0.5; b.vz *= 0.5; b.curve = null; if (live) back(); return false;
+    };
+    const hit = (v, k = 'wall') => { b.curve = null; if (live) { back(); if (v > 1) m.ev.push({ k, v }); } };
+    if (Math.abs(b.z) > hz + OUT - R) { const v = Math.abs(b.vz); b.z = sz * (hz + OUT - R); b.vz *= -0.6; hit(v); }
+    if (Math.abs(b.x) > hx + OUT - R) { const v = Math.abs(b.vx); b.x = sx * (hx + OUT - R); b.vx *= -0.6; hit(v); }
+    if (Math.abs(b.x) <= hx + TH && Math.abs(b.z) > hz - R && Math.abs(b.z) < hz + TH + R && holds(panel(m, sz > 0 ? 1 : 0, b.x), Math.abs(b.vz))) {
+      const w = Math.abs(oz) < hz + TH / 2 ? 1 : -1, v = Math.abs(b.vz); b.z = sz * (w > 0 ? hz - R : hz + TH + R); b.vz = -sz * w * v * 0.7; b.vx *= 0.92; hit(v);
     }
-    if (Math.abs(b.x) > hx - R) {
-      const az = Math.abs(b.z), g2 = m.gw / 2;
+    if (Math.abs(b.z) >= g2 + 0.17) {
+      if (Math.abs(b.z) <= hz + TH && Math.abs(b.x) > hx - R && Math.abs(b.x) < hx + TH + R && holds(panel(m, sx > 0 ? 3 : 2, b.z), Math.abs(b.vx))) {
+        const w = Math.abs(ox) < hx + TH / 2 ? 1 : -1, v = Math.abs(b.vx); b.x = sx * (w > 0 ? hx - R : hx + TH + R); b.vx = -sx * w * v * 0.6; hit(v);
+      }
+    } else if (Math.abs(ox) > hx + R + 0.05) { // derrière la cage : le filet renvoie
+      if (b.y < m.gh + 0.1 && Math.abs(b.x) < hx + NET + 0.1 + R) {
+        const v = hyp(b.vx, b.vz); if (Math.abs(oz) >= g2 + 0.17) { b.z = Math.sign(oz) * (g2 + 0.17); b.vz *= -0.3; } else { b.x = sx * (hx + NET + 0.1 + R); b.vx = sx * Math.abs(b.vx) * 0.3; }
+        hit(v);
+      }
+    } else if (Math.abs(b.x) > hx - R) {
+      const az = Math.abs(b.z);
       const hole = az < g2 - 0.12 && b.y < m.gh - 0.1;
       // Petites cages : un tir parti de son propre camp ne compte pas, la cage le renvoie
       const far = m.mini && b.last && sx === dirOf(b.last.team) && b.from * sx < 0, inside = hole && !far;
@@ -152,7 +251,7 @@ const Sim = (() => {
         const post = !(hole && far) && az < g2 + 0.17 && b.y < m.gh + 0.17;
         b.x = sx * (hx - R); b.vx *= post ? -0.62 : -0.6; b.curve = null;
         if (post) b.vz += rnd(-3, 3) * (live ? 1 : 0);
-        if (live) { if (b.bank) { b.bank = 1; b.bt = 0; } m.ev.push({ k: post ? 'post' : 'wall', v: Math.abs(b.vx) }); b.shot = null; }
+        if (live) { back(); m.ev.push({ k: post ? 'post' : 'wall', v: Math.abs(b.vx) }); }
       }
     }
   }
@@ -193,7 +292,7 @@ const Sim = (() => {
 
   function release(m, p) {
     const b = m.ball;
-    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.bank = 0; b.hold = 0;
+    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.bank = 0; b.gap = -1; b.hold = 0;
     p.noBall = 0.32;
   }
   function launch(m, p, tx, ty, tz, speed) {
@@ -508,13 +607,14 @@ const Sim = (() => {
     const v = inp.jockey ? 3.9 : p.spr ? sprintOf(p) : JOG;
     let wx = inp.mx * v, wz = inp.mz * v;
     if (b.target === p) {
-      const i = intercept(m, p), dx = i.x - p.x, dz = i.z - p.z, d = hyp(dx, dz) || 1, k = Math.min(1, d / 0.6) * SPRINT;
+      const n = intercept(m, p), i = route(m, p, n.x, n.z), dx = i.x - p.x, dz = i.z - p.z, d = hyp(dx, dz) || 1, k = Math.min(1, d / 0.6) * SPRINT;
       wx = dx / d * k * (aim ? 0.8 : 1) + wx * 0.25; wz = dz / d * k * (aim ? 0.8 : 1) + wz * 0.25;
     } else if (c.press) {
       const o = b.owner, gx = -dirOf(team) * m.L / 2;
       let tx = b.x, tz = b.z;
       if (o) { const d = hyp(gx - b.x, b.z) || 1; tx += (gx - b.x) / d * 0.8 + o.vx * 0.15; tz += -b.z / d * 0.8 + o.vz * 0.15; }
       else { const i = intercept(m, p); tx = i.x; tz = i.z; }
+      ({ x: tx, z: tz } = route(m, p, tx, tz));
       const dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz) || 1, k = Math.min(1, d / 0.5) * v;
       wx = dx / d * k; wz = dz / d * k;
     }
@@ -528,7 +628,8 @@ const Sim = (() => {
   /* ---------- ordinateur ---------- */
   const sprintOf = p => JOG + (SPRINT - JOG) * (p.stam > 0.06 ? 1 : 0.3);
   function go(m, p, tx, tz, fast) {
-    tx = clamp(tx, -m.L / 2 + 0.5, m.L / 2 - 0.5); tz = clamp(tz, -m.W / 2 + 0.5, m.W / 2 - 0.5);
+    if (reg(m, m.ball.x, m.ball.z) < 0 || hyp(tx - m.ball.x, tz - m.ball.z) > 5) { tx = clamp(tx, -m.L / 2 + 0.5, m.L / 2 - 0.5); tz = clamp(tz, -m.W / 2 + 0.5, m.W / 2 - 0.5); }
+    const w = route(m, p, tx, tz); tx = w.x; tz = w.z;
     const dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz) || 1;
     p.spr = fast && d > 1.5;
     const v = (p.spr ? sprintOf(p) : JOG) * m.lv[p.team].speed * (m.lv[p.team] !== MATE && m.score[p.team] - m.score[1 - p.team] > 1 ? 0.94 : 1) * Math.min(1, d / 0.9);
@@ -538,6 +639,7 @@ const Sim = (() => {
   function carrier(m, p, dt) {
     const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team], greed = lv.greed * (m.mini && lv !== MATE ? 0.45 : 1), opp = m.players.filter(q => q.team !== p.team);
     const nd = near(opp.filter(q => !q.gk), p.x, p.z), dg = hyp(gx - p.x, p.z);
+    if (reg(m, p.x, p.z) >= 0) { go(m, p, clamp(p.x, -m.L / 2 + 6, m.L / 2 - 6), p.z * 0.4, true); return; } // derrière la clôture : on revient par la brèche
     p.think -= dt;
     if (p.think <= 0 && !p.act) {
       p.think = lv.think * rnd(0.7, 1.4);
@@ -662,14 +764,15 @@ const Sim = (() => {
         }
       }
     }
-    if (!(c && c.fixed) && !b.owner && !sh && db < area + 1.5 && b.y < 2) {
+    const home = reg(m, b.x, b.z) < 0;
+    if (home && !(c && c.fixed) && !b.owner && !sh && db < area + 1.5 && b.y < 2) {
       const i = intercept(m, p), mine = hyp(i.x - p.x, i.z - p.z), o = near(field(m, 1 - t), i.x, i.z).d;
       if (mine < o + 0.5) { go(m, p, i.x, i.z, true); return; }
     }
     if (c && c.fixed) return; // gardien humain : placement au stick, plongeons assistés
     const o = b.owner, defs = field(m, t).filter(q => (q.x - b.x) * s < 0 && Math.abs(q.z - b.z) < 5).length;
     const rush = (ctlsOf(m, t).some(q => q.rush) && db < m.L * 0.45) || (o && o.team !== t && db < 8.5 && defs === 0);
-    if (rush && !poss) { go(m, p, b.x, b.z, true); if (hyp(p.x - b.x, p.z - b.z) < 1.5 && Math.random() < 6 * dt) tackle(m, p, false); return; }
+    if (rush && home && !poss) { go(m, p, b.x, b.z, true); if (hyp(p.x - b.x, p.z - b.z) < 1.5 && Math.random() < 6 * dt) tackle(m, p, false); return; }
     const out = clamp(db * 0.16, 0.5, 2.8), l = db || 1;
     go(m, p, gx + (b.x - gx) / l * out, clamp(b.z / l * out, -m.gw / 2 + 0.4, m.gw / 2 - 0.4), false);
   }
@@ -692,9 +795,10 @@ const Sim = (() => {
       if (k >= 1) { p.act = null; p.y = 0; if (a.k === 'dive') p.noBall = Math.max(p.noBall, 0.2); }
     } else drive(p, dt, b.owner === p ? 0.93 : 1);
     if (p.spr && hyp(p.vx, p.vz) > JOG) p.stam = Math.max(0, p.stam - dt * 0.13); else p.stam = Math.min(1, p.stam + dt * 0.09);
-    p.x = clamp(p.x + p.vx * dt, -m.L / 2 + 0.3, m.L / 2 - 0.3);
-    p.z = clamp(p.z + p.vz * dt, -m.W / 2 + 0.3, m.W / 2 - 0.3);
-    if (m.zone) for (const sd of [-1, 1]) { // le demi-cercle repousse tout le monde
+    const rx = p.x, rz = p.z; p.x += p.vx * dt; p.z += p.vz * dt;
+    // Un tacle glissé, ou un joueur projeté, traverse la clôture
+    solid(m, p, 0.3, rx, rz, a && (a.k === 'slide' || a.k === 'boom') && hyp(p.vx, p.vz) > 3 && m.phase === 'play' ? id => { hurt(m, id, 2); return true; } : null);
+    if (m.zone && reg(m, p.x, p.z) < 0) for (const sd of [-1, 1]) { // le demi-cercle repousse tout le monde
       const gx = sd * m.L / 2, free = hyp(b.x - gx, b.z) < m.zone && (!b.owner || dirOf(b.owner.team) !== sd), dx = p.x - gx, d = hyp(dx, p.z) || 1;
       if (d < m.zone && !free) { const q = Math.min(m.zone - d, 9 * dt); p.x += (Math.abs(dx) < 0.4 ? Math.sign(-gx) : dx / d) * q; p.z += p.z / d * q; }
     }
@@ -811,7 +915,7 @@ const Sim = (() => {
     const k = 1 - Math.exp(-dt * 20), tx = p.x + Math.cos(p.h) * reach, tz = p.z + Math.sin(p.h) * reach;
     const ox = b.x, oz = b.z;
     b.x += (tx - b.x) * k + p.vx * dt * (1 - k); b.z += (tz - b.z) * k + p.vz * dt * (1 - k);
-    b.x = clamp(b.x, -m.L / 2 + R, m.L / 2 - R); b.z = clamp(b.z, -m.W / 2 + R, m.W / 2 - R);
+    solid(m, b, R, p.x, p.z);
     b.vx = (b.x - ox) / dt; b.vz = (b.z - oz) / dt;
     b.y += (R - b.y) * k; b.vy = 0;
   }
@@ -863,9 +967,17 @@ const Sim = (() => {
       teamAI(m, t, dt);
     }
     for (const p of m.players) moveP(m, p, dt);
-    collide(m);
+    collide(m); for (const p of m.players) solid(m, p, 0.3, p.x, p.z);
     if (b.owner) carry(m, dt); else stepBall(m, b, dt, true);
     if (b.net) { goal(m); return; }
+    m.props.forEach((q, i) => {
+      if (broke(m, 400 + i)) return;
+      if (b.y < 1.2 && hyp(b.x - q.x, b.z - q.z) < 0.6 && hyp(b.vx, b.vz) > 4) { hurt(m, 400 + i, 2); if (!b.owner) { b.vx *= 0.6; b.vz *= 0.6; } }
+      else if (m.players.some(p => hyp(p.x - q.x, p.z - q.z) < 0.6 && hyp(p.vx, p.vz) > 2.5)) hurt(m, 400 + i, 2);
+    });
+    // Ballon oublié derrière la clôture : il revient sur le terrain
+    m.lost = !b.owner && reg(m, b.x, b.z) >= 0 ? (m.lost || 0) + dt : 0;
+    if (m.lost > 7) { m.lost = 0; release(m, m.players[b.last ? b.last.id : 0]); b.x = clamp(b.x, -m.L / 2 + 3, m.L / 2 - 3); b.z = clamp(b.z, -m.W / 2 + 3, m.W / 2 - 3); b.y = 4; b.vx = b.vz = b.vy = 0; }
     contact(m, dt);
     if (m.time <= 0) {
       m.time = 0;
@@ -900,6 +1012,6 @@ const Sim = (() => {
     q.wx = inp.mx * v; q.wz = inp.mz * v; drive(q, dt, q.ball ? 0.93 : 1); q.x += q.vx * dt; q.z += q.vz * dt;
   }
 
-  return { DT, R, CHARGE, NET, SIZES, glide, create, step, resume, view, emptyInput, clamp, wrap };
+  return { DT, R, CHARGE, NET, SIZES, glide, create, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

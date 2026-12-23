@@ -34,6 +34,7 @@ const Audio2 = (() => {
     boom: () => { tone('square', 210, 50, 0.4, 0.2); hiss(1100, 0.5, 0.5, 0.22); [0, 70, 130, 210].forEach((t, i) => setTimeout(() => tone('triangle', 300 + i * 90, 200, 0.12, 0.05), 250 + t)); [0, 60, 120, 180, 240].forEach((t, i) => setTimeout(() => tone('triangle', 260 + i * 80, 300 + i * 90, 0.1, 0.05), 950 + t)); },
     emo: e => { tone('triangle', 500 + e.e * 60, 900 + e.e * 60, 0.16, 0.09); },
     super: () => { tone('sawtooth', 90, 900, 0.4, 0.35); hiss(2200, 0.4, 0.6, 0.6); }, ready: () => [523, 659, 784].forEach((f, i) => setTimeout(() => tone('triangle', f, f, 0.16, 0.12), i * 80)),
+    crack: () => { hiss(900, 0.16, 0.5, 0.3); tone('square', 210, 90, 0.18, 0.2); },
     break: () => { hiss(500, 0.4, 0.9, 0.5); tone('square', 140, 35, 0.6, 0.35); },
     save: () => { tone('sine', 170, 60, 0.6, 0.14); hiss(300, 0.7, 0.4, 0.12); },
     skill: () => hiss(2600, 1.4, 0.13, 0.16), call: () => tone('sine', 620, 900, 0.1, 0.12),
