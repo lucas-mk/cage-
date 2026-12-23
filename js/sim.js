@@ -809,6 +809,7 @@ const Sim = (() => {
       else if (a.k === 'boom') { const v = Math.max(0, 1 - k * 4); p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'fall') { p.vx = a.vx * (1 - k); p.vz = a.vz * (1 - k); }
       else if (a.k === 'dive') { const v = a.t < a.stop ? 1 : Math.max(0, 1 - (a.t - a.stop) * 6); p.vx = 0; p.vz = a.vz * v; p.y = a.top * 0.5 * Math.sin(Math.min(1, a.t / Math.max(0.3, a.stop * 1.6)) * Math.PI); }
+      else if (a.k === 'jump' || a.k === 'flip') { drive(p, dt, 1); p.y = a.top * Math.sin(Math.min(1, k) * Math.PI); }
       else if (a.vx !== undefined) { p.vx = a.vx; p.vz = a.vz; }
       else drive(p, dt, 0.75);
       if (k >= 1) { p.act = null; p.y = 0; if (a.k === 'dive') p.noBall = Math.max(p.noBall, 0.2); }
@@ -816,7 +817,7 @@ const Sim = (() => {
     if (p.spr && hyp(p.vx, p.vz) > JOG) p.stam = Math.max(0, p.stam - dt * 0.13); else p.stam = Math.min(1, p.stam + dt * 0.09);
     const rx = p.x, rz = p.z; p.x += p.vx * dt; p.z += p.vz * dt;
     // Un tacle glissé, ou un joueur projeté, traverse la clôture
-    solid(m, p, 0.3, rx, rz, a && (a.k === 'slide' || a.k === 'boom') && hyp(p.vx, p.vz) > 3 && m.phase === 'play' ? id => { hurt(m, id, 2); return true; } : null);
+    solid(m, p, 0.3, rx, rz, a && (a.k === 'slide' || a.k === 'boom') && hyp(p.vx, p.vz) > 3 && (m.phase === 'play' || m.party) ? id => { hurt(m, id, 2); return true; } : null);
     if (m.zone && reg(m, p.x, p.z) < 0) for (const sd of [-1, 1]) { // le demi-cercle repousse tout le monde
       const gx = sd * m.L / 2, free = hyp(b.x - gx, b.z) < m.zone && (!b.owner || dirOf(b.owner.team) !== sd), dx = p.x - gx, d = hyp(dx, p.z) || 1;
       if (d < m.zone && !free) { const q = Math.min(m.zone - d, 9 * dt); p.x += (Math.abs(dx) < 0.4 ? Math.sign(-gx) : dx / d) * q; p.z += p.z / d * q; }
@@ -939,6 +940,32 @@ const Sim = (() => {
     b.y += (R - b.y) * k; b.vy = 0;
   }
 
+  // Caisses, bancs et drapeaux renversés par le ballon ou par un joueur lancé
+  function decor(m) {
+    const b = m.ball;
+    m.props.forEach((q, i) => {
+      if (broke(m, 400 + i)) return;
+      if (b.y < 1.2 && hyp(b.x - q.x, b.z - q.z) < 0.6 && hyp(b.vx, b.vz) > 4) { hurt(m, 400 + i, 2); if (!b.owner) { b.vx *= 0.6; b.vz *= 0.6; } }
+      else if (m.players.some(p => hyp(p.x - q.x, p.z - q.z) < 0.6 && hyp(p.vx, p.vz) > 2.5)) hurt(m, 400 + i, 2);
+    });
+  }
+
+  // Après un but de son équipe, chacun garde son joueur : courir, sauter, glisser, danser, casser le décor
+  const PARTY = 7;
+  const fetes = m => m.party > 0 ? m.ctrl.filter(c => c && c.t === m.goalTeam) : [];
+  function celebrate(m, c, inp, dt) {
+    const p = m.players[c.pid], mag = hyp(inp.mx, inp.mz), edge = k => inp[k] && !c.prev[k];
+    p.spr = inp.sprint && mag > 0.3;
+    const v = p.spr ? sprintOf(p) : JOG; p.wx = inp.mx * v; p.wz = inp.mz * v;
+    if (!p.act && m.pt > 0.3) {
+      if (edge('shoot')) { const run = hyp(p.vx, p.vz) > 5; act(p, run ? 'flip' : 'jump', run ? 0.8 : 0.6, { top: run ? 0.7 : 1 }); p.dance = 0; } // lancé, le saut devient un salto
+      else if (edge('lob')) { if (mag > 0.25) p.h = Math.atan2(inp.mz, inp.mx); act(p, 'slide', 0.85, { vx: Math.cos(p.h) * 11.5, vz: Math.sin(p.h) * 11.5, hit: true }); m.ev.push({ k: 'slide' }); p.dance = 0; }
+      else if (edge('thru')) { p.dance = p.dance ? p.dance % 5 + 1 : m.celes[p.id] || 1; p.since = m.pt; }
+    }
+    if (edge('pass') && m.pt > 1) m.party = 0;
+    c.charge = c.buf = null; c.prev = { ...inp };
+  }
+
   function goal(m) {
     const b = m.ball, t = b.x > 0 ? 0 : 1, by = b.shot ? b.shot.by : b.last;
     m.score[t]++; if (b.shot && b.shot.by.team === t) m.stats[t].on++;
@@ -948,6 +975,8 @@ const Sim = (() => {
     const hero = by && by.team === t ? by : near(field(m, t), b.x, b.z).p;
     m.lastScorer = { team: t, num: hero.num, own: !!by && by.team !== t, id: hero.id };
     for (const p of m.players) { p.wx = p.wz = 0; if (p.team === t && !p.gk && (p === hero || !gone(p))) p.act = null; }
+    const own = m.ctrl.filter(c => c && c.t === t); m.party = own.length ? PARTY : 0;
+    if (own.length === 1 && !own[0].fixed && !hero.gk) own[0].pid = hero.id; // c'est le buteur qu'on fait fêter
     m.ev.push({ k: 'goal', team: t });
   }
 
@@ -962,8 +991,11 @@ const Sim = (() => {
       return;
     }
     if (m.phase === 'goal') {
-      const h = m.players[m.lastScorer.id], s = dirOf(m.goalTeam);
+      const F = fetes(m), h = m.players[F.length && !F.some(c => c.pid === m.lastScorer.id) ? F[0].pid : m.lastScorer.id], s = dirOf(m.goalTeam);
+      if (m.pt > PARTY) m.party = 0;
+      m.ctrl.forEach((c, i) => { if (F.includes(c)) celebrate(m, c, inputs[i] || emptyInput(), dt); });
       for (const p of m.players) {
+        if (F.some(c => c.pid === p.id)) { p.cele = !!p.dance; moveP(m, p, dt); continue; }
         p.wx = p.wz = 0;
         if (p.team === m.goalTeam && !p.gk) {
           if (p === h) go(m, p, s * (m.L / 2 - 3), (h.z >= 0 ? 1 : -1) * (m.W / 2 - 2), true);
@@ -975,7 +1007,9 @@ const Sim = (() => {
         }
         moveP(m, p, dt);
       }
-      collide(m); stepBall(m, b, dt, false); b.net = true;
+      collide(m); for (const p of m.players) solid(m, p, 0.3, p.x, p.z);
+      if (m.party) decor(m);
+      stepBall(m, b, dt, false); b.net = true;
       return;
     }
     m.time -= dt;
@@ -992,11 +1026,7 @@ const Sim = (() => {
     collide(m); for (const p of m.players) solid(m, p, 0.3, p.x, p.z);
     if (b.owner) carry(m, dt); else stepBall(m, b, dt, true);
     if (b.net) { goal(m); return; }
-    m.props.forEach((q, i) => {
-      if (broke(m, 400 + i)) return;
-      if (b.y < 1.2 && hyp(b.x - q.x, b.z - q.z) < 0.6 && hyp(b.vx, b.vz) > 4) { hurt(m, 400 + i, 2); if (!b.owner) { b.vx *= 0.6; b.vz *= 0.6; } }
-      else if (m.players.some(p => hyp(p.x - q.x, p.z - q.z) < 0.6 && hyp(p.vx, p.vz) > 2.5)) hurt(m, 400 + i, 2);
-    });
+    decor(m);
     // Ballon oublié derrière la clôture : il revient sur le terrain
     m.lost = !b.owner && reg(m, b.x, b.z) >= 0 ? (m.lost || 0) + dt : 0;
     if (m.lost > 7) { m.lost = 0; release(m, m.players[b.last ? b.last.id : 0]); b.x = clamp(b.x, -m.L / 2 + 3, m.L / 2 - 3); b.z = clamp(b.z, -m.W / 2 + 3, m.W / 2 - 3); b.y = 4; b.vx = b.vz = b.vy = 0; }
@@ -1010,7 +1040,7 @@ const Sim = (() => {
 
   // À appeler quand la célébration (et le ralenti) sont terminés
   function resume(m) {
-    for (const p of m.players) p.cele = false;
+    m.party = 0; for (const p of m.players) { p.cele = false; p.dance = 0; p.since = 0; }
     if (m.time <= 0 && m.score[0] !== m.score[1]) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); }
     else kickoff(m, 1 - m.goalTeam);
   }
@@ -1023,7 +1053,7 @@ const Sim = (() => {
       p: m.players.map(p => ({
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
         a: p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
-        t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - 0.5) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
+        t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - (p.since || 0.5)) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : p.dance || m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
       }))
     };
   }

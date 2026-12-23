@@ -183,6 +183,7 @@ body.watch #touch,body.watch #emoBtn{display:none!important}
 #emoKeys.cross i{grid-area:2/2;background:#16264a}
 body.noaid #emoKeys,body.touch #emoKeys,body.watch #emoKeys,body.replay #emoKeys{display:none}
 @media(max-width:700px){#emoKeys{display:none}}
+body.fete #touch :is([data-b=extra],[data-b=jockey],[data-b=sw]){visibility:hidden}
 </style>
 </head>
 <body data-screen="menu">
@@ -248,7 +249,7 @@ body.noaid #emoKeys,body.touch #emoKeys,body.watch #emoKeys,body.replay #emoKeys
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 23 décembre à 11:49</p>
+  <p id="version">Version du 23 décembre à 11:52</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -1118,6 +1119,7 @@ const Sim = (() => {
       else if (a.k === 'boom') { const v = Math.max(0, 1 - k * 4); p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'fall') { p.vx = a.vx * (1 - k); p.vz = a.vz * (1 - k); }
       else if (a.k === 'dive') { const v = a.t < a.stop ? 1 : Math.max(0, 1 - (a.t - a.stop) * 6); p.vx = 0; p.vz = a.vz * v; p.y = a.top * 0.5 * Math.sin(Math.min(1, a.t / Math.max(0.3, a.stop * 1.6)) * Math.PI); }
+      else if (a.k === 'jump' || a.k === 'flip') { drive(p, dt, 1); p.y = a.top * Math.sin(Math.min(1, k) * Math.PI); }
       else if (a.vx !== undefined) { p.vx = a.vx; p.vz = a.vz; }
       else drive(p, dt, 0.75);
       if (k >= 1) { p.act = null; p.y = 0; if (a.k === 'dive') p.noBall = Math.max(p.noBall, 0.2); }
@@ -1125,7 +1127,7 @@ const Sim = (() => {
     if (p.spr && hyp(p.vx, p.vz) > JOG) p.stam = Math.max(0, p.stam - dt * 0.13); else p.stam = Math.min(1, p.stam + dt * 0.09);
     const rx = p.x, rz = p.z; p.x += p.vx * dt; p.z += p.vz * dt;
     // Un tacle glissé, ou un joueur projeté, traverse la clôture
-    solid(m, p, 0.3, rx, rz, a && (a.k === 'slide' || a.k === 'boom') && hyp(p.vx, p.vz) > 3 && m.phase === 'play' ? id => { hurt(m, id, 2); return true; } : null);
+    solid(m, p, 0.3, rx, rz, a && (a.k === 'slide' || a.k === 'boom') && hyp(p.vx, p.vz) > 3 && (m.phase === 'play' || m.party) ? id => { hurt(m, id, 2); return true; } : null);
     if (m.zone && reg(m, p.x, p.z) < 0) for (const sd of [-1, 1]) { // le demi-cercle repousse tout le monde
       const gx = sd * m.L / 2, free = hyp(b.x - gx, b.z) < m.zone && (!b.owner || dirOf(b.owner.team) !== sd), dx = p.x - gx, d = hyp(dx, p.z) || 1;
       if (d < m.zone && !free) { const q = Math.min(m.zone - d, 9 * dt); p.x += (Math.abs(dx) < 0.4 ? Math.sign(-gx) : dx / d) * q; p.z += p.z / d * q; }
@@ -1248,6 +1250,32 @@ const Sim = (() => {
     b.y += (R - b.y) * k; b.vy = 0;
   }
 
+  // Caisses, bancs et drapeaux renversés par le ballon ou par un joueur lancé
+  function decor(m) {
+    const b = m.ball;
+    m.props.forEach((q, i) => {
+      if (broke(m, 400 + i)) return;
+      if (b.y < 1.2 && hyp(b.x - q.x, b.z - q.z) < 0.6 && hyp(b.vx, b.vz) > 4) { hurt(m, 400 + i, 2); if (!b.owner) { b.vx *= 0.6; b.vz *= 0.6; } }
+      else if (m.players.some(p => hyp(p.x - q.x, p.z - q.z) < 0.6 && hyp(p.vx, p.vz) > 2.5)) hurt(m, 400 + i, 2);
+    });
+  }
+
+  // Après un but de son équipe, chacun garde son joueur : courir, sauter, glisser, danser, casser le décor
+  const PARTY = 7;
+  const fetes = m => m.party > 0 ? m.ctrl.filter(c => c && c.t === m.goalTeam) : [];
+  function celebrate(m, c, inp, dt) {
+    const p = m.players[c.pid], mag = hyp(inp.mx, inp.mz), edge = k => inp[k] && !c.prev[k];
+    p.spr = inp.sprint && mag > 0.3;
+    const v = p.spr ? sprintOf(p) : JOG; p.wx = inp.mx * v; p.wz = inp.mz * v;
+    if (!p.act && m.pt > 0.3) {
+      if (edge('shoot')) { const run = hyp(p.vx, p.vz) > 5; act(p, run ? 'flip' : 'jump', run ? 0.8 : 0.6, { top: run ? 0.7 : 1 }); p.dance = 0; } // lancé, le saut devient un salto
+      else if (edge('lob')) { if (mag > 0.25) p.h = Math.atan2(inp.mz, inp.mx); act(p, 'slide', 0.85, { vx: Math.cos(p.h) * 11.5, vz: Math.sin(p.h) * 11.5, hit: true }); m.ev.push({ k: 'slide' }); p.dance = 0; }
+      else if (edge('thru')) { p.dance = p.dance ? p.dance % 5 + 1 : m.celes[p.id] || 1; p.since = m.pt; }
+    }
+    if (edge('pass') && m.pt > 1) m.party = 0;
+    c.charge = c.buf = null; c.prev = { ...inp };
+  }
+
   function goal(m) {
     const b = m.ball, t = b.x > 0 ? 0 : 1, by = b.shot ? b.shot.by : b.last;
     m.score[t]++; if (b.shot && b.shot.by.team === t) m.stats[t].on++;
@@ -1257,6 +1285,8 @@ const Sim = (() => {
     const hero = by && by.team === t ? by : near(field(m, t), b.x, b.z).p;
     m.lastScorer = { team: t, num: hero.num, own: !!by && by.team !== t, id: hero.id };
     for (const p of m.players) { p.wx = p.wz = 0; if (p.team === t && !p.gk && (p === hero || !gone(p))) p.act = null; }
+    const own = m.ctrl.filter(c => c && c.t === t); m.party = own.length ? PARTY : 0;
+    if (own.length === 1 && !own[0].fixed && !hero.gk) own[0].pid = hero.id; // c'est le buteur qu'on fait fêter
     m.ev.push({ k: 'goal', team: t });
   }
 
@@ -1271,8 +1301,11 @@ const Sim = (() => {
       return;
     }
     if (m.phase === 'goal') {
-      const h = m.players[m.lastScorer.id], s = dirOf(m.goalTeam);
+      const F = fetes(m), h = m.players[F.length && !F.some(c => c.pid === m.lastScorer.id) ? F[0].pid : m.lastScorer.id], s = dirOf(m.goalTeam);
+      if (m.pt > PARTY) m.party = 0;
+      m.ctrl.forEach((c, i) => { if (F.includes(c)) celebrate(m, c, inputs[i] || emptyInput(), dt); });
       for (const p of m.players) {
+        if (F.some(c => c.pid === p.id)) { p.cele = !!p.dance; moveP(m, p, dt); continue; }
         p.wx = p.wz = 0;
         if (p.team === m.goalTeam && !p.gk) {
           if (p === h) go(m, p, s * (m.L / 2 - 3), (h.z >= 0 ? 1 : -1) * (m.W / 2 - 2), true);
@@ -1284,7 +1317,9 @@ const Sim = (() => {
         }
         moveP(m, p, dt);
       }
-      collide(m); stepBall(m, b, dt, false); b.net = true;
+      collide(m); for (const p of m.players) solid(m, p, 0.3, p.x, p.z);
+      if (m.party) decor(m);
+      stepBall(m, b, dt, false); b.net = true;
       return;
     }
     m.time -= dt;
@@ -1301,11 +1336,7 @@ const Sim = (() => {
     collide(m); for (const p of m.players) solid(m, p, 0.3, p.x, p.z);
     if (b.owner) carry(m, dt); else stepBall(m, b, dt, true);
     if (b.net) { goal(m); return; }
-    m.props.forEach((q, i) => {
-      if (broke(m, 400 + i)) return;
-      if (b.y < 1.2 && hyp(b.x - q.x, b.z - q.z) < 0.6 && hyp(b.vx, b.vz) > 4) { hurt(m, 400 + i, 2); if (!b.owner) { b.vx *= 0.6; b.vz *= 0.6; } }
-      else if (m.players.some(p => hyp(p.x - q.x, p.z - q.z) < 0.6 && hyp(p.vx, p.vz) > 2.5)) hurt(m, 400 + i, 2);
-    });
+    decor(m);
     // Ballon oublié derrière la clôture : il revient sur le terrain
     m.lost = !b.owner && reg(m, b.x, b.z) >= 0 ? (m.lost || 0) + dt : 0;
     if (m.lost > 7) { m.lost = 0; release(m, m.players[b.last ? b.last.id : 0]); b.x = clamp(b.x, -m.L / 2 + 3, m.L / 2 - 3); b.z = clamp(b.z, -m.W / 2 + 3, m.W / 2 - 3); b.y = 4; b.vx = b.vz = b.vy = 0; }
@@ -1319,7 +1350,7 @@ const Sim = (() => {
 
   // À appeler quand la célébration (et le ralenti) sont terminés
   function resume(m) {
-    for (const p of m.players) p.cele = false;
+    m.party = 0; for (const p of m.players) { p.cele = false; p.dance = 0; p.since = 0; }
     if (m.time <= 0 && m.score[0] !== m.score[1]) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); }
     else kickoff(m, 1 - m.goalTeam);
   }
@@ -1332,7 +1363,7 @@ const Sim = (() => {
       p: m.players.map(p => ({
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
         a: p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
-        t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - 0.5) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
+        t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - (p.since || 0.5)) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : p.dance || m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
       }))
     };
   }
@@ -1423,6 +1454,8 @@ const Kit = (() => {
       L[1].a.rotation.x = k * 1.35; L[1].b.rotation.x = t < 0.25 ? 0.9 - t * 3 : 0.1; L[0].a.rotation.x = 0.15; L[0].b.rotation.x = 0.15;
       r.torso.rotation.x = -0.12; r.torso.rotation.y = -k * 0.45; A[0].a.rotation.set(-0.7, 0, -0.9); A[1].a.rotation.set(0.7, 0, 0.7);
     } else if (a === 'head') { r.body.position.y = Math.sin(t * PI) * 0.45; r.torso.rotation.x = -0.35 + t * 0.9; A.forEach(l => l.a.rotation.set(-0.5, 0, l.s * 1.1)); }
+    else if (a === 'jump') { const k = Math.sin(t * PI); A.forEach(l => { l.a.rotation.set(0, 0, l.s * 2.7 * k); l.b.rotation.x = -0.2; }); L.forEach(l => { l.a.rotation.x = -0.5 * k; l.b.rotation.x = 1.3 * k; }); }
+    else if (a === 'flip') { const u = -ease(clamp(t, 0, 1)) * PI * 2, k = Math.sin(t * PI); r.body.rotation.x = u; r.body.position.y = (1 - Math.cos(u)) * 0.8; r.body.position.z = Math.sin(u) * -0.8; L.forEach(l => { l.a.rotation.x = -1.3 * k; l.b.rotation.x = 1.6 * k; }); }
     else if (a === 'spin') r.body.rotation.y = -t * PI * 2;
     else if (a === 'cut' || a === 'feint') { r.body.rotation.z = Math.sin(t * PI) * 0.38 * -v.d; L[1].a.rotation.z = 0.5; }
     else if (a === 'drag') { L[1].a.rotation.x = -0.7 + t; r.torso.rotation.x = -0.1; }
@@ -1941,7 +1974,7 @@ const Input = (() => {
 /* Jeu en ligne de navigateur à navigateur (WebRTC, mis en relation par PeerJS).
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 12, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 13, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, seq = 0;
   const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
@@ -2120,6 +2153,7 @@ const Net = (() => {
     ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', 'Passe'], ['Tir, dans la direction du stick (maintenir pour la puissance)', '○ / B', 'K', 'Tir'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', 'Tir maintenu'], ['Centre, transversale (maintenir pour aller plus loin)', '□ / X', 'L', 'Centre'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', 'Profondeur'], ['Passe en profondeur lobée', 'L1 / LB + profondeur', 'Espace + I', 'Profondeur, glisser vers le haut'],
     ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'Tir, glisser sur le côté'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'Passe, glisser sur le côté'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'Tir, glisser vers le haut'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'Passe, glisser vers le haut'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'Appel'],
     ['Protéger le ballon', 'L2 / LT', 'O', 'Protéger'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Geste, toucher ou glisser'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', 'Tir puis Passe'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', 'Tir avant de recevoir'],
+    ['Après un but de ton équipe'], ['Sauter, ou salto en courant', '○ / B', 'K', 'Sauter'], ['Glisser (casse la clôture)', '□ / X', 'L', 'Glisser'], ['Danser, puis changer de danse', '△ / Y', 'I', 'Danser'], ['Passer au ralenti', '✕ / A', 'J', 'Ralenti'],
     ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'Changer'], ['Presser le porteur (maintenir)', '✕ / A', 'J', 'Presser'], ['Tacle debout', '○ / B', 'K', 'Tacle'], ['Tacle glissé', '□ / X', 'L', 'Glisser'], ['Faire sortir le gardien, ou appeler un renfort sans gardien (maintenir)', '△ / Y', 'I', 'Gardien'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'Renfort'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Face à lui'],
     ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L', 'Demander, En l’air'], ['Demander le ballon en profondeur', '△ / Y', 'I', 'Profondeur']
   ];
@@ -2298,7 +2332,7 @@ const Net = (() => {
   function broadcast() {
     if (snapN++ % 2) return; // 30 photos par seconde
     const v = cur, b = m.ball;
-    const s = { k: 's', n: snapN, w: Math.round(performance.now()), ph: m.phase, pt: q2(m.pt), sc: m.score, tm: q2(m.time), g: m.gold ? 1 : 0, b: [q2(b.x), q2(b.y), q2(b.z), v.b.f], su: m.sup.map(q2), br: m.broken, dm: Object.keys(m.dmg).map(k => k * 10 + m.dmg[k]), ow: b.owner ? b.owner.id : -1, tg: b.target ? b.target.id : -1,
+    const s = { k: 's', n: snapN, w: Math.round(performance.now()), ph: m.phase, pt: q2(m.pt), sc: m.score, tm: q2(m.time), g: m.gold ? 1 : 0, b: [q2(b.x), q2(b.y), q2(b.z), v.b.f], su: m.sup.map(q2), br: m.broken, pa: m.party ? 1 : 0, dm: Object.keys(m.dmg).map(k => k * 10 + m.dmg[k]), ow: b.owner ? b.owner.id : -1, tg: b.target ? b.target.id : -1,
       p: v.p.map((p, i) => [q2(p.x), q2(p.y), q2(p.z), q2(p.h), q2(p.v), q2(p.ph), p.a || 0, q2(p.t), p.d, q2(m.players[i].stam)]),
       c: m.ctrl.map((c, i) => { if (!c) return 0; const p = m.players[c.pid], g = Net.guests.find(q => q.slot === i); return [c.pid, c.attack ? 1 : 0, c.charge ? c.charge.k : 0, c.charge ? q2(c.charge.t) : 0, g ? g.seq : 0, q3(p.vx), q3(p.vz), c.press ? 1 : 0, c.tgt === undefined ? -1 : c.tgt]; }),
       e: evq };
@@ -2321,28 +2355,30 @@ const Net = (() => {
       if (Array.isArray(d.e)) for (const e of d.e) m.ev.push(e);
       if (lastS && d.n < lastS.n) { events(d); return; }
       const now = performance.now(), sk = now - d.w; skew = skew === null ? sk : Math.min(skew + 0.05, sk); lastS = d;
-      m.phase = d.ph; m.pt = d.pt; m.score = [d.sc[0] | 0, d.sc[1] | 0]; m.time = +d.tm; m.gold = !!d.g; if (d.ls) { m.lastScorer = { team: d.ls.team ? 1 : 0, num: d.ls.num | 0, own: !!d.ls.own, id: clamp(d.ls.id | 0, 0, m.players.length - 1) }; m.goalTeam = m.lastScorer.team; } if (d.st) m.stats = d.st.map(o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, +v || 0])));
+      m.phase = d.ph; m.pt = d.pt; m.party = d.pa ? 1 : 0; m.score = [d.sc[0] | 0, d.sc[1] | 0]; m.time = +d.tm; m.gold = !!d.g; if (d.ls) { m.lastScorer = { team: d.ls.team ? 1 : 0, num: d.ls.num | 0, own: !!d.ls.own, id: clamp(d.ls.id | 0, 0, m.players.length - 1) }; m.goalTeam = m.lastScorer.team; } if (d.st) m.stats = d.st.map(o => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, +v || 0])));
       m.sup = [+d.su[0] || 0, +d.su[1] || 0]; m.broken = Array.isArray(d.br) ? d.br.slice(0, 12).map(h => ({ x: +h.x || 0, y: +h.y || 0, z: +h.z || 0 })) : [];
       if (Array.isArray(d.dm)) { m.dmg = {}; for (const k of d.dm.slice(0, 200)) if (k >= 0 && k < 5000) m.dmg[Math.floor(k / 10)] = k % 10 > 1 ? 2 : 1; }
       m.ball.owner = m.players[d.ow] || null; m.ball.target = m.players[d.tg] || null;
       d.c.forEach((c, i) => { if (!c) { m.ctrl[i] = null; return; } const q = m.ctrl[i]; if (!q || !m.players[c[0]]) return; q.pid = c[0]; q.attack = !!c[1]; q.charge = c[2] ? { k: c[2], t: c[3] } : null; q.press = !!c[7]; q.tgt = c[8] | 0; });
       d.p.forEach((p, i) => { m.players[i].stam = +p[9]; });
-      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2], f: d.b[3] }, p: d.p.map(p => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8] })) };
+      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2], f: d.b[3] }, p: d.p.map((p, i) => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8], c: i % 5 })) };
       buf.push(v); if (buf.length > 40) buf.shift();
       if (d.ph === 'play' || (d.ph === 'goal' && d.pt < 0.7)) { ring.push(v); if (ring.length > 65) ring.shift(); } else if (d.ph === 'kickoff') { ring = []; if (replay) stopReplay(); }
       events();
     }
   }
   // Vue de l'invité : photos interpolées, avec son propre joueur anticipé pour effacer le délai
+  const feting = c => !!c && m.phase === 'goal' && !!m.party && c.t === m.goalTeam; // ce joueur fête un but, stick en main
   function guestView(dt) {
     if (!buf.length) return cur;
     const t = performance.now() - skew - 70; let i = buf.length - 1; while (i > 0 && buf[i].w > t) i--;
     const a = buf[i], b = buf[i + 1], v = b ? blend(a, b, clamp((t - a.w) / (b.w - a.w || 1), 0, 1)) : a;
     const c = m.ctrl[mine[0]]; if (!c) return v;
     const me = v.p[c.pid], raw = lastS.p[c.pid], sc = lastS.c[mine[0]]; let tx = 0, tz = 0;
-    if (sc && !raw[6] && m.phase === 'play' && m.ball.target !== m.players[c.pid] && !c.press && screen === 'play') {
+    const out = Sim.reg(m, me.x, me.z) >= 0 ? Sim.OUT : 0;
+    if (sc && (!raw[6] || raw[6] === 'cele') && (m.phase === 'play' || feting(c)) && m.ball.target !== m.players[c.pid] && !c.press && screen === 'play') {
       const q = { x: raw[0], z: raw[2], vx: sc[5], vz: sc[6], ball: lastS.ow === c.pid }; for (const s of sent) if (s.n > sc[4]) Sim.glide(q, s.i, raw[9]);
-      tx = clamp(q.x, -m.L / 2 + 0.3, m.L / 2 - 0.3) - me.x; tz = clamp(q.z, -m.W / 2 + 0.3, m.W / 2 - 0.3) - me.z;
+      tx = clamp(q.x, -m.L / 2 - out + 0.3, m.L / 2 + out - 0.3) - me.x; tz = clamp(q.z, -m.W / 2 - out + 0.3, m.W / 2 + out - 0.3) - me.z;
       const l = Math.hypot(tx, tz); if (l > 2.5) { tx *= 2.5 / l; tz *= 2.5 / l; }
     }
     const k = 1 - Math.exp(-dt * 14); off.x += (tx - off.x) * k; off.z += (tz - off.z) * k;
@@ -2372,7 +2408,7 @@ const Net = (() => {
   addEventListener('keydown', e => {
     Audio2.start();
     if (e.code === 'Escape') { if (screen === 'play') pause(); else if (screen === 'pause') show('play'); else if (screen === 'help' || screen === 'perso') show(back); else if (screen === 'online') toMenu(); return; }
-    if (screen === 'play') { if (replay && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) endReplay(); if (e.code === 'Tab') e.preventDefault(); return; }
+    if (screen === 'play') { if (replay && !e.repeat && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) endReplay(); if (e.code === 'Tab') e.preventDefault(); return; }
     const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code];
     if (k && !(e.target.tagName === 'INPUT' && (k === 'left' || k === 'right'))) navigate(k);
   });
@@ -2388,9 +2424,10 @@ const Net = (() => {
   function padHelp() {
     const c = m.ctrl[mine[0]]; $('pad').style.visibility = c ? 'visible' : 'hidden'; if (!c) return;
     const o = m.ball.owner, sup = !!(c.fixed && o && o.team === c.t && o.id !== c.pid);
-    const air = c.attack && !sup && c.lift > 0, l = Input.labels(), key = l.pass + c.attack + sup + air; if (key === padKey) return; padKey = key;
-    const t = sup ? { pass: 'Demander', shoot: 'Reprise', lob: 'En l’air', thru: 'Profondeur' } : c.attack ? { pass: 'Passe', shoot: 'Tir', lob: 'Centre', thru: air && !Touch.on ? 'Lobée' : 'Profondeur' } : { pass: 'Presser', shoot: 'Tacle', lob: 'Glisser', thru: m.mini ? 'Renfort' : 'Gardien' };
-    Touch.label({ ...t, extra: c.attack ? 'Geste' : 'Renfort', jockey: c.attack ? 'Protéger' : 'Face à lui', sw: c.attack ? 'Appel' : 'Changer' }, c.attack, c.fixed);
+    const fete = feting(c) && !replay, air = c.attack && !sup && c.lift > 0, l = Input.labels(), key = l.pass + c.attack + sup + air + fete; if (key === padKey) return; padKey = key;
+    body.classList.toggle('fete', fete);
+    const t = fete ? { pass: 'Ralenti', shoot: 'Sauter', lob: 'Glisser', thru: 'Danser' } : sup ? { pass: 'Demander', shoot: 'Reprise', lob: 'En l’air', thru: 'Profondeur' } : c.attack ? { pass: 'Passe', shoot: 'Tir', lob: 'Centre', thru: air && !Touch.on ? 'Lobée' : 'Profondeur' } : { pass: 'Presser', shoot: 'Tacle', lob: 'Glisser', thru: m.mini ? 'Renfort' : 'Gardien' };
+    Touch.label({ ...t, extra: c.attack ? 'Geste' : 'Renfort', jockey: c.attack ? 'Protéger' : 'Face à lui', sw: c.attack ? 'Appel' : 'Changer' }, c.attack && !fete, c.fixed);
     const pos = { thru: [107, 24], pass: [107, 106], lob: [42, 65], shoot: [172, 65] };
     $('pad').innerHTML = Object.keys(pos).map(k => `<div style="left:${pos[k][0]}px;top:${pos[k][1]}px"><kbd>${l[k]}</kbd>${t[k]}</div>`).join('');
   }
@@ -2519,10 +2556,10 @@ const Net = (() => {
       const s = m.goalTeam ? -1 : 1; tx = mix(b.x, s * m.L / 2, 0.4); ty = 5.5; tz = m.W / 2 + 7; lx = mix(b.x, s * m.L / 2, 0.1); ly = 1; lz = b.z * 0.6; fov = 24; k = replay.t < 3 ? 1 : 1 - Math.exp(-dt * 6);
     } else {
       const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
-      let fx = b.x; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
-      if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { const h = v.p[m.lastScorer.id]; fx = h.x; fov = 22; }
-      const far = Sim.reg(m, b.x, b.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 3 : 0); lz = clamp(b.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
-      const up = Math.max(0, Math.min(b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
+      let fx = b.x, hug = null; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
+      if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { hug = v.p[feting(c) ? c.pid : m.lastScorer.id]; fx = hug.x; fov = feting(c) ? 25 : 22; }
+      const o = hug || b, far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 3 : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
+      const up = Math.max(0, Math.min(hug ? 0 : b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
       tx = lx * 0.94; ty = Z * 0.6; tz = lz + Z * 0.8;
       if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
     }
@@ -2588,7 +2625,7 @@ const Net = (() => {
     if (mode === 'guest') {
       gacc = Math.min(gacc + dt, 0.1);
       while (gacc >= Sim.DT) { gacc -= Sim.DT; if (inp[0]) { const i = { ...inp[0] }; sent.push({ n: Net.input(i), i }); if (sent.length > 40) sent.shift(); inp[0].skill = null; } wait[0] = null; }
-      if (m.phase === 'goal' && m.pt > 1.5 && ring.length > 30) startReplay(30);
+      if (m.phase === 'goal' && m.pt > 1.5 && !m.party && ring.length > 30) startReplay(30);
       cur = guestView(dt);
     } else {
       let slowed = 1; if (stop > 0) { stop -= dt; if (mode === 'local') slowed = 0.06; }
@@ -2600,7 +2637,8 @@ const Net = (() => {
         Sim.step(m, all); for (const i of inp) i.skill = null; wait[0] = wait[1] = null;
         cur = Sim.view(m); events(); if (mode === 'host') broadcast();
         if (m.phase === 'play' || (m.phase === 'goal' && m.pt < 0.7)) { ring.push(cur); if (ring.length > 130) ring.shift(); } else if (m.phase === 'kickoff') ring = [];
-        if (m.phase === 'goal' && m.pt > 1.6) {
+        if (m.phase === 'goal' && m.pt > 1.6 && !m.party) {
+          if (mode === 'host') { snapN += snapN % 2; broadcast(); } // les invités lancent leur ralenti au même moment
           if (mode === 'demo' || ring.length < 60) { Sim.resume(m); prev = cur = Sim.view(m); } else startReplay(60);
           break;
         }

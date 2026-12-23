@@ -173,3 +173,4 @@ body.watch #touch,body.watch #emoBtn{display:none!important}
 #emoKeys.cross i{grid-area:2/2;background:#16264a}
 body.noaid #emoKeys,body.touch #emoKeys,body.watch #emoKeys,body.replay #emoKeys{display:none}
 @media(max-width:700px){#emoKeys{display:none}}
+body.fete #touch :is([data-b=extra],[data-b=jockey],[data-b=sw]){visibility:hidden}

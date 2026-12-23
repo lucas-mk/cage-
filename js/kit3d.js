@@ -73,6 +73,8 @@ const Kit = (() => {
       L[1].a.rotation.x = k * 1.35; L[1].b.rotation.x = t < 0.25 ? 0.9 - t * 3 : 0.1; L[0].a.rotation.x = 0.15; L[0].b.rotation.x = 0.15;
       r.torso.rotation.x = -0.12; r.torso.rotation.y = -k * 0.45; A[0].a.rotation.set(-0.7, 0, -0.9); A[1].a.rotation.set(0.7, 0, 0.7);
     } else if (a === 'head') { r.body.position.y = Math.sin(t * PI) * 0.45; r.torso.rotation.x = -0.35 + t * 0.9; A.forEach(l => l.a.rotation.set(-0.5, 0, l.s * 1.1)); }
+    else if (a === 'jump') { const k = Math.sin(t * PI); A.forEach(l => { l.a.rotation.set(0, 0, l.s * 2.7 * k); l.b.rotation.x = -0.2; }); L.forEach(l => { l.a.rotation.x = -0.5 * k; l.b.rotation.x = 1.3 * k; }); }
+    else if (a === 'flip') { const u = -ease(clamp(t, 0, 1)) * PI * 2, k = Math.sin(t * PI); r.body.rotation.x = u; r.body.position.y = (1 - Math.cos(u)) * 0.8; r.body.position.z = Math.sin(u) * -0.8; L.forEach(l => { l.a.rotation.x = -1.3 * k; l.b.rotation.x = 1.6 * k; }); }
     else if (a === 'spin') r.body.rotation.y = -t * PI * 2;
     else if (a === 'cut' || a === 'feint') { r.body.rotation.z = Math.sin(t * PI) * 0.38 * -v.d; L[1].a.rotation.z = 0.5; }
     else if (a === 'drag') { L[1].a.rotation.x = -0.7 + t; r.torso.rotation.x = -0.1; }
