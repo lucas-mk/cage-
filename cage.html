@@ -294,7 +294,7 @@ body.touch:not(.pad) .brick:active{--c:#ffd046;--lit:#ffe695;--side:#c08a10;colo
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 23 décembre à 16:30</p>
+  <p id="version">Version du 23 décembre à 16:41</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -420,7 +420,8 @@ const Sim = (() => {
       ball: { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, owner: null, last: null, target: null, shot: null, curve: null, net: false, hold: 0 },
       path: []
     };
-    m.props = propsOf(m);
+    m.props = propsOf(m); m.dirt = []; // dirt : endroits salis par les tacles et les explosions
+    m.crew = [-1, 1].map((s, i) => ({ i, st: 'wait', x: s * 6, z: -m.W / 2 - 2.2, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: i * 2, act: null, wait: 14 + i * 7, busy: 0, calm: 0, slow: 0 }));
     for (let t = 0; t < 2; t++) {
       for (let i = 0; i < n; i++) {
         m.players.push({
@@ -672,7 +673,81 @@ const Sim = (() => {
   const gone = p => !!p.act && p.act.k === 'boom';
   function boom(m, p, dir, push) {
     act(p, 'boom', 1.6, { vx: Math.cos(dir) * push, vz: Math.sin(dir) * push, d: dir || 0.01 }); p.noBall = 1.6; p.y = 0;
+    soil(m, p.x + Math.cos(dir) * push * 0.4, p.z + Math.sin(dir) * push * 0.4, 1.3);
     m.ev.push({ k: 'boom', id: p.id });
+  }
+
+  /* ---------- balayeurs ---------- */
+  // Deux balayeurs attendent derrière la clôture du fond. Ils viennent nettoyer les vieilles traces quand le jeu est loin, et détalent dès qu'il approche
+  function soil(m, x, z, r = 0) {
+    for (const [a, c] of r ? [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]] : [[0, 0]]) {
+      const q = { x: x + a, z: z + c, t: m.clock };
+      if (Math.abs(q.x) < m.L / 2 - 1 && Math.abs(q.z) < m.W / 2 - 0.5) m.dirt.push(q);
+    }
+    if (m.dirt.length > 400) m.dirt.splice(0, m.dirt.length - 400);
+  }
+  const AGE = 15, STINT = 20; // les traces restent au moins 15 s ; un passage dure au plus 20 s
+  // Distance du jeu à ce point, en comptant où le ballon sera dans moins d'une seconde
+  function danger(m, x, z) {
+    const b = m.ball, v = b.owner || b, k = clamp(((x - b.x) * v.vx + (z - b.z) * v.vz) / (v.vx * v.vx + v.vz * v.vz + 0.01), 0, 0.9);
+    return hyp(b.x + v.vx * k - x, b.z + v.vz * k - z);
+  }
+  function crew(m, dt) {
+    const b = m.ball, hx = m.L / 2, hz = m.W / 2, live = m.phase === 'play';
+    for (const w of m.crew) {
+      let tx = w.x, tz = w.z, v = 0;
+      if (w.act) {
+        w.act.t += dt; const k = w.act.t / w.act.dur, s = w.act.k === 'boom' ? Math.max(0, 1 - k * 4) : Math.max(0, 1 - k * 2);
+        w.vx = (w.act.vx || 0) * s; w.vz = (w.act.vz || 0) * s; if (k >= 1) { w.act = null; w.st = 'flee'; w.calm = 0; }
+      } else {
+        const out = w.z < -hz - 0.6, near = danger(m, w.x, w.z), scared = live && !out && near < (w.st === 'flee' ? 8 : 5);
+        if (scared && w.st !== 'flee') { if ((w.slow += dt) > 0.3) { w.st = 'flee'; w.calm = 0; m.ev.push({ k: 'panic' }); if (Math.random() < 0.2) act(w, 'fall', 0.7, { vx: w.vx, vz: w.vz }); } } else if (!scared) w.slow = 0;
+        if (w.st === 'wait') {
+          w.wait -= dt; tx = (w.i ? 1 : -1) * 6; tz = -hz - 2.2; v = 2.5;
+          if (w.wait < 0) { const q = spot(m, w, 60); if (q) { w.st = 'work'; w.busy = w.idle = 0; } else w.wait = 2; }
+        } else if (w.st === 'work') {
+          const q = spot(m, w, w.busy ? 14 : 60); w.busy += dt;
+          w.idle = q ? 0 : (w.idle || 0) + dt; if (!q) w.sweep = false;
+          if (w.idle > 5 || w.busy > STINT || m.phase === 'over') w.st = 'home';
+          else if (q) { // sinon il attend un moment, appuyé sur son balai
+            const d = hyp(q.x - w.x, q.z - w.z); w.sweep = d < 1.3; tx = q.x; tz = q.z; v = w.sweep ? 1.5 : 3.8;
+            if (w.sweep) for (const o of m.dirt) if (hyp(o.x - w.x, o.z - w.z) < 1.1) o.c = (o.c || 0) + dt;
+            m.dirt = m.dirt.filter(o => !(o.c > 0.5));
+          }
+        } else if (w.st === 'home') { tx = clamp(w.x, -hx + 4, hx - 4); tz = -hz - 2.2; v = 4; if (out) { w.st = 'wait'; w.wait = rnd(5, 11); } }
+        else { // panique : à l'écart du ballon, plutôt vers la clôture du fond
+          const u = b.owner || b, s = hyp(u.vx, u.vz), dx = w.x - b.x, dz = w.z - b.z, d = hyp(dx, dz) || 1;
+          let ax = dx / d, az = dz / d - 0.35;
+          if (s > 5) { const c = Math.sign(-u.vz * dx + u.vx * dz) || 1; ax += -u.vz / s * c * 1.2; az += u.vx / s * c * 1.2; }
+          if (Math.abs(w.x) > hx - 5) ax -= Math.sign(w.x) * 1.5; if (w.z > hz - 2) az -= 1.5;
+          const l = hyp(ax, az) || 1; tx = w.x + ax / l * 4; tz = w.z + az / l * 4; v = 6.8;
+          w.calm = scared ? 0 : w.calm + dt;
+          if (out) { w.st = 'wait'; w.wait = rnd(4, 9); } else if (w.calm > 1.2) { w.st = w.busy < STINT - 4 ? 'work' : 'home'; }
+        }
+        const dx = tx - w.x, dz = tz - w.z, d = hyp(dx, dz), k = d > 0.15 ? Math.min(v, d * 4) / d : 0, a = Math.min(1, dt * (w.st === 'flee' ? 12 : 7));
+        w.vx += (dx * k - w.vx) * a; w.vz += (dz * k - w.vz) * a;
+        const s = hyp(w.vx, w.vz), want = s > 0.4 ? Math.atan2(w.vz, w.vx) : w.st === 'wait' ? Math.PI / 2 : w.h; w.h = wrap(w.h + clamp(wrap(want - w.h), -9 * dt, 9 * dt));
+        if (live && !out) {
+          // Trop lent : un tir violent ou un tacle glissé le fait éclater, et il resalit tout. Bousculé en pleine course, il tombe
+          const hard = !b.owner && b.y < 1.8 && hyp(b.vx, b.vz) > 17 && hyp(b.x - w.x, b.z - w.z) < 0.7, t = m.players.find(p => !gone(p) && hyp(p.x - w.x, p.z - w.z) < 0.75 && (p.act && p.act.k === 'slide' || hyp(p.vx, p.vz) > 7));
+          if (hard || (t && t.act && t.act.k === 'slide')) { const o = hard ? b : t; boom(m, w, Math.atan2(o.vz, o.vx), 5); }
+          else if (t) { act(w, 'fall', 0.9, { vx: t.vx * 0.6, vz: t.vz * 0.6 }); m.ev.push({ k: 'panic' }); }
+        }
+      }
+      w.x = clamp(w.x + w.vx * dt, -hx + 1, hx - 1); w.z = clamp(w.z + w.vz * dt, -hz - OUT + 0.6, hz - 0.8); w.ph += hyp(w.vx, w.vz) * dt * 2.1;
+      const f = Math.abs(w.z + hz + TH / 2); w.y = w.act && w.act.k === 'boom' ? 0 : f < 1.1 ? 1.25 * (1 - (f / 1.1) ** 2) : 0; // il saute la clôture
+    }
+  }
+  // La trace la plus proche qui mérite un coup de balai : assez ancienne, et loin du jeu
+  function spot(m, w, max) {
+    let best = null, bd = max; const o = m.crew[1 - w.i];
+    for (const q of m.dirt) {
+      if (m.clock - q.t < AGE) continue;
+      const d = hyp(q.x - w.x, q.z - w.z); if (d >= bd) continue;
+      if (danger(m, q.x, q.z) < (m.L / 2 - Math.abs(q.x) < 9 ? 18 : w.busy ? 7 : 12) || (o.st === 'work' && hyp(q.x - o.x, q.z - o.z) < 3)) continue;
+      bd = d; best = q;
+    }
+    return best;
   }
 
   function release(m, p) {
@@ -1187,6 +1262,7 @@ const Sim = (() => {
     if (a) {
       a.t += dt;
       const k = a.t / a.dur;
+      if ((a.k === 'slide' || a.k === 'tackle') && (p.soil = (p.soil || 0) + hyp(p.vx, p.vz) * dt) > 0.8) { p.soil = 0; soil(m, p.x, p.z); }
       if (a.k === 'slide') { const v = Math.max(0, 1 - k * 1.05); p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'tackle') { const v = k < 0.55 ? 1 : 0.15; p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'boom') { const v = Math.max(0, 1 - k * 4); p.vx = a.vx * v; p.vz = a.vz * v; }
@@ -1365,7 +1441,7 @@ const Sim = (() => {
 
   function step(m, inputs = []) {
     const dt = DT, b = m.ball;
-    m.clock += dt; m.pt += dt;
+    m.clock += dt; m.pt += dt; crew(m, dt);
     if (m.phase === 'over') { for (const p of m.players) { p.wx = p.wz = 0; moveP(m, p, dt); } if (!b.owner) stepBall(m, b, dt, true); else carry(m, dt); return; }
     if (m.phase === 'kickoff') {
       for (const p of m.players) { p.wx = p.wz = 0; }
@@ -1437,7 +1513,8 @@ const Sim = (() => {
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
         a: p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
         t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - (p.since || 0.5)) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : p.dance || m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
-      }))
+      })),
+      s: m.crew.map(w => ({ x: w.x, y: w.y, z: w.z, h: w.h, v: hyp(w.vx, w.vz), ph: w.ph, a: w.act ? w.act.k : w.st === 'flee' ? 'panic' : w.st === 'work' && w.sweep ? 'sweep' : null, t: w.act ? w.act.t / w.act.dur : 0, d: w.act ? w.act.d || 1 : 1 }))
     };
   }
 
@@ -1772,6 +1849,16 @@ const Voxel = (() => {
       markM.setMatrixAt(i, mat); markM.setColorAt(i, col.set(color)); markM.count = Math.min(nm, MARKS);
       markM.instanceMatrix.addUpdateRange(i * 16, 16); markM.instanceColor.addUpdateRange(i * 3, 3); markM.instanceMatrix.needsUpdate = markM.instanceColor.needsUpdate = true;
     };
+    // Coup de balai : les cubes proches s'envolent un à un
+    const wipe = (x, z) => {
+      const M = markM.instanceMatrix.array;
+      for (let i = 0; i < markM.count; i++) {
+        const j = i * 16; if (Math.abs(M[j + 12] - x) > 1.3 || Math.abs(M[j + 14] - z) > 1.3 || !M[j + 15] || M[j + 13] < -1 || Math.random() > 0.07) continue;
+        if (Math.random() < 0.3) clod[dn++ % DN] = { x: M[j + 12], y: 0.1, z: M[j + 14], vx: Math.random() * 3 - 1.5, vy: 1.5 + Math.random() * 1.5, vz: Math.random() * 3 - 1.5, t: 0 };
+        markM.setMatrixAt(i, M4.makeScale(0, 0, 0).setPosition(0, -5, 0)); markM.instanceMatrix.addUpdateRange(j, 16); markM.instanceMatrix.needsUpdate = true;
+        if (owner[i] !== undefined) { cells.delete(owner[i]); owner[i] = undefined; }
+      }
+    };
     // Tacle : la terre retournée suit une grille de 20 cm, et des mottes restent sur les bords
     const EARTH = [['#8a5a36', '#7a4e2e', '#9a6a42'], ['#1d3f78', '#244c8c', '#19376a'], ['#c79a54', '#b98b47', '#d3a862'], ['#6f7388', '#646880', '#7d8297']][place] || ['#8a5a36'], CLOD = W.tuft.length ? [...W.turf, ...W.tuft] : W.turf, was = [];
     const any = l => l[Math.floor(Math.random() * l.length)];
@@ -1803,6 +1890,20 @@ const Voxel = (() => {
     const pose = (r, v, time, keep) => {
       const b = v.a === 'boom', c = v.a === 'cele' && v.d === 5; r.g.visible = !b && !c; r.bm.visible = b || c;
       if (b) burst(r, v, v.t, 2.2, true, keep); else if (c) burst(r, { ...v, d: 0 }, (v.t % 1.9) / 1.9, 0); else poseRig(r, v, time);
+    };
+    // Balayeurs : gilet orange, casquette et balai ; un point d'exclamation quand ils paniquent
+    const crew = i => {
+      const r = player(i, { c: '#ff7a1a', s: '#3b4a6b' }, i + 2, false, '', { sk: i ? 4 : 1, hs: 0, hc: i ? 0 : 5, ac: 1, bt: 5 });
+      const v = new Vox().fill(0, 0, 0, 1, 17, 1, '#c98d52').fill(-3, -1, -1, 7, 1, 3, '#7a4e2e').fill(-3, -4, -1, 7, 3, 3, (x, y) => (x + y) % 2 ? '#ffd046' : '#f0b429'), n = new Vox().fill(0, 0, 0, 2, 2, 2, '#ff3b30').fill(0, 3, 0, 2, 5, 2, '#ff3b30');
+      r.broom = grp(r.body, 0, 0.3, 0.42); r.broom.add(mesh(v.geo(S, -S / 2, 0, -S / 2, R), V, 0, 0, 0)); r.bang = grp(r.g, 0, 2.05, 0); r.bang.add(mesh(n.geo(S, -S, 0, -S, R), V, 0, 0, 0)); return r;
+    };
+    const sweeper = (r, w, time, keep) => {
+      const a = w.a, work = a === 'sweep', panic = a === 'panic', q = Math.sin(time * 7 + w.ph); pose(r, { ...w, a: a === 'boom' || a === 'fall' ? a : null }, time, keep);
+      r.bang.visible = panic; r.bang.position.y = 2.05 + Math.abs(Math.sin(time * 9)) * 0.15;
+      r.broom.visible = !panic; r.broom.rotation.set(work ? 0.35 : 0, 0, work ? q * 0.5 : 0); r.broom.position.set(work ? q * 0.3 : 0.42, work ? 0.27 : 0.32, work ? 0.5 : 0.25);
+      if (panic) r.arms.forEach(l => { l.a.rotation.set(-2.7 + Math.sin(time * 22 + l.s) * 0.35, 0, l.s * 0.35); l.b.rotation.x = -0.2; });
+      else if (work) { r.torso.rotation.set(0.28, q * 0.35, 0); r.arms.forEach(l => { l.a.rotation.set(-0.85, 0, -l.s * 0.3); l.b.rotation.x = -0.5; }); }
+      if (work && keep) wipe(w.x + Math.cos(w.h) * 0.4, w.z + Math.sin(w.h) * 0.4);
     };
     const bv = new Vox(); for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) for (let z = -3; z <= 3; z++) { const d = Math.hypot(x, y, z); if (d < 3.4) { const e = [Math.abs(x), Math.abs(y), Math.abs(z)].sort(); bv.set(x, y, z, (e[2] === 3 && e[0] + e[1] <= 1) || (e[0] === 2 && e[2] === 2) ? '#23232e' : '#ffffff'); } }
     const ball = grp(scene); ball.add(mesh(bv.geo(0.066, -0.033, -0.033, -0.033, R, 0.02), V));
@@ -1858,7 +1959,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, player, title, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
+    let last = 0; return { ball, player, crew, sweeper, title, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
   }
   return { build };
 })();
@@ -1976,6 +2077,7 @@ const Audio2 = (() => {
     fans: () => { tone('sine', 175, 70, 0.45, 0.1); hiss(1500, 0.8, 0.3, 0.04); roarOr(0.45, 0.02, 1.15); },
     save: () => { tone('sine', 180, 55, 0.7, 0.14); hiss(1100, 0.7, 0.45, 0.06); sigh(0.55, 0.1); sample(buf.applause, 0.35, 0.5); },
     skill: () => { hiss(900, 1.2, 0.4, 0.17, 0, 3400, 0.03); tone('sine', 520, 980, 0.05, 0.12); },
+    panic: () => [0, 90].forEach((t, i) => setTimeout(() => tone('triangle', 520 + i * 160, 980 + i * 160, 0.12, 0.08), t)),
     call: () => { tone('sine', 640, 900, 0.12, 0.09); tone('sine', 900, 900, 0.09, 0.1, 0.1); },
     jump: () => { tone('sine', 190, 520, 0.14, 0.2); hiss(600, 0.8, 0.14, 0.22, 0, 1700, 0.03); },
     flip: () => { hiss(500, 0.9, 0.26, 0.24, 0, 2600, 0.05); hiss(500, 0.9, 0.22, 0.24, 0.3, 2600, 0.05); tone('sine', 220, 760, 0.14, 0.4); },
@@ -2182,7 +2284,7 @@ const Input = (() => {
 /* Jeu en ligne de navigateur à navigateur (WebRTC, mis en relation par PeerJS).
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 16, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 17, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
   const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
@@ -2291,7 +2393,7 @@ const Net = (() => {
   // mode : demo (derrière les menus), local, host (en ligne, le match tourne ici), guest (en ligne, le match tourne chez l'hôte)
   let cup = null; // tournoi en cours, chez l'hôte ou en local
   const me0 = { team: 0 }, sides = () => opt.cup ? 4 : 2;
-  let mode = 'demo', scene, st, actors = [], marks = [], tags = [], m, kit, names = [], mine = [], prev, cur, ring = [], replay = null;
+  let mode = 'demo', scene, st, actors = [], sweepers = [], marks = [], tags = [], m, kit, names = [], mine = [], prev, cur, ring = [], replay = null;
   let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, emos = {}, looks = {}, place = 0, bannerT = 0, padKey = '', gaugeKey = '', stop = 0, punch = 0, aimRing = null;
   const look = new THREE.Vector3(), eye = new THREE.Vector3(0, 9, 30), v3 = new THREE.Vector3();
   const online = () => mode === 'host' || mode === 'guest';
@@ -2318,6 +2420,7 @@ const Net = (() => {
     if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const k of [].concat(o.material || [])) { if (k.map) k.map.dispose(); k.dispose(); } if (o.shadow && o.shadow.map) o.shadow.map.dispose(); if (o.isInstancedMesh) o.dispose(); });
     scene = new THREE.Scene(); st = Voxel.build(scene, m, { lite, half, place });
     actors = m.players.map(p => st.player(p.team, kit[p.team], p.gk ? 0 : p.slot + 1, p.gk, p.num, looks[p.id]));
+    sweepers = m.crew.map((w, i) => st.crew(i));
     const T = THREE, flat = (g, c, y) => { const r = new T.Mesh(g, new T.MeshBasicMaterial({ color: c })); r.rotation.x = -Math.PI / 2; r.position.y = y; return r; };
     marks = m.ctrl.map((c, i) => {
       const me = mine.indexOf(i), g = new T.Group(), w = me >= 0;
@@ -2591,6 +2694,7 @@ const Net = (() => {
     const s = { k: 's', n: snapN, w: Math.round(performance.now()), ph: m.phase, pt: q2(m.pt), sc: m.score, tm: q2(m.time), g: m.gold ? 1 : 0, b: [q2(b.x), q2(b.y), q2(b.z), v.b.f], su: m.sup.map(q2), br: m.broken, pa: m.party ? 1 : 0, dm: Object.keys(m.dmg).map(k => k * 10 + m.dmg[k]), ow: b.owner ? b.owner.id : -1, tg: b.target ? b.target.id : -1,
       p: v.p.map((p, i) => [q2(p.x), q2(p.y), q2(p.z), q2(p.h), q2(p.v), q2(p.ph), p.a || 0, q2(p.t), p.d, q2(m.players[i].stam)]),
       c: m.ctrl.map((c, i) => { if (!c) return 0; const p = m.players[c.pid], g = Net.guests.find(q => q.slot === i); return [c.pid, c.attack ? 1 : 0, c.charge ? c.charge.k : 0, c.charge ? q2(c.charge.t) : 0, g ? g.seq : 0, q3(p.vx), q3(p.vz), c.press ? 1 : 0, c.tgt === undefined ? -1 : c.tgt]; }),
+      sw: v.s.map(p => [q2(p.x), q2(p.y), q2(p.z), q2(p.h), q2(p.v), q2(p.ph), p.a || 0, q2(p.t), q2(p.d)]),
       e: evq };
     if (m.phase === 'goal') s.ls = m.lastScorer; if (m.phase === 'over') s.st = m.stats;
     evq = []; Net.all(s);
@@ -2617,7 +2721,7 @@ const Net = (() => {
       m.ball.owner = m.players[d.ow] || null; m.ball.target = m.players[d.tg] || null;
       d.c.forEach((c, i) => { if (!c) { m.ctrl[i] = null; return; } const q = m.ctrl[i]; if (!q || !m.players[c[0]]) return; q.pid = c[0]; q.attack = !!c[1]; q.charge = c[2] ? { k: c[2], t: c[3] } : null; q.press = !!c[7]; q.tgt = c[8] | 0; });
       d.p.forEach((p, i) => { m.players[i].stam = +p[9]; });
-      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2], f: d.b[3] }, p: d.p.map((p, i) => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8], c: i % 5 })) };
+      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2], f: d.b[3] }, p: d.p.map((p, i) => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8], c: i % 5 })), s: (Array.isArray(d.sw) ? d.sw : []).slice(0, 2).map(p => ({ x: +p[0], y: +p[1], z: +p[2], h: +p[3], v: +p[4], ph: +p[5], a: p[6] || null, t: +p[7], d: +p[8] })) };
       buf.push(v); if (buf.length > 40) buf.shift();
       if (d.ph === 'play' || (d.ph === 'goal' && d.pt < 0.7)) { ring.push(v); if (ring.length > 65) ring.shift(); } else if (d.ph === 'kickoff') { ring = []; if (replay) stopReplay(); }
       events();
@@ -2638,7 +2742,7 @@ const Net = (() => {
       const l = Math.hypot(tx, tz); if (l > 2.5) { tx *= 2.5 / l; tz *= 2.5 / l; }
     }
     const k = 1 - Math.exp(-dt * 14); off.x += (tx - off.x) * k; off.z += (tz - off.z) * k;
-    const o = { b: { ...v.b }, p: v.p.slice() }; o.p[c.pid] = { ...me, x: me.x + off.x, z: me.z + off.z };
+    const o = { b: { ...v.b }, p: v.p.slice(), s: v.s }; o.p[c.pid] = { ...me, x: me.x + off.x, z: me.z + off.z };
     if (m.ball.owner === m.players[c.pid]) { o.b.x += off.x; o.b.z += off.z; } return o;
   }
 
@@ -2813,7 +2917,7 @@ const Net = (() => {
   const mix = (a, b, k) => a + (b - a) * k;
   function blend(a, b, k) {
     const f = (p, q) => Math.hypot(p.x - q.x, p.z - q.z) > 2 ? q : { ...q, x: mix(p.x, q.x, k), y: mix(p.y, q.y, k), z: mix(p.z, q.z, k), h: q.h !== undefined ? p.h + Sim.wrap(q.h - p.h) * k : 0, ph: mix(p.ph, q.ph, k), t: p.a === q.a ? mix(p.t, q.t, k) : q.t };
-    return { b: f(a.b, b.b), p: b.p.map((q, i) => f(a.p[i], q)) };
+    return { b: f(a.b, b.b), p: b.p.map((q, i) => f(a.p[i], q)), s: b.s.map((q, i) => f(a.s[i], q)) };
   }
   let vw = 1, vh = 1, tallView = false;
   function size() {
@@ -2830,6 +2934,7 @@ const Net = (() => {
   function draw(v, dt) {
     const keep = !replay && mode !== 'demo'; // au ralenti, les traces sont déjà au sol
     v.p.forEach((p, i) => st.pose(actors[i], p, time, keep));
+    v.s.forEach((w, i) => st.sweeper(sweepers[i], w, time, keep));
     const b = v.b; st.ball.position.set(b.x, b.y, b.z);
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);

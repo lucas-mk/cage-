@@ -216,6 +216,16 @@ const Voxel = (() => {
       markM.setMatrixAt(i, mat); markM.setColorAt(i, col.set(color)); markM.count = Math.min(nm, MARKS);
       markM.instanceMatrix.addUpdateRange(i * 16, 16); markM.instanceColor.addUpdateRange(i * 3, 3); markM.instanceMatrix.needsUpdate = markM.instanceColor.needsUpdate = true;
     };
+    // Coup de balai : les cubes proches s'envolent un à un
+    const wipe = (x, z) => {
+      const M = markM.instanceMatrix.array;
+      for (let i = 0; i < markM.count; i++) {
+        const j = i * 16; if (Math.abs(M[j + 12] - x) > 1.3 || Math.abs(M[j + 14] - z) > 1.3 || !M[j + 15] || M[j + 13] < -1 || Math.random() > 0.07) continue;
+        if (Math.random() < 0.3) clod[dn++ % DN] = { x: M[j + 12], y: 0.1, z: M[j + 14], vx: Math.random() * 3 - 1.5, vy: 1.5 + Math.random() * 1.5, vz: Math.random() * 3 - 1.5, t: 0 };
+        markM.setMatrixAt(i, M4.makeScale(0, 0, 0).setPosition(0, -5, 0)); markM.instanceMatrix.addUpdateRange(j, 16); markM.instanceMatrix.needsUpdate = true;
+        if (owner[i] !== undefined) { cells.delete(owner[i]); owner[i] = undefined; }
+      }
+    };
     // Tacle : la terre retournée suit une grille de 20 cm, et des mottes restent sur les bords
     const EARTH = [['#8a5a36', '#7a4e2e', '#9a6a42'], ['#1d3f78', '#244c8c', '#19376a'], ['#c79a54', '#b98b47', '#d3a862'], ['#6f7388', '#646880', '#7d8297']][place] || ['#8a5a36'], CLOD = W.tuft.length ? [...W.turf, ...W.tuft] : W.turf, was = [];
     const any = l => l[Math.floor(Math.random() * l.length)];
@@ -247,6 +257,20 @@ const Voxel = (() => {
     const pose = (r, v, time, keep) => {
       const b = v.a === 'boom', c = v.a === 'cele' && v.d === 5; r.g.visible = !b && !c; r.bm.visible = b || c;
       if (b) burst(r, v, v.t, 2.2, true, keep); else if (c) burst(r, { ...v, d: 0 }, (v.t % 1.9) / 1.9, 0); else poseRig(r, v, time);
+    };
+    // Balayeurs : gilet orange, casquette et balai ; un point d'exclamation quand ils paniquent
+    const crew = i => {
+      const r = player(i, { c: '#ff7a1a', s: '#3b4a6b' }, i + 2, false, '', { sk: i ? 4 : 1, hs: 0, hc: i ? 0 : 5, ac: 1, bt: 5 });
+      const v = new Vox().fill(0, 0, 0, 1, 17, 1, '#c98d52').fill(-3, -1, -1, 7, 1, 3, '#7a4e2e').fill(-3, -4, -1, 7, 3, 3, (x, y) => (x + y) % 2 ? '#ffd046' : '#f0b429'), n = new Vox().fill(0, 0, 0, 2, 2, 2, '#ff3b30').fill(0, 3, 0, 2, 5, 2, '#ff3b30');
+      r.broom = grp(r.body, 0, 0.3, 0.42); r.broom.add(mesh(v.geo(S, -S / 2, 0, -S / 2, R), V, 0, 0, 0)); r.bang = grp(r.g, 0, 2.05, 0); r.bang.add(mesh(n.geo(S, -S, 0, -S, R), V, 0, 0, 0)); return r;
+    };
+    const sweeper = (r, w, time, keep) => {
+      const a = w.a, work = a === 'sweep', panic = a === 'panic', q = Math.sin(time * 7 + w.ph); pose(r, { ...w, a: a === 'boom' || a === 'fall' ? a : null }, time, keep);
+      r.bang.visible = panic; r.bang.position.y = 2.05 + Math.abs(Math.sin(time * 9)) * 0.15;
+      r.broom.visible = !panic; r.broom.rotation.set(work ? 0.35 : 0, 0, work ? q * 0.5 : 0); r.broom.position.set(work ? q * 0.3 : 0.42, work ? 0.27 : 0.32, work ? 0.5 : 0.25);
+      if (panic) r.arms.forEach(l => { l.a.rotation.set(-2.7 + Math.sin(time * 22 + l.s) * 0.35, 0, l.s * 0.35); l.b.rotation.x = -0.2; });
+      else if (work) { r.torso.rotation.set(0.28, q * 0.35, 0); r.arms.forEach(l => { l.a.rotation.set(-0.85, 0, -l.s * 0.3); l.b.rotation.x = -0.5; }); }
+      if (work && keep) wipe(w.x + Math.cos(w.h) * 0.4, w.z + Math.sin(w.h) * 0.4);
     };
     const bv = new Vox(); for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) for (let z = -3; z <= 3; z++) { const d = Math.hypot(x, y, z); if (d < 3.4) { const e = [Math.abs(x), Math.abs(y), Math.abs(z)].sort(); bv.set(x, y, z, (e[2] === 3 && e[0] + e[1] <= 1) || (e[0] === 2 && e[2] === 2) ? '#23232e' : '#ffffff'); } }
     const ball = grp(scene); ball.add(mesh(bv.geo(0.066, -0.033, -0.033, -0.033, R, 0.02), V));
@@ -302,7 +326,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, player, title, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
+    let last = 0; return { ball, player, crew, sweeper, title, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
   }
   return { build };
 })();

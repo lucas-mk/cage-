@@ -65,7 +65,8 @@ const Sim = (() => {
       ball: { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, owner: null, last: null, target: null, shot: null, curve: null, net: false, hold: 0 },
       path: []
     };
-    m.props = propsOf(m);
+    m.props = propsOf(m); m.dirt = []; // dirt : endroits salis par les tacles et les explosions
+    m.crew = [-1, 1].map((s, i) => ({ i, st: 'wait', x: s * 6, z: -m.W / 2 - 2.2, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: i * 2, act: null, wait: 14 + i * 7, busy: 0, calm: 0, slow: 0 }));
     for (let t = 0; t < 2; t++) {
       for (let i = 0; i < n; i++) {
         m.players.push({
@@ -317,7 +318,81 @@ const Sim = (() => {
   const gone = p => !!p.act && p.act.k === 'boom';
   function boom(m, p, dir, push) {
     act(p, 'boom', 1.6, { vx: Math.cos(dir) * push, vz: Math.sin(dir) * push, d: dir || 0.01 }); p.noBall = 1.6; p.y = 0;
+    soil(m, p.x + Math.cos(dir) * push * 0.4, p.z + Math.sin(dir) * push * 0.4, 1.3);
     m.ev.push({ k: 'boom', id: p.id });
+  }
+
+  /* ---------- balayeurs ---------- */
+  // Deux balayeurs attendent derrière la clôture du fond. Ils viennent nettoyer les vieilles traces quand le jeu est loin, et détalent dès qu'il approche
+  function soil(m, x, z, r = 0) {
+    for (const [a, c] of r ? [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r]] : [[0, 0]]) {
+      const q = { x: x + a, z: z + c, t: m.clock };
+      if (Math.abs(q.x) < m.L / 2 - 1 && Math.abs(q.z) < m.W / 2 - 0.5) m.dirt.push(q);
+    }
+    if (m.dirt.length > 400) m.dirt.splice(0, m.dirt.length - 400);
+  }
+  const AGE = 15, STINT = 20; // les traces restent au moins 15 s ; un passage dure au plus 20 s
+  // Distance du jeu à ce point, en comptant où le ballon sera dans moins d'une seconde
+  function danger(m, x, z) {
+    const b = m.ball, v = b.owner || b, k = clamp(((x - b.x) * v.vx + (z - b.z) * v.vz) / (v.vx * v.vx + v.vz * v.vz + 0.01), 0, 0.9);
+    return hyp(b.x + v.vx * k - x, b.z + v.vz * k - z);
+  }
+  function crew(m, dt) {
+    const b = m.ball, hx = m.L / 2, hz = m.W / 2, live = m.phase === 'play';
+    for (const w of m.crew) {
+      let tx = w.x, tz = w.z, v = 0;
+      if (w.act) {
+        w.act.t += dt; const k = w.act.t / w.act.dur, s = w.act.k === 'boom' ? Math.max(0, 1 - k * 4) : Math.max(0, 1 - k * 2);
+        w.vx = (w.act.vx || 0) * s; w.vz = (w.act.vz || 0) * s; if (k >= 1) { w.act = null; w.st = 'flee'; w.calm = 0; }
+      } else {
+        const out = w.z < -hz - 0.6, near = danger(m, w.x, w.z), scared = live && !out && near < (w.st === 'flee' ? 8 : 5);
+        if (scared && w.st !== 'flee') { if ((w.slow += dt) > 0.3) { w.st = 'flee'; w.calm = 0; m.ev.push({ k: 'panic' }); if (Math.random() < 0.2) act(w, 'fall', 0.7, { vx: w.vx, vz: w.vz }); } } else if (!scared) w.slow = 0;
+        if (w.st === 'wait') {
+          w.wait -= dt; tx = (w.i ? 1 : -1) * 6; tz = -hz - 2.2; v = 2.5;
+          if (w.wait < 0) { const q = spot(m, w, 60); if (q) { w.st = 'work'; w.busy = w.idle = 0; } else w.wait = 2; }
+        } else if (w.st === 'work') {
+          const q = spot(m, w, w.busy ? 14 : 60); w.busy += dt;
+          w.idle = q ? 0 : (w.idle || 0) + dt; if (!q) w.sweep = false;
+          if (w.idle > 5 || w.busy > STINT || m.phase === 'over') w.st = 'home';
+          else if (q) { // sinon il attend un moment, appuyé sur son balai
+            const d = hyp(q.x - w.x, q.z - w.z); w.sweep = d < 1.3; tx = q.x; tz = q.z; v = w.sweep ? 1.5 : 3.8;
+            if (w.sweep) for (const o of m.dirt) if (hyp(o.x - w.x, o.z - w.z) < 1.1) o.c = (o.c || 0) + dt;
+            m.dirt = m.dirt.filter(o => !(o.c > 0.5));
+          }
+        } else if (w.st === 'home') { tx = clamp(w.x, -hx + 4, hx - 4); tz = -hz - 2.2; v = 4; if (out) { w.st = 'wait'; w.wait = rnd(5, 11); } }
+        else { // panique : à l'écart du ballon, plutôt vers la clôture du fond
+          const u = b.owner || b, s = hyp(u.vx, u.vz), dx = w.x - b.x, dz = w.z - b.z, d = hyp(dx, dz) || 1;
+          let ax = dx / d, az = dz / d - 0.35;
+          if (s > 5) { const c = Math.sign(-u.vz * dx + u.vx * dz) || 1; ax += -u.vz / s * c * 1.2; az += u.vx / s * c * 1.2; }
+          if (Math.abs(w.x) > hx - 5) ax -= Math.sign(w.x) * 1.5; if (w.z > hz - 2) az -= 1.5;
+          const l = hyp(ax, az) || 1; tx = w.x + ax / l * 4; tz = w.z + az / l * 4; v = 6.8;
+          w.calm = scared ? 0 : w.calm + dt;
+          if (out) { w.st = 'wait'; w.wait = rnd(4, 9); } else if (w.calm > 1.2) { w.st = w.busy < STINT - 4 ? 'work' : 'home'; }
+        }
+        const dx = tx - w.x, dz = tz - w.z, d = hyp(dx, dz), k = d > 0.15 ? Math.min(v, d * 4) / d : 0, a = Math.min(1, dt * (w.st === 'flee' ? 12 : 7));
+        w.vx += (dx * k - w.vx) * a; w.vz += (dz * k - w.vz) * a;
+        const s = hyp(w.vx, w.vz), want = s > 0.4 ? Math.atan2(w.vz, w.vx) : w.st === 'wait' ? Math.PI / 2 : w.h; w.h = wrap(w.h + clamp(wrap(want - w.h), -9 * dt, 9 * dt));
+        if (live && !out) {
+          // Trop lent : un tir violent ou un tacle glissé le fait éclater, et il resalit tout. Bousculé en pleine course, il tombe
+          const hard = !b.owner && b.y < 1.8 && hyp(b.vx, b.vz) > 17 && hyp(b.x - w.x, b.z - w.z) < 0.7, t = m.players.find(p => !gone(p) && hyp(p.x - w.x, p.z - w.z) < 0.75 && (p.act && p.act.k === 'slide' || hyp(p.vx, p.vz) > 7));
+          if (hard || (t && t.act && t.act.k === 'slide')) { const o = hard ? b : t; boom(m, w, Math.atan2(o.vz, o.vx), 5); }
+          else if (t) { act(w, 'fall', 0.9, { vx: t.vx * 0.6, vz: t.vz * 0.6 }); m.ev.push({ k: 'panic' }); }
+        }
+      }
+      w.x = clamp(w.x + w.vx * dt, -hx + 1, hx - 1); w.z = clamp(w.z + w.vz * dt, -hz - OUT + 0.6, hz - 0.8); w.ph += hyp(w.vx, w.vz) * dt * 2.1;
+      const f = Math.abs(w.z + hz + TH / 2); w.y = w.act && w.act.k === 'boom' ? 0 : f < 1.1 ? 1.25 * (1 - (f / 1.1) ** 2) : 0; // il saute la clôture
+    }
+  }
+  // La trace la plus proche qui mérite un coup de balai : assez ancienne, et loin du jeu
+  function spot(m, w, max) {
+    let best = null, bd = max; const o = m.crew[1 - w.i];
+    for (const q of m.dirt) {
+      if (m.clock - q.t < AGE) continue;
+      const d = hyp(q.x - w.x, q.z - w.z); if (d >= bd) continue;
+      if (danger(m, q.x, q.z) < (m.L / 2 - Math.abs(q.x) < 9 ? 18 : w.busy ? 7 : 12) || (o.st === 'work' && hyp(q.x - o.x, q.z - o.z) < 3)) continue;
+      bd = d; best = q;
+    }
+    return best;
   }
 
   function release(m, p) {
@@ -832,6 +907,7 @@ const Sim = (() => {
     if (a) {
       a.t += dt;
       const k = a.t / a.dur;
+      if ((a.k === 'slide' || a.k === 'tackle') && (p.soil = (p.soil || 0) + hyp(p.vx, p.vz) * dt) > 0.8) { p.soil = 0; soil(m, p.x, p.z); }
       if (a.k === 'slide') { const v = Math.max(0, 1 - k * 1.05); p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'tackle') { const v = k < 0.55 ? 1 : 0.15; p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'boom') { const v = Math.max(0, 1 - k * 4); p.vx = a.vx * v; p.vz = a.vz * v; }
@@ -1010,7 +1086,7 @@ const Sim = (() => {
 
   function step(m, inputs = []) {
     const dt = DT, b = m.ball;
-    m.clock += dt; m.pt += dt;
+    m.clock += dt; m.pt += dt; crew(m, dt);
     if (m.phase === 'over') { for (const p of m.players) { p.wx = p.wz = 0; moveP(m, p, dt); } if (!b.owner) stepBall(m, b, dt, true); else carry(m, dt); return; }
     if (m.phase === 'kickoff') {
       for (const p of m.players) { p.wx = p.wz = 0; }
@@ -1082,7 +1158,8 @@ const Sim = (() => {
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
         a: p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
         t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - (p.since || 0.5)) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : p.dance || m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
-      }))
+      })),
+      s: m.crew.map(w => ({ x: w.x, y: w.y, z: w.z, h: w.h, v: hyp(w.vx, w.vz), ph: w.ph, a: w.act ? w.act.k : w.st === 'flee' ? 'panic' : w.st === 'work' && w.sweep ? 'sweep' : null, t: w.act ? w.act.t / w.act.dur : 0, d: w.act ? w.act.d || 1 : 1 }))
     };
   }
 
