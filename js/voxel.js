@@ -64,8 +64,22 @@ const Voxel = (() => {
     // Zone interdite, avec les petites cages
     if (m.zone) for (const s of [-1, 1]) { const z = mesh(new T.CircleGeometry(m.zone, 28, s > 0 ? PI / 2 : -PI / 2, PI), new T.MeshBasicMaterial({ color: '#ff6257', transparent: true, opacity: 0.34, depthWrite: false }), s * hx, 0.03, 0, false); z.rotation.x = -PI / 2; root.add(z); }
     // Buts
+    const haloT = tex(128, 128, c => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,60,45,1)'); g.addColorStop(0.25, 'rgba(255,40,30,.55)'); g.addColorStop(1, 'rgba(255,20,20,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
+    const beamT = tex(128, 64, c => { const g = c.createLinearGradient(0, 0, 128, 0); g.addColorStop(0, 'rgba(255,60,45,.95)'); g.addColorStop(1, 'rgba(255,20,20,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 27); c.lineTo(128, 0); c.lineTo(128, 64); c.lineTo(0, 37); c.fill(); });
     const post = []; for (const s of [-1, 1]) { for (let y = 0; y < m.gh * 5; y++) for (const k of [-1, 1]) post.push([s * hx, 0.1 + y * 0.2, k * m.gw / 2, '#ffffff'], [s * (hx + Sim.NET), 0.1 + y * 0.2, k * m.gw / 2, '#dfe6ea', 0.7]); for (let z = -m.gw / 2; z <= m.gw / 2 + 0.01; z += 0.2) post.push([s * hx, m.gh, z, '#ffffff'], [s * (hx + Sim.NET), m.gh, z, '#dfe6ea', 0.7]); }
     const postM = cubes(post, 0.2);
+    // Gyrophare de but, sur un mât derrière chaque cage : s'allume quand le ballon est dedans
+    const LY = m.gh + 0.75, LX = hx + Sim.NET + 0.25, lamps = [-1, 1].map(s => {
+      const g = grp(root); g.position.set(s * LX, 0, 0);
+      g.add(mesh(box(0.16, LY - 0.2, 0.16), new T.MeshLambertMaterial({ color: '#dfe6ea' }), 0, (LY - 0.2) / 2, 0), mesh(box(0.8, 0.2, 0.8), new T.MeshLambertMaterial({ color: '#23232e' }), 0, LY - 0.2, 0));
+      const bulb = mesh(box(0.6, 0.6, 0.6), new T.MeshBasicMaterial({ color: '#7a1f1c' }), 0, LY + 0.2, 0, false), on = grp(g), turn = grp(on); g.add(bulb); on.position.y = LY + 0.2;
+      const add = (map, w, h, o) => new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, transparent: true, opacity: o, side: T.DoubleSide, depthWrite: false }));
+      const halo = new T.Sprite(new T.SpriteMaterial({ map: haloT, transparent: true, opacity: 0.8, depthWrite: false })); halo.scale.setScalar(5.5); on.add(halo);
+      for (const k of [0, PI]) for (const r of [0, PI / 2]) { const a = grp(turn), q = add(beamT, 7, 2.4, 0.75); a.rotation.y = k; q.position.x = 3.5; q.rotation.x = r; a.add(q); }
+      const spot = add(haloT, 11, 11, 0.55); spot.rotation.x = -PI / 2; spot.position.set(-s * 3.5, 0.06 - LY - 0.2, 0); on.add(spot);
+      on.visible = false; return { s, bulb, on, turn, halo };
+    });
+    const lamp = (side, t) => lamps.forEach(l => { const v = l.s === side; if (l.on.visible !== v) { l.on.visible = v; l.bulb.material.color.set(v ? '#ff4a3d' : '#7a1f1c'); } if (v) { l.turn.rotation.y = t * 5; l.halo.scale.setScalar(5.5 + Math.sin(t * 5) * 0.6); } });
     // Filets en panneaux, pour pouvoir en arracher un morceau
     const panel = [], q4 = new T.Quaternion(), e3 = new T.Euler(), p3 = new T.Vector3(), s3 = new T.Vector3(), D = Sim.NET;
     const sheet = (w, h, rx, ry, at) => { const a = Math.round(w / 0.6), b = Math.round(h / 0.6); for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) panel.push([...at((i + 0.5) / a - 0.5, (j + 0.5) / b - 0.5), rx, ry, w / a, h / b]); };
@@ -218,7 +232,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, player, trophy, confetti, pose, smash, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
+    let last = 0; return { ball, player, trophy, confetti, pose, smash, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
   }
   return { build };
 })();

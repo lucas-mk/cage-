@@ -29,7 +29,7 @@ const Sim = (() => {
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
   const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0 };
-  const CHARGE = 0.6; // secondes pour un tir à pleine puissance
+  const CHARGE = { shoot: 0.36, lob: 0.36, thru: 0.3 }; // secondes pour remplir la jauge : courte, pour que le geste parte vite
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw'];
 
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -267,7 +267,7 @@ const Sim = (() => {
       if (spot) { tx = spot.x; tz = spot.z; T = (0.95 + hyp(tx - b.x, tz - b.z) * 0.034) * Math.pow(15 / m.world.g, 0.25); } else { tx += q.vx * T * 0.8; tz += q.vz * T * 0.8; }
       if (tx * s > m.L / 2 - 2) tx = s * (m.L / 2 - 2);
     } else {
-      if (kind === 'thru') { const lead = 5 + pow * 8; tx += s * lead; if (tx * s > m.L / 2 - 4) tx = s * Math.max(m.L / 2 - 4, q.x * s); tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 1.6; }
+      if (kind === 'thru') { const lead = 3.5 + pow * 4.7; tx += s * lead; if (tx * s > m.L / 2 - 4) tx = s * Math.max(m.L / 2 - 4, q.x * s); tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 1.6; }
       T = d0 / (groundSpeed(d0) * 0.8);
       if (kind !== 'thru') { tx += q.vx * T * 0.75; tz += q.vz * T * 0.75; }
     }
@@ -276,7 +276,7 @@ const Sim = (() => {
     const d = hyp(tx - b.x, tz - b.z);
     if (kind === 'lob') launch(m, p, tx, 1.3, tz, Math.max(4, d / T));
     else {
-      const v = groundSpeed(d) * (hard ? 1.35 : kind === 'thru' ? 1.42 : 1.05);
+      const v = groundSpeed(d) * (hard ? 1.35 : kind === 'thru' ? 1.04 + pow * 0.38 : 1.05);
       b.vx = (tx - b.x) / (d || 1) * v; b.vz = (tz - b.z) / (d || 1) * v; b.vy = held ? 1 : 0.4;
     }
     p.h = Math.atan2(tz - p.z, tx - p.x);
@@ -294,7 +294,7 @@ const Sim = (() => {
     }
     // Centre maintenu : on vise plus loin, jusqu'à l'autre côté du terrain
     let spot = null;
-    const lob = cmd.k === 'lob', want = lob && cmd.pow > 0.3 ? 8 + (cmd.pow - 0.3) * 50 : cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
+    const lob = cmd.k === 'lob', want = cmd.k === 'thru' ? 14 : lob && cmd.pow > 0.3 ? 8 + (cmd.pow - 0.3) * 50 : cmd.pow > 0.3 ? 5 + cmd.pow * 22 : 0;
     let q = choose(m, p, aim, want, cmd.k === 'thru', lob);
     if (lob && !p.gk && p.x * s > m.L / 2 - 11 && Math.abs(p.z) > m.W * 0.2) {
       // Près du but : le partenaire dans l'axe, ou au second poteau si le centre est maintenu
@@ -409,7 +409,7 @@ const Sim = (() => {
         if (edge && k !== 'shoot') {
           c.dead[k] = true; m.ev.push({ k: 'ask', id: p.id, s: k === 'thru' ? 'En profondeur !' : 'Passe !' });
           if (k === 'thru') p.run = 1.6;
-          if (!ctlOf(m, b.owner) && !b.owner.act) { passTo(m, b.owner, p, k, 0.3); break; }
+          if (!ctlOf(m, b.owner) && !b.owner.act) { passTo(m, b.owner, p, k, k === 'thru' ? 0.7 : 0.3); break; }
         }
         continue;
       }
@@ -420,8 +420,8 @@ const Sim = (() => {
             act(p, 'feint', 0.28, { vx: (aim ? aim.x : Math.cos(p.h)) * 6.5, vz: (aim ? aim.z : Math.sin(p.h)) * 6.5 });
             if (aim) p.h = Math.atan2(aim.z, aim.x);
             p.safe = 0.3; m.ev.push({ k: 'skill', name: 'Feinte de frappe', team, id: p.id });
-          } else if (k === 'shoot' || k === 'lob') c.charge = { k, t: 0 };
-          else { c.buf = { k, pow: k === 'thru' ? 0.4 : 0.2, aim, mod: inp.fin ? 'fin' : inp.sw ? 'chip' : null, ttl: 0.6 }; c.charge = null; c.dead[k] = true; } // la passe part à l'appui
+          } else if (CHARGE[k]) c.charge = { k, t: 0 };
+          else { c.buf = { k, pow: 0.2, aim, mod: inp.fin ? 'fin' : inp.sw ? 'chip' : null, ttl: 0.6 }; c.charge = null; c.dead[k] = true; } // la passe part à l'appui
         }
       } else if (!c.dead[k]) {
         if (k === 'pass' && down) c.press = true;
@@ -433,8 +433,8 @@ const Sim = (() => {
     if (!mine) { c.charge = null; if (inp.fin) c.second = true; }
     if (c.charge) {
       c.charge.t += dt;
-      if (!inp[c.charge.k] || c.charge.t >= CHARGE) {
-        c.buf = { k: c.charge.k, pow: clamp(0.3 + 0.7 * c.charge.t / CHARGE, 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw ? 'chip' : null, ttl: 0.7 };
+      if (!inp[c.charge.k] || c.charge.t >= CHARGE[c.charge.k]) {
+        c.buf = { k: c.charge.k, pow: clamp((c.charge.k === 'thru' ? 0 : 0.3) + (c.charge.k === 'thru' ? 1 : 0.7) * c.charge.t / CHARGE[c.charge.k], 0, 1), aim, mod: inp.fin ? 'fin' : inp.sw ? 'chip' : null, ttl: 0.7 };
         if (inp[c.charge.k]) c.dead[c.charge.k] = true;
         c.charge = null;
       }
@@ -510,7 +510,7 @@ const Sim = (() => {
       if (best && !best.gk && Math.abs(p.z) > m.W * 0.27 && (gx - p.x) * s < 8 && (gx - best.x) * s < 10 && Math.random() < 0.5) return passTo(m, p, best, 'lob', 0.4);
       if (best && bs > 2.55 - (nd.d < 2.4 ? 0.95 : 0)) {
         const spaceAhead = near(opp, best.x + s * 6, best.z).d;
-        return passTo(m, p, best, spaceAhead > 3.5 && !best.gk && (gx - best.x) * s > 9 && Math.random() < 0.4 ? 'thru' : 'pass', 0.3);
+        return passTo(m, p, best, spaceAhead > 3.5 && !best.gk && (gx - best.x) * s > 9 && Math.random() < 0.4 ? 'thru' : 'pass', 0.7);
       }
       // Conduite de balle : meilleure direction parmi 14
       let ba = 0, bv = -9;
