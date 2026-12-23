@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=f3e447e6">
+<link rel="stylesheet" href="style.css?v=b11214ef">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -58,6 +58,22 @@
   <div class="pair"><button class="brick big" id="go"><span>Jouer</span></button><button class="brick" id="closeSetup"><span>Retour</span></button></div>
 </section>
 
+<section id="mode" class="stack">
+  <h1>Choisis le mode</h1>
+  <button class="brick big" id="modeDuel"><span>1 contre 1<small>Chacun dirige toute son équipe.</small></span></button>
+  <button class="brick big" id="modeSolo"><span>Un joueur chacun<small>Chacun garde son joueur, sans ordinateur. On peut être 2 contre 3.</small></span></button>
+  <button class="brick" id="modeOff"><span>Retour</span></button>
+</section>
+
+<section id="sides" class="panel wide">
+  <h1>Choisis ton côté</h1>
+  <div class="camps"><button data-col="0" id="camp0"></button><button data-col="1" id="sidesN" aria-label="Au milieu, ne pas jouer"></button><button data-col="2" id="camp1"></button></div>
+  <div id="lanes"></div>
+  <p id="sidesHint">Gauche et droite pour changer de côté, chacun avec sa manette, son clavier ou son téléphone. Sur un écran tactile, touche une équipe. Au milieu, on ne joue pas.</p>
+  <p id="sidesMsg" role="status"></p>
+  <div class="go"><button class="play hostonly" id="sidesGo"></button><button class="hostonly" id="sidesBack">Retour</button><button class="guestonly" id="sidesQuit">Quitter</button></div>
+</section>
+
 <section id="perso" class="panel">
   <h1>Mon personnage</h1>
   <div class="row"><h2><label for="cname">Nom</label></h2><input id="cname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Joueur"></div>
@@ -84,7 +100,7 @@
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 23 décembre à 17:11</p>
+  <p id="version">Version du 23 décembre à 18:35</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -105,14 +121,16 @@
   <div id="scan" class="hostonly"><canvas id="qr" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><div><h2>Scanne avec ton téléphone</h2><p>Il devient ta manette, le match reste sur cet écran. Rien à installer, jusqu’à 9 téléphones.</p><p>Le plus fluide : téléphone et ordinateur sur le même Wi-Fi.</p></div></div>
   <p id="lobbyHint"></p>
   <div class="settings hostonly">
-  <div class="row"><h2>Joueurs</h2><div class="opts" id="l-n"></div></div>
-  <div class="row"><h2>Cages</h2><div class="opts" id="l-mini"></div></div>
-  <div class="row"><h2>Formule</h2><div class="opts" id="l-cup"></div></div>
+  <div class="row"><h2>Mode</h2><div class="opts" id="l-solo"></div></div>
+  <div class="row duel"><h2>Joueurs</h2><div class="opts" id="l-n"></div></div>
+  <div class="row duel"><h2>Cages</h2><div class="opts" id="l-mini"></div></div>
+  <div class="row duel"><h2>Formule</h2><div class="opts" id="l-cup"></div></div>
   <div class="row"><h2>Durée</h2><div class="opts" id="l-min"></div></div>
   <div class="row"><h2>Terrain</h2><div class="opts" id="l-place"></div></div>
-  <div class="row"><h2>Ordinateur</h2><div class="opts" id="l-lv"></div></div>
+  <div class="row duel"><h2>Ordinateur</h2><div class="opts" id="l-lv"></div></div>
   </div>
   <div class="sides"><div><h2 id="side0">Rouges</h2><ul id="roster0"></ul></div><div><h2 id="side1">Adversaires</h2><ul id="roster1"></ul></div><div><h2 id="side2"></h2><ul id="roster2"></ul></div><div><h2 id="side3"></h2><ul id="roster3"></ul></div></div>
+  <p id="watchers"></p>
   <p id="lobbyMsg" role="status"></p>
   <div class="go"><button class="play hostonly" id="launch">Lancer le match</button><button id="swap">Changer d’équipe</button><button id="join2" hidden></button><button id="leave">Quitter</button></div>
 </section>
@@ -130,21 +148,22 @@
   <div id="stats"></div>
   <p id="endWait"></p>
   <button class="play" id="again">Revanche</button>
+  <button id="resides" hidden>Changer de côtés</button>
   <button id="toLobby" hidden>Retour au salon</button>
   <button id="toMenu">Retour au menu</button>
 </section>
 
 <script src="js/three.min.js?v=ccabb6c3"></script>
-<script src="js/sim.js?v=971b17e2"></script>
+<script src="js/sim.js?v=9a5eeed4"></script>
 <script src="js/kit3d.js?v=512e1c35"></script>
 <script src="js/voxel.js?v=4377aabb"></script>
 <script src="js/audio.js?v=bd915eee"></script>
 <script src="js/touch.js?v=53a2d4b8"></script>
-<script src="js/input.js?v=09ab1571"></script>
+<script src="js/input.js?v=c4627626"></script>
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=1cb1c3ab"></script>
-<script src="js/main.js?v=f68bfe1e"></script>
+<script src="js/net.js?v=44f5df77"></script>
+<script src="js/main.js?v=6ba1faa4"></script>
 </body>
 </html>

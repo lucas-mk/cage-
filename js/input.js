@@ -71,6 +71,11 @@ const Input = (() => {
     if (!two) return [g.reduce(merge, kb), null];
     return g.length > 1 ? [merge(g[0], kb), g[1]] : [kb, g[0] || Sim.emptyInput()];
   }
+  // Un seul appareil : 'kb' (clavier et tactile) ou le numéro d'une manette. Débranchée, elle ne fait rien
+  function device(d, face) {
+    if (d === 'kb') return merge(readKeys(face), Touch.read(face));
+    const g = pads().find(q => q.index === d); return g ? readPad(g) : Sim.emptyInput();
+  }
   const held = {};
   function nav() { // appuis pour les menus, avec répétition du stick
     const out = [];
@@ -81,14 +86,14 @@ const Input = (() => {
         const id = g.index + k, now = performance.now();
         if (!s[k]) { held[id] = 0; continue; }
         used = 'pad';
-        if (!held[id]) { held[id] = now + 380; out.push(k); }
-        else if (now > held[id] && ['left', 'right', 'up', 'down'].includes(k)) { held[id] = now + 130; out.push(k); }
+        if (!held[id]) { held[id] = now + 380; out.push([k, g.index]); }
+        else if (now > held[id] && ['left', 'right', 'up', 'down'].includes(k)) { held[id] = now + 130; out.push([k, g.index]); }
       }
     }
     return out;
   }
-  function rumble(i, strong, weak, ms) {
-    const g = pads()[i]; const a = g && g.vibrationActuator;
+  function rumble(i, exact, strong, weak, ms) {
+    const g = exact ? pads().find(q => q.index === i) : pads()[i]; const a = g && g.vibrationActuator;
     if (a && a.playEffect) try { a.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {}); } catch (e) { /* pas de vibreur */ }
   }
   function labels() {
@@ -96,5 +101,5 @@ const Input = (() => {
     if (!pad) return { pass: 'J', shoot: 'K', lob: 'L', thru: 'I', pad: false };
     return isPS(g) ? { pass: '✕', shoot: '○', lob: '□', thru: '△', pad: true } : { pass: 'A', shoot: 'B', lob: 'X', thru: 'Y', pad: true };
   }
-  return { match, nav, pads, rumble, labels, get blocked() { return blocked; }, get used() { return used; } };
+  return { match, device, nav, pads, rumble, labels, get blocked() { return blocked; }, get used() { return used; } };
 })();

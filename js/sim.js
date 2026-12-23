@@ -4,6 +4,8 @@
 const Sim = (() => {
   const DT = 1 / 60, R = 0.17;
   const SIZES = {
+    1: { L: 32, W: 21, gw: 4.8 },
+    2: { L: 38, W: 24, gw: 4.8 },
     3: { L: 43, W: 27, gw: 4.8 },
     4: { L: 50, W: 31, gw: 5.2 },
     5: { L: 58, W: 36, gw: 5.6 }
@@ -16,6 +18,7 @@ const Sim = (() => {
   const JOG = 6, SPRINT = 9.1;
   // Joueurs de champ : d = profondeur par rapport au ballon, w = place dans la largeur
   const SHAPES = {
+    1: [{ d: 0, w: 0 }],
     2: [{ d: -6, w: -0.22 }, { d: 6, w: 0.24 }],
     3: [{ d: -8, w: 0 }, { d: 3, w: -0.32 }, { d: 5, w: 0.32 }],
     5: [{ d: -13, w: 0 }, { d: -5, w: -0.28 }, { d: -4, w: 0.28 }, { d: 4, w: -0.3 }, { d: 8, w: 0.18 }],
@@ -50,15 +53,17 @@ const Sim = (() => {
 
   /* humans : l'équipe de chaque humain, par exemple [0] ou [0, 0, 1].
      Seul dans son équipe, on la pilote entière en changeant de joueur. À plusieurs, chacun garde le même
-     joueur du début à la fin, l'attaque d'abord et le gardien en dernier ; l'ordinateur joue les autres. */
-  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false } = {}) {
+     joueur du début à la fin, l'attaque d'abord et le gardien en dernier ; l'ordinateur joue les autres.
+     solo : un joueur par humain et personne d'autre, les équipes peuvent être inégales. Toujours en petites cages. */
+  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false, solo = false } = {}) {
+    const size = [0, 1].map(t => solo ? humans.filter(h => h === t).length : n); if (solo) { mini = true; n = Math.max(...size); }
     const m = {
-      n, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...SIZES[n], gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
+      n, solo, size, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...SIZES[n], gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
       phase: 'kickoff', pt: 0, ev: [], lastScorer: null, clock: 0, kickTeam: 0,
       lv: [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level]),
       ctrl: humans.map((t, i) => {
-        const rank = humans.slice(0, i).filter(h => h === t).length, fixed = humans.filter(h => h === t).length > 1;
-        const star = t * n + (rank < n - 1 ? n - 1 - rank : 0); // le joueur qui porte le personnage de cet humain
+        const rank = humans.slice(0, i).filter(h => h === t).length, fixed = solo || humans.filter(h => h === t).length > 1;
+        const star = solo ? t * size[0] + rank : t * n + (rank < n - 1 ? n - 1 - rank : 0); // le joueur qui porte le personnage de cet humain
         return { t, fixed, star, pid: fixed ? star : -1, prev: {}, charge: null, buf: null, dead: {}, far: 0, skillCd: 0, inp: null };
       }),
       stats: [0, 1].map(() => ({ shots: 0, on: 0, pass: 0, ok: 0, poss: 0, tackles: 0 })),
@@ -68,7 +73,7 @@ const Sim = (() => {
     m.props = propsOf(m); m.dirt = []; // dirt : endroits salis par les tacles et les explosions
     m.crew = [-1, 1].map((s, i) => ({ i, st: 'wait', x: s * 6, z: -m.W / 2 - 2.2, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: i * 2, act: null, wait: 14 + i * 7, busy: 0, calm: 0, slow: 0 }));
     for (let t = 0; t < 2; t++) {
-      for (let i = 0; i < n; i++) {
+      for (let i = 0; i < size[t]; i++) {
         m.players.push({
           id: m.players.length, team: t, num: [mini ? 6 : 1, 10, 7, 9, 5][i], gk: !mini && i === 0, slot: mini ? i : i - 1,
           x: 0, y: 0, z: 0, vx: 0, vz: 0, wx: 0, wz: 0, h: t ? Math.PI : 0, stam: 1, ph: rnd(6),
@@ -84,7 +89,7 @@ const Sim = (() => {
   const ctlOf = (m, p) => m.ctrl.find(c => c && c.pid === p.id);
   const ctlsOf = (m, t) => m.ctrl.filter(c => c && c.t === t);
   const mates = (m, p) => m.players.filter(q => q.team === p.team && q !== p);
-  const field = (m, t) => m.players.filter(q => q.team === t && !q.gk);
+  const field = (m, t) => m.players.filter(q => q.team === t && !q.gk && !q.out);
   const keeper = (m, t) => m.players.find(q => q.team === t && q.gk);
   const near = (list, x, z) => {
     let b = null, bd = 1e9;
@@ -97,22 +102,31 @@ const Sim = (() => {
     m.phase = 'kickoff'; m.pt = 0; m.kickTeam = team;
     Object.assign(b, { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, target: null, shot: null, curve: null, net: false, hold: 0 });
     for (const p of m.players) {
+      if (p.out) continue;
       const s = dirOf(p.team);
       if (p.gk) { p.x = -s * (m.L / 2 - 0.8); p.z = 0; }
       else {
-        const f = SHAPES[m.f][p.slot];
+        const f = SHAPES[m.solo ? m.size[p.team] : m.f][p.slot];
         p.x = -s * clamp(7 - f.d * 0.5, 4, m.L / 2 - 5); p.z = f.w * m.W;
       }
       Object.assign(p, { vx: 0, vz: 0, wx: 0, wz: 0, y: 0, h: s > 0 ? 0 : Math.PI, act: null, noBall: 0, run: 0, safe: 0 });
     }
-    const f = field(m, team), taker = f[f.length - 1], sup = f[f.length - 2], s = dirOf(team);
+    const f = field(m, team); if (!f.length) f.push(...field(m, 1 - team)); if (!f.length) return; // plus personne : le match va s'arrêter
+    const taker = f[f.length - 1], sup = f[f.length - 2], s = dirOf(taker.team);
     taker.x = -s * 0.6; taker.z = 0;
-    sup.x = -s * 3.5; sup.z = m.W * 0.2;
+    if (sup) { sup.x = -s * 3.5; sup.z = m.W * 0.2; }
     b.owner = taker;
     for (const c of m.ctrl) if (c) {
       c.charge = c.buf = null; c.dead = {};
       if (!c.fixed) c.pid = c.t === team ? taker.id : near(field(m, c.t), 0, 0).p.id;
     }
+  }
+
+  // Un humain qui s'en va emmène son joueur (partie « un joueur chacun ») ; s'il revient, son joueur rentre dans son camp
+  function bench(m, id, out) {
+    const p = m.players[id], b = m.ball; if (!p || !!p.out === out) return;
+    if (b.owner === p) { b.owner = null; b.last = p; b.hold = 0; } if (b.target === p) b.target = null;
+    p.out = out; p.cele = false; Object.assign(p, { x: -dirOf(p.team) * m.L / 4, z: 0, y: out ? -50 : 0, vx: 0, vz: 0, wx: 0, wz: 0, act: out ? { k: 'boom', t: 0, dur: Infinity, vx: 0, vz: 0 } : null, noBall: 0 });
   }
 
   /* ---------- clôture destructible ---------- */
@@ -697,12 +711,12 @@ const Sim = (() => {
         }
       } else if (!c.dead[k]) {
         if (k === 'pass' && down) c.press = true;
-        if (k === 'thru' && down) { if (m.mini) c.second = true; else c.rush = true; }
+        if (k === 'thru' && down) { if (m.solo) c.press = true; else if (m.mini) c.second = true; else c.rush = true; }
         if (k === 'shoot' && edge) { tackle(m, p, false, aim); c.dead[k] = true; }
         if (k === 'lob' && edge) { tackle(m, p, true, aim); c.dead[k] = true; }
       }
     }
-    if (!mine) { c.charge = null; if (inp.fin) c.second = true; }
+    if (!mine) { c.charge = null; if (inp.fin) { if (m.solo) c.press = true; else c.second = true; } }
     if (c.charge) {
       // Au doigt, la jauge va moins vite : il faut le temps de glisser hors du bouton
       c.charge.t += dt * (inp.touch ? 0.6 : 1); if (c.lift) c.charge.chip = true;
@@ -1076,7 +1090,7 @@ const Sim = (() => {
     if (b.shot && b.shot.sup) { smash(m, Math.sign(b.x) * (m.L / 2 + NET), b.y, b.z); smash(m, Math.sign(b.x) * m.L / 2, m.gh, b.z); }
     gain(m, 1 - t, 0.2);
     m.phase = 'goal'; m.pt = 0; m.goalTeam = t;
-    const hero = by && by.team === t ? by : near(field(m, t), b.x, b.z).p;
+    const hero = by && by.team === t ? by : near(field(m, t), b.x, b.z).p || m.players.find(p => p.team === t);
     m.lastScorer = { team: t, num: hero.num, own: !!by && by.team !== t, id: hero.id };
     for (const p of m.players) { p.wx = p.wz = 0; if (p.team === t && !p.gk && (p === hero || !gone(p))) p.act = null; }
     const own = m.ctrl.filter(c => c && c.t === t); m.party = own.length ? PARTY : 0;
@@ -1156,7 +1170,7 @@ const Sim = (() => {
       b: { x: b.x, y: b.y, z: b.z, f: b.shot && b.shot.sup ? 1 : !b.owner && hyp(b.vx, b.vz) > 19 ? 2 : 0 },
       p: m.players.map(p => ({
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
-        a: p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
+        a: p.out ? null : p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
         t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - (p.since || 0.5)) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : p.dance || m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
       })),
       s: m.crew.map(w => ({ x: w.x, y: w.y, z: w.z, h: w.h, v: hyp(w.vx, w.vz), ph: w.ph, a: w.act ? w.act.k : w.st === 'flee' ? 'panic' : w.st === 'work' && w.sweep ? 'sweep' : null, t: w.act ? w.act.t / w.act.dur : 0, d: w.act ? w.act.d || 1 : 1 }))
@@ -1169,6 +1183,6 @@ const Sim = (() => {
     q.wx = inp.mx * v; q.wz = inp.mz * v; drive(q, dt, q.ball ? 0.93 : 1); q.x += q.vx * dt; q.z += q.vz * dt;
   }
 
-  return { DT, R, CHARGE, RED, NET, SIZES, glide, create, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
+  return { DT, R, CHARGE, RED, NET, SIZES, glide, create, bench, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;

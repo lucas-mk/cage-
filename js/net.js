@@ -2,7 +2,7 @@
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 19, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 20, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
@@ -59,6 +59,7 @@ const Net = (() => {
       if (!g) return;
       g.seen = performance.now();
       if (d.k === 't') h.swap(g);
+      if (d.k === 'c') h.side(g, Math.round(num(d.d, -2, 2)));
       if (d.k === 'n' && g.pad && NAV.includes(d.d)) h.nav(g, d.d);
       if (d.k === 'e') h.emote(g, num(d.e, 0, 9) | 0);
       if (d.k === 'p') { g.ping = Math.round(num(d.r, 0, 9999)); put(c, { k: 'p', t: num(d.t, 0, 1e12), l: guests.map(q => q.ping) }); h.pings(); }
@@ -96,7 +97,7 @@ const Net = (() => {
   // Un invité dont l'onglet a disparu sans prévenir finit par libérer sa place
   setInterval(() => { if (role === 'host') for (const g of guests.slice()) if (performance.now() - g.seen > (g.pad ? 4000 : 9000)) g.c.close(); }, 1000);
   return {
-    host, join, leave, take, input, cleanName, swap: () => put(link, { k: 't' }), emote: e => put(link, { k: 'e', e }), nav: d => put(link, { k: 'n', d }), all: d => { for (const g of guests) if (!g.pad) put(g.c, d); }, to: (g, d) => put(g.c, d),
+    host, join, leave, take, input, cleanName, swap: () => put(link, { k: 't' }), side: d => put(link, { k: 'c', d }), emote: e => put(link, { k: 'e', e }), nav: d => put(link, { k: 'n', d }), all: d => { for (const g of guests) if (!g.pad) put(g.c, d); }, to: (g, d) => put(g.c, d),
     get role() { return role; }, get guests() { return guests; }, get code() { return code; }
   };
 })();
