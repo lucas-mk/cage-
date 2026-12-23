@@ -967,7 +967,10 @@ const Sim = (() => {
         p.wx = p.wz = 0;
         if (p.team === m.goalTeam && !p.gk) {
           if (p === h) go(m, p, s * (m.L / 2 - 3), (h.z >= 0 ? 1 : -1) * (m.W / 2 - 2), true);
-          else go(m, p, h.x - s * (0.9 + p.slot * 0.4), h.z + (p.slot - 1.5) * 0.9, true);
+          else { // les autres le rejoignent, puis restent en place face à lui
+            const x = h.x - s * (0.9 + p.slot * 0.4), z = h.z + (p.slot - 1.5) * 0.9;
+            if (hyp(x - p.x, z - p.z) > 0.6) go(m, p, x, z, true); else p.h = wrap(p.h + clamp(wrap(Math.atan2(h.z - p.z, h.x - p.x) - p.h), -8 * dt, 8 * dt));
+          }
           p.cele = true;
         }
         moveP(m, p, dt);
@@ -1020,7 +1023,7 @@ const Sim = (() => {
       p: m.players.map(p => ({
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
         a: p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
-        t: p.act ? p.act.t / p.act.dur : m.pt, d: p.act ? p.act.d || 1 : m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
+        t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - 0.5) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
       }))
     };
   }

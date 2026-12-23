@@ -86,10 +86,10 @@ const Kit = (() => {
       r.body.rotation.z = -side * 1.4 * k; r.body.position.y = 0.2 * k; A.forEach(l => { l.a.rotation.set(0, 0, l.s * (PI - 0.25) * k); l.b.rotation.x = 0; });
     } else if (a === 'hold' || a === 'throw') A.forEach(l => { l.a.rotation.set(a === 'throw' ? -2.4 + t * 1.6 : -0.95, 0, -l.s * 0.18); l.b.rotation.x = -0.7; });
     else if (a === 'cele') { // v.d : célébration choisie, 5 (éclater en cubes) est traitée par le décor
-      const q = time * 7 + ph;
+      const at = v.c || 0, q = time * 7 + at; // décalage fixe par joueur : la foulée ne doit pas emballer le geste
       if (v.d === 2) { r.torso.rotation.set(0.5, 0, Math.sin(time * 4) * 0.35); A.forEach(l => { l.a.rotation.set(0, 0, l.s * 1.5); l.b.rotation.x = 0; }); } // avion
-      else if (v.d === 3) { const s = Math.floor(time * 4 + ph) % 2 ? 1 : -1; r.torso.rotation.set(0, s * 0.5, 0); r.head.rotation.y = -s * 0.5; r.hips.position.y -= 0.05; A.forEach(l => { l.a.rotation.set(l.s === s ? -1.55 : 0, 0, l.s * 0.25); l.b.rotation.x = l.s === s ? 0 : -1.5; }); } // robot
-      else if (v.d === 4) { const k = (time * 0.9 + ph) % 1, f = clamp(k / 0.6, 0, 1); r.body.position.y = Math.sin(f * PI) * 1.3 + f * 0; r.body.rotation.x = -ease(f) * PI * 2; r.body.position.y += (1 - Math.cos(r.body.rotation.x)) * 0.8; r.body.position.z = Math.sin(r.body.rotation.x) * -0.8; } // salto
+      else if (v.d === 3) { const k = clamp(Math.sin((time * 4 + at) * PI / 2) * 5, -1, 1); r.torso.rotation.set(0, k * 0.5, 0); r.head.rotation.y = -k * 0.5; r.hips.position.y -= 0.05; A.forEach(l => { const u = (1 + l.s * k) / 2; l.a.rotation.set(-1.55 * u, 0, l.s * 0.25); l.b.rotation.x = -1.5 * (1 - u); }); } // robot
+      else if (v.d === 4) { const k = (v.t * 0.9 + at * 0.03) % 1, f = clamp(k / 0.6, 0, 1); r.body.position.y = Math.sin(f * PI) * 1.3 + f * 0; r.body.rotation.x = -ease(f) * PI * 2; r.body.position.y += (1 - Math.cos(r.body.rotation.x)) * 0.8; r.body.position.z = Math.sin(r.body.rotation.x) * -0.8; } // salto
       else { r.body.position.y = Math.abs(Math.sin(q)) * 0.28; A.forEach(l => { l.a.rotation.set(0, 0, l.s * (2.5 + Math.sin(time * 9) * 0.25)); l.b.rotation.x = -0.15; }); }
     }
   }

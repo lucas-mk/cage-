@@ -56,6 +56,9 @@
     aimRing = new T.Group(); aimRing.add(flat(new T.RingGeometry(0.42, 0.62, 4, 1), '#16264a', 0.05), flat(new T.RingGeometry(0.46, 0.58, 4, 1), '#ffffff', 0.06)); aimRing.visible = false; scene.add(aimRing);
     $('tags').textContent = '';
     tags = m.ctrl.map((c, i) => { const e = document.createElement('div'); e.className = 'tag' + (mine.includes(i) ? '' : ' other'); e.innerHTML = '<span></span><div class="pow"><i></i></div><div class="sta"><i></i></div>'; e.style.display = 'none'; $('tags').append(e); return e; });
+    // Tout est dessiné une fois d'avance (gyrophare, éclats, joueurs en cubes) : sinon la carte graphique prépare ces effets en plein but, et l'image saccade
+    const was = []; scene.traverse(o => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+    paint(); was.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; });
   }
 
   /* ---------- interface ---------- */
