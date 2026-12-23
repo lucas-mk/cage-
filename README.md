@@ -1,4 +1,4 @@
-# Cage, jeu de foot voxel de 3 contre 3 à 5 contre 5
+# Voxel Football, jeu de foot de 3 contre 3 à 5 contre 5
 
 Ouvrir `cage.html` dans Chrome, Edge ou Firefox sur ordinateur, brancher la manette, appuyer sur un bouton.
 Sur téléphone ou tablette, les commandes tactiles s’affichent toutes seules.

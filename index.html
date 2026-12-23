@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Cage, foot à 3 contre 3 et 5 contre 5</title>
+<title>Voxel Football, foot à 3 contre 3 et 5 contre 5</title>
 <meta name="claude:search" content="Jeu de foot arcade en 3D, de 3 contre 3 à 5 contre 5 dans une cage avec rebonds, à la manette ou au clavier sur ordinateur, au doigt sur téléphone. Seul contre l'ordinateur, à deux sur le même écran, ou en ligne jusqu'à dix avec un code. Tout est en voxel, petits cubes et flou de maquette. Soccer game, street football, futsal.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -35,17 +35,27 @@
 <div id="emoPanel" hidden></div>
 <div id="rotate">Tourne ton téléphone pour mieux voir le terrain</div>
 
-<main id="menu" class="panel">
-  <h1>Cage</h1>
-  <p class="device" id="device"></p>
-  <div class="row"><h2>Joueurs</h2><div class="opts" id="o-n"></div></div>
-  <div class="row"><h2>Cages</h2><div class="opts" id="o-mini"></div></div>
-  <div class="row"><h2>Adversaire</h2><div class="opts" id="o-vs"></div></div>
-  <div class="row"><h2>Durée</h2><div class="opts" id="o-min"></div></div>
-  <div class="row"><h2>Terrain</h2><div class="opts" id="o-place"></div></div>
-  <div class="row"><h2>Ton équipe</h2><div class="opts teams" id="o-team"></div></div>
-  <div class="go"><button class="play" id="play">Jouer</button><button id="toCup">Tournoi</button><button id="toOnline">Jouer en ligne</button><button data-open="perso">Mon personnage</button><button data-open="help">Commandes</button></div>
+<main id="menu" class="stack">
+  <h1>Voxel Football</h1>
+  <button class="brick big" id="play"><span>Jouer<small id="recap"></small></span></button>
+  <button class="brick" id="toSetup"><span>Régler le match</span></button>
+  <button class="brick" id="toCup"><span>Tournoi</span></button>
+  <button class="brick" id="toOnline"><span>Jouer en ligne</span></button>
+  <button class="brick" id="toPerso" data-open="perso"><span>Mon personnage</span></button>
+  <button class="brick" id="toHelp" data-open="help"><span>Commandes</span></button>
+  <p id="device"></p>
 </main>
+
+<section id="setup" class="stack">
+  <h1>Régler le match</h1>
+  <div id="o-n"></div>
+  <div id="o-mini"></div>
+  <div id="o-vs"></div>
+  <div id="o-min"></div>
+  <div id="o-place"></div>
+  <div id="o-team"></div>
+  <div class="pair"><button class="brick big" id="go"><span>Jouer</span></button><button class="brick" id="closeSetup"><span>Retour</span></button></div>
+</section>
 
 <section id="perso" class="panel">
   <h1>Mon personnage</h1>
