@@ -305,7 +305,7 @@ body.couch #qrPause{display:block;width:min(24vh,190px);aspect-ratio:1;image-ren
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 23 décembre à 16:59</p>
+  <p id="version">Version du 23 décembre à 17:11</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -2127,6 +2127,7 @@ const Audio2 = (() => {
    Pousser le stick à fond fait sprinter. Glisser le doigt hors de Tir ou Passe change la frappe. */
 const Touch = (() => {
   const $ = id => document.getElementById(id), R = 52;
+  const classic = document.body.classList.contains('manette'); // page manette : boutons d'une vraie manette, sans variantes à glisser
   const root = $('touch'), stick = $('stick'), knob = $('knob'), btns = [...root.querySelectorAll('[data-b]')];
   const state = {}, by = new Map();
   let move = { x: 0, z: 0, run: false }, skill = null, mod = null, modLeft = 0, attack = true, touched = false, soft = false;
@@ -2142,22 +2143,27 @@ const Touch = (() => {
     move = l < 9 ? { x: 0, z: 0, run: false } : { x: x / l * n, z: y / l * n, run: l > R * 1.18 };
     knob.style.transform = `translate(${x * k}px,${y * k}px)`; stick.classList.toggle('run', move.run);
   }
+  const aim = (x, y, l) => { const k = l > 26 ? 26 / l : 1, e = $('knob2'); if (e) e.style.transform = `translate(${x * k}px,${y * k}px)`; };
   function press(name, el) { state[name] = { down: true, left: 4 }; el.classList.add('down'); if (navigator.vibrate) navigator.vibrate(8); }
   root.addEventListener('pointerdown', e => {
     e.preventDefault(); const el = e.target.closest('[data-b]'); try { root.setPointerCapture(e.pointerId); } catch (_) { /* doigt déjà levé */ }
     if (el) { const b = el.dataset.b; by.set(e.pointerId, { b, el, x: e.clientX, y: e.clientY }); if (b !== 'extra') press(b, el); else { soft = !attack; if (soft) press('fin', el); else el.classList.add('down'); } return; }
+    // Stick droit : un coup de pouce n'importe où dans la partie libre à droite
+    if (classic && e.clientX > innerWidth * 0.5) { by.set(e.pointerId, { right: true, x: e.clientX, y: e.clientY }); return; }
     if (e.clientX > innerWidth * 0.5 || [...by.values()].some(p => p.stick)) return;
     by.set(e.pointerId, { stick: true, x: e.clientX, y: e.clientY }); stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; stick.classList.add('on'); setStick(0, 0);
   });
   root.addEventListener('pointermove', e => {
     const p = by.get(e.pointerId); if (!p) return; const x = e.clientX - p.x, y = e.clientY - p.y;
     if (p.stick) { setStick(x, y); return; }
-    if (attack && (p.b === 'shoot' || p.b === 'pass' || p.b === 'thru')) { const l = Math.hypot(x, y); p.mod = l < 36 ? null : -y > Math.abs(x) ? 'sw' : p.b === 'thru' ? null : 'fin'; mod = p.mod; modLeft = Infinity; p.el.dataset.mod = p.mod || ''; }
+    if (p.right) { const l = Math.hypot(x, y); aim(x, y, l); if (l > 26 && !p.done) { p.done = true; skill = { x: x / l, z: y / l }; } else if (l < 14) p.done = false; return; }
+    if (!classic && attack && (p.b === 'shoot' || p.b === 'pass' || p.b === 'thru')) { const l = Math.hypot(x, y); p.mod = l < 36 ? null : -y > Math.abs(x) ? 'sw' : p.b === 'thru' ? null : 'fin'; mod = p.mod; modLeft = Infinity; p.el.dataset.mod = p.mod || ''; }
   });
   const up = e => {
     const p = by.get(e.pointerId); if (!p) return; by.delete(e.pointerId);
-    if (p.stick) { setStick(0, 0); stick.classList.remove('on'); return; }
-    p.el.classList.remove('down'); p.el.dataset.mod = ''; if (p.b === 'pass' && attack) state.pass.left = 4;
+    if (p.stick) { setStick(0, 0); stick.classList.remove('on'); if (classic) stick.style.left = stick.style.top = ''; return; }
+    if (p.right) { aim(0, 0, 0); return; }
+    p.el.classList.remove('down'); p.el.dataset.mod = ''; if (p.b === 'pass' && attack && !classic) state.pass.left = 4;
     if (p.b === 'extra') { if (soft) state.fin.down = false; else if (e.type === 'pointerup') { const x = e.clientX - p.x, y = e.clientY - p.y, l = Math.hypot(x, y); skill = l > 24 ? { x: x / l, z: y / l } : 'tap'; } return; }
     state[p.b].down = false; if (p.mod) modLeft = 6; // la variante doit survivre au lever du doigt
   };
@@ -2166,9 +2172,9 @@ const Touch = (() => {
 
   function read(face) {
     const i = Sim.emptyInput(); if (!touched) return i;
-    i.mx = move.x; i.mz = move.z; i.sprint = move.run; i.touch = Object.keys(state).some(k => state[k].down || state[k].left > 0);
+    i.mx = move.x; i.mz = move.z; i.sprint = move.run; i.touch = !classic && Object.keys(state).some(k => state[k].down || state[k].left > 0);
     // Avec le ballon, Passe part au lever du doigt pour laisser le temps de glisser vers une variante
-    for (const k in state) { if (k === 'pass' && attack && state[k].down) continue; const b = state[k]; if (b.down || b.left > 0) i[k] = true; b.left--; } // un appui très bref est tenu au moins quatre lectures
+    for (const k in state) { if (k === 'pass' && attack && !classic && state[k].down) continue; const b = state[k]; if (b.down || b.left > 0) i[k] = true; b.left--; } // un appui très bref est tenu au moins quatre lectures
     if (mod) { if (modLeft-- > 0) i[mod] = true; else mod = null; }
     if (skill) { const l = Math.hypot(move.x, move.z); i.skill = skill !== 'tap' ? skill : l > 0.3 ? { x: move.x / l, z: move.z / l } : face; skill = null; }
     return i;
@@ -2314,7 +2320,7 @@ const Emotes = (() => {
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 18, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 19, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
@@ -2679,7 +2685,7 @@ const Net = (() => {
     for (const g of Net.guests) {
       if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = TEAMS[room.kits[g.team]] || TEAMS[0];
       const s = { play: on, name: g.name, team: on ? kit[c.t].n : T.n, kit: on ? kit[c.t].c : T.c, lobby: screen === 'lobby', back: ['help', 'pause'].includes(screen) };
-      if (on) { const w = words(c, true); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], t: w.all, atk: w.atk, fete: w.fete, fixed: c.fixed, ready: m.sup[c.t] >= 1, replay: !!replay }); }
+      if (on) { const w = words(c, true); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay }); }
       else s.wait = playing && screen === 'play';
       const j = JSON.stringify(s); if (j === g.sent) continue; g.sent = j;
       if (on && !g.on) { g.taps = {}; g.skill = null; g.hit = 0; } g.on = on; g.n = (g.n || 0) + 1; Net.to(g, { k: 'b', n: g.n, ...s });
@@ -2887,9 +2893,11 @@ const Net = (() => {
     const fete = feting(c) && !replay, t = fete ? { pass: 'Ralenti', shoot: 'Sauter', lob: 'Glisser', thru: 'Danser' } : mate(c) ? { pass: 'Demander', shoot: 'Reprise', lob: 'En l’air', thru: 'Profondeur' } : c.attack ? { pass: 'Passe', shoot: 'Tir', lob: 'Centre', thru: air(c) && !touch ? 'Lobée' : 'Profondeur' } : { pass: 'Presser', shoot: 'Tacle', lob: 'Glisser', thru: m.mini ? 'Renfort' : 'Gardien' };
     return { t, all: { ...t, extra: c.attack ? 'Geste' : 'Renfort', jockey: c.attack ? 'Protéger' : 'Face à lui', sw: c.attack ? 'Appel' : 'Changer' }, atk: !!c.attack && !fete, fete };
   }
+  // Un seul joueur, au téléphone : l'aide montre les boutons de son écran
+  const phone = () => !hands.length && mine.length > 0, keysOf = () => phone() ? { pass: '✕', shoot: '○', lob: '□', thru: '△', pad: true } : Input.labels();
   function padHelp() {
-    const c = m.ctrl[hands[0]]; $('pad').style.visibility = c ? 'visible' : 'hidden'; if (!c) return;
-    const l = Input.labels(), { t, all, atk, fete } = words(c, Touch.on), key = l.pass + Object.values(all) + atk + fete; if (key === padKey) return; padKey = key;
+    const c = m.ctrl[phone() && mine.length === 1 ? mine[0] : hands[0]]; $('pad').style.visibility = c ? 'visible' : 'hidden'; if (!c) return;
+    const l = keysOf(), { t, all, atk, fete } = words(c, Touch.on), key = l.pass + Object.values(all) + atk + fete; if (key === padKey) return; padKey = key;
     body.classList.toggle('fete', fete);
     Touch.label(all, atk, c.fixed);
     const pos = { thru: [107, 24], pass: [107, 106], lob: [42, 65], shoot: [172, 65] };
@@ -3008,7 +3016,7 @@ const Net = (() => {
     playing = !!cup && Net.role === 'host'; if (Net.role === 'host') lobby(); show('end');
   }
   $('toLobby').onclick = () => { cup = null; playing = false; demo(); show('lobby'); lobby(); };
-  function startReplay(rate) { for (const g of Net.guests) g.hit = 0; replay = { v: ring, t: 0, rate }; body.classList.add('replay'); Touch.reset(); $('skip').children[0].textContent = mode === 'guest' ? '' : Touch.on ? 'Touche pour passer' : `${Input.labels().pass} pour passer`; $('skip').style.display = 'block'; $('banner').classList.remove('on'); }
+  function startReplay(rate) { for (const g of Net.guests) g.hit = 0; replay = { v: ring, t: 0, rate }; body.classList.add('replay'); Touch.reset(); $('skip').children[0].textContent = mode === 'guest' ? '' : Touch.on ? 'Touche pour passer' : `${keysOf().pass} pour passer`; $('skip').style.display = 'block'; $('banner').classList.remove('on'); }
   function stopReplay() { replay = null; ring = []; body.classList.remove('replay'); $('skip').style.display = 'none'; }
   function endReplay() { stopReplay(); acc = 0; Sim.resume(m); prev = cur = Sim.view(m); events(); if (mode === 'host') { snapN += snapN % 2; broadcast(); } }
 
