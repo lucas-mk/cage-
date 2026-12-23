@@ -216,15 +216,22 @@ const Sim = (() => {
       return;
     }
     const g2 = m.gw / 2, sz = Math.sign(b.z), back = () => { if (b.bank) { b.bank = 1; b.bt = 0; } b.shot = null; };
+    // Venu du couloir, un ballon levé passe par-dessus la clôture ; dans l'autre sens, elle le garde sur le terrain
+    if (reg(m, ox, oz) < 0 && Math.abs(b.x) < hx - R && Math.abs(b.z) < hz - R) b.hop = 0;
+    const entering = b.hop || (b.y > 0.95 && reg(m, ox, oz) >= 0 && (Math.abs(oz) > hz ? b.vz * oz < 0 : b.vx * ox < 0));
     // Un panneau arrête le ballon, ou cède : un tir violent le casse, une frappe forte le fissure
     const holds = (id, v) => {
-      if (broke(m, id) || b.gap === id) return false;
+      if (broke(m, id) || b.gap === id || entering) return false;
       const sup = b.shot && b.shot.sup, n = sup || v >= 27 ? 2 : v >= 15 ? 1 : 0;
       if (live && n) { hurt(m, id, n); if (sup) for (const k of [id - 1, id + 1]) if (panel(m, Math.floor(k / 100), k >= 200 ? panelAt(m, k).z : panelAt(m, k).x) === k) hurt(m, k, 2); }
       if ((live ? m.dmg[id] || 0 : (m.dmg[id] || 0) + n) < 2) return true;
       b.gap = id; b.vx *= 0.5; b.vz *= 0.5; b.curve = null; if (live) back(); return false;
     };
-    const hit = (v, k = 'wall') => { b.curve = null; if (live) { back(); if (v > 1) m.ev.push({ k, v }); } };
+    const hit = (v, k = 'wall') => {
+      b.curve = null; if (!live) return;
+      back(); if (v > 1) m.ev.push({ k, v });
+      if (b.target && reg(m, b.x, b.z) >= 0 && reg(m, b.target.x, b.target.z) < 0) b.target = null; // la passe reste dans le couloir, elle n'arrivera pas
+    };
     if (Math.abs(b.z) > hz + OUT - R) { const v = Math.abs(b.vz); b.z = sz * (hz + OUT - R); b.vz *= -0.6; hit(v); }
     if (Math.abs(b.x) > hx + OUT - R) { const v = Math.abs(b.vx); b.x = sx * (hx + OUT - R); b.vx *= -0.6; hit(v); }
     if (Math.abs(b.x) <= hx + TH && Math.abs(b.z) > hz - R && Math.abs(b.z) < hz + TH + R && holds(panel(m, sz > 0 ? 1 : 0, b.x), Math.abs(b.vz))) {
@@ -234,6 +241,7 @@ const Sim = (() => {
       if (Math.abs(b.z) <= hz + TH && Math.abs(b.x) > hx - R && Math.abs(b.x) < hx + TH + R && holds(panel(m, sx > 0 ? 3 : 2, b.z), Math.abs(b.vx))) {
         const w = Math.abs(ox) < hx + TH / 2 ? 1 : -1, v = Math.abs(b.vx); b.x = sx * (w > 0 ? hx - R : hx + TH + R); b.vx = -sx * w * v * 0.6; hit(v);
       }
+    } else if (b.hop) { /* passe au-dessus de la cage */
     } else if (Math.abs(ox) > hx + R + 0.05) { // derrière la cage : le filet renvoie
       if (b.y < m.gh + 0.1 && Math.abs(b.x) < hx + NET + 0.1 + R) {
         const v = hyp(b.vx, b.vz); if (Math.abs(oz) >= g2 + 0.17) { b.z = Math.sign(oz) * (g2 + 0.17); b.vz *= -0.3; } else { b.x = sx * (hx + NET + 0.1 + R); b.vx = sx * Math.abs(b.vx) * 0.3; }
@@ -272,6 +280,8 @@ const Sim = (() => {
     m.path = [];
     for (let i = 1; i <= 64; i++) { stepBall(m, c, 0.05, false); m.path.push({ x: c.x, y: c.y, z: c.z, t: i * 0.05, net: c.net }); }
   }
+  // Trajet jusqu'à un point, détour par une brèche compris
+  const trip = (m, p, x, z) => hyp(x - p.x, z - p.z) + (reg(m, p.x, p.z) < 0 !== reg(m, x, z) < 0 ? 12 : 0);
   // Premier point où ce joueur peut rejoindre le ballon. Sur une profondeur, il court devant lui au lieu de revenir vers le ballon
   function intercept(m, p) {
     const v = SPRINT * 0.92;
@@ -292,7 +302,7 @@ const Sim = (() => {
 
   function release(m, p) {
     const b = m.ball;
-    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.bank = 0; b.gap = -1; b.hold = 0;
+    b.owner = null; b.last = p; b.from = b.x; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.bank = 0; b.gap = -1; b.hop = 0; b.hold = 0;
     p.noBall = 0.32;
   }
   function launch(m, p, tx, ty, tz, speed) {
@@ -363,6 +373,7 @@ const Sim = (() => {
 
   // Le stick vise-t-il la clôture ? Oui si elle est à portée dans cette direction et qu'aucun partenaire n'est dans l'axe
   function atWall(m, p, aim) {
+    if (reg(m, p.x, p.z) >= 0) return false;
     const hx = m.L / 2 - R, hz = m.W / 2 - R, s = dirOf(p.team), dx = aim.x ? (Math.sign(aim.x) * hx - p.x) / aim.x : 1e9, dz = aim.z ? (Math.sign(aim.z) * hz - p.z) / aim.z : 1e9, d = Math.min(dx, dz);
     if (d > 22 || (dx < dz && Math.abs(p.z + aim.z * dx) < m.gw / 2 + 0.5)) return false;
     const off = (x, z) => Math.abs(wrap(Math.atan2(z - p.z, x - p.x) - Math.atan2(aim.z, aim.x)));
@@ -418,6 +429,7 @@ const Sim = (() => {
     }
     p.h = Math.atan2(tz - p.z, tx - p.x);
     act(p, held ? 'throw' : b.y > 1.35 ? 'head' : 'kick', 0.32);
+    if ((kind === 'lob' || kind === 'over') && reg(m, p.x, p.z) >= 0) b.hop = 1;
     b.target = q; b.tt = 0; if (kind === 'thru' || kind === 'over') b.deep = { x: Math.min(q.x * s + 3, tx * s) };
     m.stats[p.team].pass++;
     m.ev.push({ k: 'kick', p: kind === 'lob' || kind === 'over' ? 0.45 : 0.25 });
@@ -521,13 +533,17 @@ const Sim = (() => {
     if (c.fixed) { /* toujours le même joueur */ }
     else if (b.owner && b.owner.team === team) c.pid = b.owner.id;
     else if (b.target && b.target.team === team) c.pid = b.target.id;
+    else if (!b.owner && reg(m, b.x, b.z) >= 0 && (!m.players[c.pid] || reg(m, m.players[c.pid].x, m.players[c.pid].z) < 0)) {
+      // Ballon libre dans le couloir : on garde la main sur le joueur qui y est déjà
+      const o = near(field(m, team).filter(q => !gone(q) && !ctlOf(m, q) && reg(m, q.x, q.z) >= 0), b.x, b.z); if (o.p) c.pid = o.p.id;
+    }
     let p = m.players[c.pid];
     const mine = b.owner ? b.owner.team === team : b.target ? b.target.team === team
       : hyp(p.x - b.x, p.z - b.z) < near(field(m, 1 - team), b.x, b.z).d + 0.3;
     c.attack = mine; if (mine) c.was = -1;
 
     if (!c.fixed && !mine && (!b.owner || b.owner.team !== team)) {
-      const tm = q => { const i = intercept(m, q); return hyp(i.x - q.x, i.z - q.z) + (gone(q) ? 8 : 0); };
+      const tm = q => { const i = intercept(m, q); return trip(m, q, i.x, i.z) + (gone(q) ? 8 : 0); };
       const pick = list => list.reduce((a, q) => !a || tm(q) < tm(a) ? q : a, null);
       if (p.gk) c.pid = pick(field(m, team)).id;
       if (inp.sw && !c.prev.sw) { const l = field(m, team).filter(q => q.id !== c.pid); c.pid = pick(l).id; c.far = -1; }
@@ -696,7 +712,7 @@ const Sim = (() => {
     if (!own) {
       if (b.target && b.target.team === t) chaser = b.target;
       else if (b.bank && b.last.team !== t && (b.bank < 1 || b.bt < lv.read)) chaser = null; // il ne devine pas le rebond
-      else if (!b.target || b.tt > lv.read) { let bd = 1e9; for (const p of f) { if (!solo && mine.has(p.id)) continue; const i = intercept(m, p), d = hyp(i.x - p.x, i.z - p.z) + (p.act ? 4 : 0); if (d < bd) { bd = d; chaser = p; } } }
+      else if (!b.target || b.tt > lv.read) { let bd = 1e9; for (const p of f) { if (!solo && mine.has(p.id)) continue; const i = intercept(m, p), d = trip(m, p, i.x, i.z) + (p.act ? 4 : 0); if (d < bd) { bd = d; chaser = p; } } }
       if (chaser && solo && mine.has(chaser.id) && b.target !== chaser) chaser = null;
     }
     const rest = [];
