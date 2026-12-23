@@ -3,7 +3,7 @@
 const Net = (() => {
   const PRE = 'cage-voxel-', V = 16, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
-  let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, seq = 0;
+  let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
   const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
   const num = (v, a, b) => { v = +v; return isFinite(v) ? Math.max(a, Math.min(b, v)) : 0; };
   const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14) || 'Joueur';
@@ -14,6 +14,8 @@ const Net = (() => {
     lost: 'La connexion avec l’hôte est coupée.', slow: 'Connexion impossible. Le réseau de l’un de vous bloque peut-être le jeu en ligne.'
   };
   const fail = t => { if (!role) return; const f = h.fail; leave(); f(MSG[t] || 'Le service de mise en relation ne répond pas. Vérifie ta connexion et réessaie.'); };
+  // Ping affiché : médiane des 5 derniers allers-retours, pour qu'un hoquet isolé ne le fasse pas sauter
+  const median = l => l.slice().sort((a, b) => a - b)[l.length >> 1];
   const put = (c, d) => { try { if (c && c.open) c.send(d); } catch (e) { /* le canal vient de se fermer */ } };
 
   function leave() {
@@ -40,14 +42,14 @@ const Net = (() => {
       if (d.k === 'hi' && !g) {
         const why = d.v !== V ? 'version' : guests.length >= MAX ? 'full' : null;
         if (why) { put(c, { k: 'no', why }); setTimeout(() => c.close(), 500); return; }
-        g = { c, name: cleanName(d.name), look: d.look, team: 0, inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, slot: -1, seen: performance.now() };
+        g = { c, name: cleanName(d.name), look: d.look, team: 0, inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, ping: 0, slot: -1, seen: performance.now() };
         guests.push(g); h.joined(g);
       }
       if (!g) return;
       g.seen = performance.now();
       if (d.k === 't') h.swap(g);
       if (d.k === 'e') h.emote(g, num(d.e, 0, 9) | 0);
-      if (d.k === 'p') put(c, { k: 'p', t: num(d.t, 0, 1e12) });
+      if (d.k === 'p') { g.ping = Math.round(num(d.r, 0, 9999)); put(c, { k: 'p', t: num(d.t, 0, 1e12), l: guests.map(q => q.ping) }); h.pings(); }
       if (d.k === 'i') {
         const n = num(d.n, 0, 1e9), bits = num(d.b, 0, 255) | 0;
         BTN.forEach((k, i) => { if (bits >> i & 1) g.taps[k] = true; }); // un appui bref n'est jamais perdu
@@ -60,15 +62,15 @@ const Net = (() => {
   // Commandes d'un invité pour un pas de simulation
   function take(g) { const o = { ...g.inp, skill: g.skill }; for (const k in g.taps) o[k] = true; g.taps = {}; g.skill = null; return o; }
   function join(to, name, look, handlers) {
-    leave(); role = 'guest'; h = handlers; code = to; seq = 0;
+    leave(); role = 'guest'; h = handlers; code = to; seq = 0; rtts = [];
     const p = peer = new Peer(opts());
     timer = setTimeout(() => p === peer && fail('slow'), 15000);
     p.on('error', e => { if (p === peer && (!link || !link.open)) fail(e.type); });
     p.on('open', () => {
       if (p !== peer || link) return;
       const c = link = p.connect(PRE + to, { serialization: 'json', reliable: false });
-      c.on('open', () => { if (p !== peer) return; clearTimeout(timer); put(c, { k: 'hi', v: V, name, look }); ping = setInterval(() => put(c, { k: 'p', t: performance.now() }), 1000); });
-      c.on('data', d => { if (p !== peer || !d) return; if (d.k === 'no') fail(d.why); else if (d.k === 'p') h.ping(performance.now() - d.t); else h.data(d); });
+      c.on('open', () => { if (p !== peer) return; clearTimeout(timer); put(c, { k: 'hi', v: V, name, look }); const ask = () => put(c, { k: 'p', t: performance.now(), r: rtts.length ? Math.max(1, Math.round(median(rtts))) : 0 }); ask(); ping = setInterval(ask, 1000); });
+      c.on('data', d => { if (p !== peer || !d) return; if (d.k === 'no') fail(d.why); else if (d.k === 'p') { rtts = [...rtts, performance.now() - d.t].slice(-5); h.ping(Math.max(1, Math.round(median(rtts))), Array.isArray(d.l) ? d.l.map(v => Math.round(num(v, 0, 9999))) : []); } else h.data(d); });
       c.on('close', () => p === peer && fail('lost')); c.on('error', () => p === peer && fail('lost'));
     });
   }
