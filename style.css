@@ -194,7 +194,7 @@ body[data-screen=menu] #menu,body[data-screen=setup] #setup{display:flex}
 @media(max-height:700px) and (min-width:701px){#menu,#setup{--h:50px;--gap:8px}}
 @media(max-height:480px){
 .stack{left:calc(16px + env(safe-area-inset-left))}
-#menu{--w:300px;--h:46px;--gap:6px}#setup{--w:430px;--h:clamp(36px,11.2vh,44px);--gap:5px}
+#menu{--w:300px;--h:46px;--gap:6px}#setup{--w:430px;--h:clamp(32px,9.2vh,44px);--gap:4px}
 #device{display:none}#setup h1{font-size:24px;margin:0;-webkit-text-stroke-width:7px}
 .brick{font-size:18px;padding:3px 14px 7px;box-shadow:inset 0 2px var(--lit),inset 0 -4px var(--side)}.brick.big{font-size:24px;min-height:calc(var(--h) + 14px)}.brick canvas{width:24px;height:24px}.brick.big canvas{width:32px;height:32px}.brick small{font-size:13px;margin-top:2px}
 .step{font-size:15px;padding:0 0 4px 14px}.step output{width:190px;font-size:18px}.step button{min-height:0}.pair{margin-top:2px}.pair .brick{min-height:var(--h)}#setup h1{line-height:1}
@@ -213,9 +213,8 @@ body.touch:not(.pad) .brick:active{--c:#ffd046;--lit:#ffe695;--side:#c08a10;colo
 #scan{display:none;align-items:center;gap:26px}body.scan #scan{display:flex}body.guest #scan{display:none}
 #qr{width:min(38vh,300px);aspect-ratio:1;flex:none;image-rendering:pixelated;background:#fff}
 #scan h2{font:var(--up) calc(40px*var(--size))/1 var(--font);color:var(--on);margin-bottom:10px}#scan p{max-width:38ch;margin-top:6px}
-body.couch .codeline{display:none}
 /* Qui a rejoint se voit tout de suite, à côté du QR code ; les réglages viennent après */
-#lobby>.settings,body.couch #lobbyHint{order:1}#lobbyMsg{order:2}#lobby .go{order:3}#lobby>*{flex:none}
+#lobby>.settings{order:1}#lobbyMsg{order:2}#lobby .go{order:3}#lobby>*{flex:none}
 #pauseMsg:empty,#qrPause{display:none}#pauseMsg{font-weight:700;color:var(--on)}
 body.couch #qrPause{display:block;width:min(24vh,190px);aspect-ratio:1;image-rendering:pixelated;align-self:center}
 /* À plusieurs : choix du mode, puis du côté */
@@ -236,3 +235,13 @@ body:not(.guest) .guestonly{display:none}
 @media(max-height:480px){#mode{--w:430px;--h:48px;--gap:7px}#mode h1{font-size:26px;margin:0;-webkit-text-stroke-width:7px}#mode .big{font-size:22px}#sides{gap:7px}#lanes{min-height:96px}.chip{min-height:34px;padding-block:2px}.camps button{padding:4px 6px 6px;border-bottom-width:5px}#sidesHint{font-size:14px;line-height:1.3}#sides .go{bottom:-12px;padding:6px 0;margin:0}}
 @media(orientation:portrait){#mode{--w:auto;--h:60px}#mode h1{font-size:36px}}
 @media(max-width:700px){.camps,.lane{gap:6px}.camps button{font-size:19px}.chip{margin:0 3px;padding-inline:18px}#sides{padding-inline:14px}}
+/* Réglage du match : les joueurs sur place, à droite des réglages */
+#party{position:absolute;left:calc(100% + 36px);top:50%;transform:translateY(-50%);width:min(420px,calc(100vw - 100% - 110px));max-height:calc(100vh - 24px);overflow:auto;background:var(--bg);border:var(--edge);padding:18px 20px;display:grid;gap:12px}
+#party h2{font:var(--up) 28px/1 var(--font);color:var(--ink)}#party p{color:var(--soft);line-height:1.35}#party p b{display:block;color:var(--ink)}#partyMsg:empty{display:none}#party #partyMsg{color:var(--on);font-weight:700}
+#partyList{margin:0;min-height:0;display:grid;gap:6px}#partyList li{display:flex;align-items:center;gap:8px;min-height:50px;padding:4px 6px 4px 12px;background:#31549a}#partyList li.off{background:none;box-shadow:inset 0 0 0 2px var(--line)}
+#partyList b{flex:1;line-height:1.2}#partyList small{display:block;margin:0;font-size:13px}#partyList small:empty{display:none}#partyList button{padding:6px 10px;font-size:14px;min-height:40px;flex:none}
+#qrBox{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}#qrParty{width:min(26vh,190px);aspect-ratio:1;image-rendering:pixelated;background:#fff}
+#addOne small{margin-top:1px;font-size:14px}
+@media(max-height:700px) and (min-width:701px){#setup{--h:46px;--gap:6px}}
+@media(max-height:480px){#party{left:calc(100% + 22px);width:calc(100vw - 100% - 54px);padding:10px 12px;gap:7px;font-size:14px}#party h2{font-size:20px}#partyList li{min-height:40px}#partyList button{min-height:34px}#qrParty{width:112px}#qrBox{gap:10px}#addOne span{display:flex;align-items:baseline;gap:10px}#setup{--h:clamp(32px,9.2vh,44px);--gap:4px}}
+@media(orientation:portrait){#party{left:0;right:0;width:auto;top:auto;bottom:calc(100% + 10px);transform:none;max-height:30vh}#qrParty{width:120px}}

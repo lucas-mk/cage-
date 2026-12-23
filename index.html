@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=b11214ef">
+<link rel="stylesheet" href="style.css?v=c1f70c72">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -38,9 +38,7 @@
 <main id="menu" class="stack">
   <h1>Voxel Football</h1>
   <button class="brick big" id="play"><span>Jouer<small id="recap"></small></span></button>
-  <button class="brick" id="toSetup"><span>Régler le match</span></button>
   <button class="brick" id="toCup"><span>Tournoi</span></button>
-  <button class="brick" id="toPhone"><span>Jouer avec un téléphone</span></button>
   <button class="brick" id="toOnline"><span>Jouer en ligne</span></button>
   <button class="brick" id="toPerso" data-open="perso"><span>Mon personnage</span></button>
   <button class="brick" id="toHelp" data-open="help"><span>Commandes</span></button>
@@ -48,13 +46,21 @@
 </main>
 
 <section id="setup" class="stack">
-  <h1>Régler le match</h1>
+  <h1 id="setupTitle">Régler le match</h1>
   <div id="o-n"></div>
   <div id="o-mini"></div>
   <div id="o-vs"></div>
   <div id="o-min"></div>
   <div id="o-place"></div>
   <div id="o-team"></div>
+  <button class="brick" id="addOne" aria-expanded="false" aria-controls="party"><span>Ajouter un joueur<small></small></span></button>
+  <div id="party" hidden>
+    <h2>Qui joue ?</h2>
+    <ul id="partyList"></ul>
+    <p id="partyMsg" role="status"></p>
+    <div id="qrBox"><canvas id="qrParty" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><p><b>Téléphone</b>Scanne ce code, il devient ta manette. Le mieux : sur le même Wi-Fi.</p></div>
+    <p><b>Manette</b>Branche-la, puis appuie sur ✕ ou A pour rejoindre, ○ ou B pour partir.</p>
+  </div>
   <div class="pair"><button class="brick big" id="go"><span>Jouer</span></button><button class="brick" id="closeSetup"><span>Retour</span></button></div>
 </section>
 
@@ -100,7 +106,7 @@
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 23 décembre à 18:35</p>
+  <p id="version">Version du 23 décembre à 18:47</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -159,11 +165,11 @@
 <script src="js/voxel.js?v=4377aabb"></script>
 <script src="js/audio.js?v=bd915eee"></script>
 <script src="js/touch.js?v=53a2d4b8"></script>
-<script src="js/input.js?v=c4627626"></script>
+<script src="js/input.js?v=998fc23b"></script>
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
 <script src="js/net.js?v=44f5df77"></script>
-<script src="js/main.js?v=6ba1faa4"></script>
+<script src="js/main.js?v=bd87ed8a"></script>
 </body>
 </html>
