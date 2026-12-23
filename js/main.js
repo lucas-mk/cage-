@@ -558,11 +558,12 @@
   let base = 30;
   const lastB = { x: 0, z: 0 };
   function draw(v, dt) {
-    v.p.forEach((p, i) => st.pose(actors[i], p, time));
+    const keep = !replay && mode !== 'demo'; // au ralenti, les traces sont déjà au sol
+    v.p.forEach((p, i) => st.pose(actors[i], p, time, keep));
     const b = v.b; st.ball.position.set(b.x, b.y, b.z);
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);
-    st.tick(time, hype); st.flame(b); st.dust(v, dt); st.smash(m.broken); st.fence(m.dmg); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
+    st.tick(time, hype); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
     marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over'; if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
     { const c = m.ctrl[mine[0]], q = c && !replay && m.phase === 'play' && c.tgt >= 0 && v.p[c.tgt]; aimRing.visible = !!q; if (q) { aimRing.position.set(q.x, 0, q.z); aimRing.scale.setScalar(1 + Math.sin(time * 9) * 0.12); } }
     // Caméra

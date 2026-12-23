@@ -294,7 +294,7 @@ body.touch:not(.pad) .brick:active{--c:#ffd046;--lit:#ffe695;--side:#c08a10;colo
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 23 décembre à 16:22</p>
+  <p id="version">Version du 23 décembre à 16:30</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -1733,7 +1733,7 @@ const Voxel = (() => {
     }
 
     // Joueurs : cubes de 7,5 cm, articulés
-    const S = 0.075;
+    const S = 0.075, BIT = 0.15;
     const player = (team, kit, i, gk, num, look, to = scene) => {
       const c = kits(team, kit, gk), sk = look ? SKIN[look.sk] : SKIN[(i * 2 + team) % 6], hr = look ? LOOK.hc[look.hc] : HAIR[(i + team * 3) % 6], bt = look ? LOOK.bt[look.bt] : ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff'][(i + team) % 5], K = '#1a1a22', add = (p, v, ox, oy, oz) => p.add(mesh(v.geo(S, ox * S, oy * S, oz * S, R, 0.035), V, 0, 0, 0, true, true));
       const g0 = grp(to), body = grp(g0), hips = grp(body, 0, 0.86, 0), torso = grp(hips, 0, 0.1, 0), head = grp(torso, 0, 0.62, 0);
@@ -1755,28 +1755,54 @@ const Voxel = (() => {
       const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? c.a : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, sk)); return { a, b, s }; });
       const legs = [-1, 1].map(s => { const [a, b] = limb(hips, s * 0.145, -0.05, new Vox().fill(0, 0, 0, 3, 5, 3, (x, y) => y > 1 ? c.b : sk), -4.4, 0.33, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => y === 4 ? c.b : c.a).fill(0, -6, 0, 3, 2, 5, (x, y, z) => z > 2 && y ? null : bt)); return { a, b, s }; });
       // Le même corps en gros cubes, pour l'explosion : [x, y, z, couleur]
-      const B = 0.15, home = [], blk = (x0, y0, z0, w, h, d, f) => { for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) home.push([(x0 + x) * B, (y0 + y + 0.5) * B, (z0 + z) * B, typeof f === 'function' ? f(x, y, z) : f]); };
+      const B = BIT, home = [], blk = (x0, y0, z0, w, h, d, f) => { for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) home.push([(x0 + x) * B, (y0 + y + 0.5) * B, (z0 + z) * B, typeof f === 'function' ? f(x, y, z) : f]); };
       for (const s of [-1, 1]) { blk(s > 0 ? 0.5 : -1.5, 0, -0.5, 2, 5, 2, (x, y) => y < 1 ? bt : y < 3 ? c.a : y === 3 ? sk : c.b); blk(s > 0 ? 2.1 : -3.1, 5, -0.3, 1, 5, 1, (x, y) => y > 2 ? c.a : sk); }
       blk(-1.5, 5, -0.5, 4, 5, 2, (x, y) => y ? c.a : c.b); blk(-1, 10, -1, 3, 3, 3, (x, y, z) => y > 1 || !z ? hr : sk);
       const bm = new T.InstancedMesh(box(B * 0.96, B * 0.96, B * 0.96), new T.MeshLambertMaterial({ color: '#fff' }), home.length), r1 = seeded(77 + i * 13 + team * 5);
       home.forEach((q, j) => { bm.setColorAt(j, col.set(q[3])); const a = r1() * PI * 2, v = 0.6 + r1() * 3.4; q.push(Math.cos(a) * v, 1.5 + r1() * 5.5, Math.sin(a) * v, r1() * 9 - 4.5, r1() * 0.25); });
       bm.castShadow = true; bm.receiveShadow = true; bm.frustumCulled = false; bm.visible = false; g0.parent.add(bm);
-      return { g: g0, body, hips, torso, head, arms, legs, bm, home };
+      // Rang de chaque cube selon l'ordre où il touche le sol
+      const rank = []; home.map((q, j) => [q[5] + q[1], j]).sort((a, b) => a[0] - b[0]).forEach((e, i) => { rank[e[1]] = i; });
+      return { g: g0, body, hips, torso, head, arms, legs, bm, home, rank, left: new Set(), t0: 1 };
+    };
+    // Traces au sol, gardées jusqu'à la fin du match : sillons des tacles et cubes des joueurs désintégrés. Une fois la réserve pleine, les plus anciennes laissent la place
+    const MARKS = lite ? 3000 : 9000, markM = cubes(Array.from({ length: MARKS }, () => [0, -5, 0, '#ffffff']), 1, false), cells = new Map(), owner = []; let nm = 0; markM.count = 0;
+    const mark = (mat, color, key) => {
+      const i = nm++ % MARKS; if (owner[i] !== undefined) cells.delete(owner[i]); owner[i] = key; if (key !== undefined) cells.set(key, i);
+      markM.setMatrixAt(i, mat); markM.setColorAt(i, col.set(color)); markM.count = Math.min(nm, MARKS);
+      markM.instanceMatrix.addUpdateRange(i * 16, 16); markM.instanceColor.addUpdateRange(i * 3, 3); markM.instanceMatrix.needsUpdate = markM.instanceColor.needsUpdate = true;
+    };
+    // Tacle : la terre retournée suit une grille de 20 cm, et des mottes restent sur les bords
+    const EARTH = [['#8a5a36', '#7a4e2e', '#9a6a42'], ['#1d3f78', '#244c8c', '#19376a'], ['#c79a54', '#b98b47', '#d3a862'], ['#6f7388', '#646880', '#7d8297']][place] || ['#8a5a36'], CLOD = W.tuft.length ? [...W.turf, ...W.tuft] : W.turf, was = [];
+    const any = l => l[Math.floor(Math.random() * l.length)];
+    const scar = (p, i) => {
+      const o = was[i], on = p.a === 'slide' || p.a === 'tackle'; was[i] = on ? { x: p.x, z: p.z } : null;
+      if (!on || !o) return; const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz); if (d < 1e-3 || d > 2) { if (d <= 2) was[i] = o; return; }
+      const nx = -dz / d, nz = dx / d;
+      for (let s = 0; s < d; s += 0.1) for (const w of p.a === 'slide' ? [-0.2, 0, 0.2] : [0]) {
+        const cx = Math.round((o.x + dx * s / d + nx * w) / 0.2), cz = Math.round((o.z + dz * s / d + nz * w) / 0.2), key = cx + ',' + cz;
+        if (cells.has(key) || (w && Math.random() < 0.3)) continue;
+        mark(M4.makeScale(0.2, 0.05, 0.2).setPosition(cx * 0.2, 0.014 + Math.random() * 0.012, cz * 0.2), any(EARTH), key);
+        if (Math.random() < 0.38) { const e = (Math.random() < 0.5 ? -1 : 1) * (0.3 + Math.random() * 0.35), k = 0.08 + Math.random() * 0.08; mark(M4.compose(p3.set(cx * 0.2 + nx * e, k * 0.45, cz * 0.2 + nz * e), q4.setFromEuler(e3.set(0, Math.random() * 3, 0)), s3.setScalar(k)), any(Math.random() < 0.6 ? CLOD : EARTH)); }
+      }
     };
     // Explosion : tout dépend de l'avancement t (0 à 1), donc identique au ralenti et à distance
-    const burst = (r, v, t, push) => {
-      const cy = Math.cos(yaw(v.h)), sy = Math.sin(yaw(v.h)), g = m.world.g * 0.8, tau = t * 1.6, bx = Math.cos(v.d) * push, bz = Math.sin(v.d) * push;
+    // stay : ces cubes-là ne reviennent pas sur le joueur. keep : on les laisse vraiment au sol (pas pendant un ralenti)
+    const burst = (r, v, t, push, stay, keep) => {
+      if (t < r.t0) r.left = new Set(); r.t0 = t;
+      const cy = Math.cos(yaw(v.h)), sy = Math.sin(yaw(v.h)), g = m.world.g * 0.8, tau0 = t * 1.6, bx = Math.cos(v.d) * push, bz = Math.sin(v.d) * push;
       r.home.forEach((q, j) => {
-        const hx0 = q[0] * cy + q[2] * sy, hz0 = -q[0] * sy + q[2] * cy, land = (q[5] + Math.sqrt(q[5] * q[5] + 2 * g * q[1])) / g, w = Math.min(tau, land);
-        const k = ease(clamp01((t - 0.55 - q[8] * 0.6) / 0.3)), x = hx0 + (q[4] + bx) * w, z = hz0 + (q[6] + bz) * w, y = Math.max(0.08, q[1] + q[5] * tau - g * tau * tau / 2);
+        const hx0 = q[0] * cy + q[2] * sy, hz0 = -q[0] * sy + q[2] * cy, land = (q[5] + Math.sqrt(q[5] * q[5] + 2 * g * q[1])) / g, down = stay && r.rank[j] < r.home.length * 0.6, tau = down ? tau0 * Math.max(1, land / 1.4) : tau0, w = Math.min(tau, land);
+        const k = down ? 0 : ease(clamp01((t - 0.55 - q[8] * 0.6) / 0.3)), x = hx0 + (q[4] + bx) * w, z = hz0 + (q[6] + bz) * w, y = Math.max(0.08, q[1] + q[5] * tau - g * tau * tau / 2);
         const a = q[7] * w * (1 - k); M4.compose(p3.set(v.x + x + (hx0 - x) * k, y + (q[1] - y) * k, v.z + z + (hz0 - z) * k), q4.setFromEuler(e3.set(a, yaw(v.h) + a * 0.6, 0)), s3.setScalar(1 + 0.45 * Math.min(1, t * 8) * (1 - k))); r.bm.setMatrixAt(j, M4);
+        if (down && keep && tau >= land && !r.left.has(j)) { r.left.add(j); if (Math.abs(v.x + x) < hx + OUT - 0.1 && Math.abs(v.z + z) < hz + OUT - 0.1) mark(M4.scale(s3.setScalar(BIT * 0.96)), q[3]); }
       });
       r.bm.instanceMatrix.needsUpdate = true;
     };
     const clamp01 = v => Math.max(0, Math.min(1, v));
-    const pose = (r, v, time) => {
+    const pose = (r, v, time, keep) => {
       const b = v.a === 'boom', c = v.a === 'cele' && v.d === 5; r.g.visible = !b && !c; r.bm.visible = b || c;
-      if (b) burst(r, v, v.t, 2.2); else if (c) burst(r, { ...v, d: 0 }, (v.t % 1.9) / 1.9, 0); else poseRig(r, v, time);
+      if (b) burst(r, v, v.t, 2.2, true, keep); else if (c) burst(r, { ...v, d: 0 }, (v.t % 1.9) / 1.9, 0); else poseRig(r, v, time);
     };
     const bv = new Vox(); for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) for (let z = -3; z <= 3; z++) { const d = Math.hypot(x, y, z); if (d < 3.4) { const e = [Math.abs(x), Math.abs(y), Math.abs(z)].sort(); bv.set(x, y, z, (e[2] === 3 && e[0] + e[1] <= 1) || (e[0] === 2 && e[2] === 2) ? '#23232e' : '#ffffff'); } }
     const ball = grp(scene); ball.add(mesh(bv.geo(0.066, -0.033, -0.033, -0.033, R, 0.02), V));
@@ -1794,7 +1820,8 @@ const Voxel = (() => {
 
     // Mottes soulevées par les sprints, les virages et les tacles
     const DN = 60, dirt = cubes(Array.from({ length: DN }, (_, i) => [0, -5, 0, [...W.turf, W.tuft[0] || '#ffffff'][i % 3]]), 0.12, false), clod = []; let dn = 0;
-    const dust = (v, dt) => {
+    const dust = (v, dt, keep) => {
+      if (keep) v.p.forEach(scar);
       v.p.forEach(p => { const sl = p.a === 'slide' || p.a === 'tackle'; if (p.a === 'boom' || p.v < 6 || Math.random() > dt * (sl ? 60 : p.v > 7.6 ? 16 : 5)) return; clod[dn++ % DN] = { x: p.x - Math.cos(p.h) * 0.2, y: 0.05, z: p.z - Math.sin(p.h) * 0.2, vx: -Math.cos(p.h) * 1.5 + Math.random() * 2 - 1, vy: 1.5 + Math.random() * 2, vz: -Math.sin(p.h) * 1.5 + Math.random() * 2 - 1, t: 0 }; });
       clod.forEach((c, i) => { c.t += dt; c.vy -= 11 * dt; c.x += c.vx * dt; c.y = Math.max(0.03, c.y + c.vy * dt); c.z += c.vz * dt; const s = 0.12 * Math.max(0, 1 - c.t / 0.6); dirt.setMatrixAt(i, M4.makeScale(s, s, s).setPosition(c.x, c.y, c.z)); });
       if (clod.length) dirt.instanceMatrix.needsUpdate = true;
@@ -2801,11 +2828,12 @@ const Net = (() => {
   let base = 30;
   const lastB = { x: 0, z: 0 };
   function draw(v, dt) {
-    v.p.forEach((p, i) => st.pose(actors[i], p, time));
+    const keep = !replay && mode !== 'demo'; // au ralenti, les traces sont déjà au sol
+    v.p.forEach((p, i) => st.pose(actors[i], p, time, keep));
     const b = v.b; st.ball.position.set(b.x, b.y, b.z);
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);
-    st.tick(time, hype); st.flame(b); st.dust(v, dt); st.smash(m.broken); st.fence(m.dmg); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
+    st.tick(time, hype); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
     marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over'; if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
     { const c = m.ctrl[mine[0]], q = c && !replay && m.phase === 'play' && c.tgt >= 0 && v.p[c.tgt]; aimRing.visible = !!q; if (q) { aimRing.position.set(q.x, 0, q.z); aimRing.scale.setScalar(1 + Math.sin(time * 9) * 0.12); } }
     // Caméra
