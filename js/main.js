@@ -200,7 +200,7 @@
 
   /* ---------- salon en ligne ---------- */
   const embedded = window !== window.top;
-  let playing = false, rivalKit = 1, cupKits = [0, 1, 2, 3], room = null;
+  let playing = false, rivalKit = 1, cupKits = [0, 1, 2, 3], room = null, you0 = 0, pings = [];
   const say = t => { $(screen === 'lobby' ? 'lobbyMsg' : 'netMsg').textContent = t; };
   const myName = () => { setName($('pname').value); return Net.cleanName(opt.name); };
   $('pname').value = $('cname').value = opt.name; $('pname').oninput = e => { setName(e.target.value); $('cname').value = opt.name; };
@@ -217,12 +217,12 @@
       open() { busy(false); body.classList.remove('guest'); if (screen === 'online') { show('lobby'); say(''); } lobby(); },
       joined(g) { const c = counts(); c[0]--; g.team = c.indexOf(Math.min(...c)); if (g.team === me0.team && c.length < 3) g.team = c[1] < c[0] + 1 ? 1 : 0; Audio2.play({ k: 'ok' }); lobby(); },
       left(g) { if (g.slot >= 0 && m.ctrl[g.slot] && mode === 'host') { m.ctrl[g.slot] = null; banner('', g.name + ' a quitté le match', 2); } if (cup) cup.people = cup.people.filter(p => p.g !== g); lobby(); },
-      swap(g) { if (!playing) { g.team = (g.team + 1) % sides(); lobby(); } }, emote(g, e) { emote(g.slot, e); }, fail: failed
+      swap(g) { if (!playing) { g.team = (g.team + 1) % sides(); lobby(); } }, emote(g, e) { emote(g.slot, e); }, pings() { pings = [0, ...Net.guests.map(g => g.ping)]; drawPings(); }, fail: failed
     });
   };
   $('join').onclick = () => {
     const code = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 5) { say('Le code fait 5 lettres.'); $('code').focus(); return; }
-    const name = myName(); wide(); busy(true); say('Connexion au match…'); Net.join(code, name, opt.look, { data: receive, ping: p => { lag = Math.round(p); }, fail: failed });
+    const name = myName(); wide(); busy(true); say('Connexion au match…'); you0 = lag = 0; pings = []; Net.join(code, name, opt.look, { data: receive, ping(p, all) { lag = p; pings = [0, ...all]; if (you0 > 0) pings[you0] = p; drawPings(); }, fail: failed });
   };
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('join').click(); });
   $('swap').onclick = () => { if (Net.role === 'host') { me0.team = (me0.team + 1) % sides(); lobby(); } else Net.swap(); };
@@ -238,15 +238,21 @@
     room = { k: 'l', n: opt.n, min: opt.min, lv: Math.min(2, opt.vs), place: opt.place, mini: opt.mini, kits: opt.cup ? cupKits : [opt.team, rivalKit], playing, list: [{ name: Net.cleanName(opt.name), team: me0.team }, ...Net.guests.map(g => ({ name: g.name, team: g.team }))] };
     Net.guests.forEach((g, i) => Net.to(g, { ...room, you: i + 1 })); drawLobby(0);
   }
+  // Ping de chaque invité avec l'hôte, à côté de son nom ; l'hôte n'en a pas, le match tourne chez lui
+  function drawPings() {
+    document.querySelectorAll('#lobby .ping').forEach(e => { const p = pings[e.dataset.i]; e.textContent = p ? `ping ${p} ms` : 'ping…'; e.dataset.q = !p ? '' : p < 60 ? 'ok' : p < 120 ? 'mid' : 'bad'; });
+  }
   function drawLobby(you) {
+    you0 = you; if (Net.role === 'host') pings = [0, ...Net.guests.map(g => g.ping)];
     $('lobbyCode').textContent = Net.code;
     $('lobbyHint').textContent = Net.role === 'host' ? 'Donne ce code à tes amis, jusqu’à 9. L’ordinateur joue les places vides. Seul dans ton équipe, tu diriges tout le monde ; à plusieurs, chacun garde son joueur.'
       : `${room.n} contre ${room.n}, ${room.min} minutes, ${room.mini ? 'petites cages sans gardien' : 'avec gardien'}, terrain ${(PL[room.place] || PL[0])[1]}. ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte lance le match quand tout le monde est là.'}`;
     for (const t of [0, 1, 2, 3]) {
       $('side' + t).parentNode.hidden = t >= room.kits.length; if (t >= room.kits.length) continue;
       const T = TEAMS[room.kits[t]] || TEAMS[t]; $('side' + t).textContent = T.n; $('side' + t).style.setProperty('--k', T.c); const u = $('roster' + t); u.textContent = '';
-      room.list.forEach((p, i) => { if (p.team !== t) return; const l = document.createElement('li'); l.textContent = p.name; if (i === you) l.className = 'me'; if (!i) { const s = document.createElement('small'); s.textContent = 'hôte'; l.append(s); } u.append(l); });
+      room.list.forEach((p, i) => { if (p.team !== t) return; const l = document.createElement('li'); l.textContent = p.name; if (i === you) l.className = 'me'; const s = document.createElement('small'); if (i) { s.className = 'ping'; s.dataset.i = i; } else s.textContent = 'hôte'; l.append(s); u.append(l); });
     }
+    drawPings();
   }
   // Tout le monde, réparti dans des équipes qui ont encore de la place
   function people() {
@@ -664,7 +670,7 @@
     }
     if (blind) return;
     draw(mode === 'guest' ? cur : blend(prev, cur, acc / Sim.DT), dt); moves(cur);
-    if (mode !== 'demo') { const s = Math.ceil(m.time), t = m.gold ? 'But en or' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== t) $('clock').textContent = t; radar(cur); padHelp(); emoKeys(); gauge(); const l = mode === 'guest' ? `Délai ${lag} ms` : ''; if ($('net').textContent !== l) $('net').textContent = l; }
+    if (mode !== 'demo') { const s = Math.ceil(m.time), t = m.gold ? 'But en or' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== t) $('clock').textContent = t; radar(cur); padHelp(); emoKeys(); gauge(); const l = mode === 'guest' ? `Ping ${lag} ms` : ''; if ($('net').textContent !== l) $('net').textContent = l; }
   }
 
   const hash = location.hash.slice(1).toUpperCase();
