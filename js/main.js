@@ -8,7 +8,7 @@
   // Couleur au sol de chaque joueur de cet écran, reprise sur son téléphone
   const HUES = ['#ffd046', '#39e0ff', '#ff7ad9', '#8df0a0', '#ffa24d', '#b79bff', '#ffffff', '#ff6257', '#5b8cff'];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, aid: true, mute: false, name: '', place: 0, mini: 0, cup: 0, solo: 0, look: null }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
+  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, aid: true, mute: false, name: '', place: 0, mini: 0, cup: 0, solo: 0, look: null, drills: {} }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
   if (opt.vs === 3) opt.vs = 1; // ancien réglage « 2 joueurs »
   const save = () => { try { localStorage.setItem('cage-options', JSON.stringify(opt)); } catch (e) { /* stockage indisponible */ } };
 
@@ -25,7 +25,7 @@
   let cup = null; // tournoi en cours, chez l'hôte ou en local
   const me0 = { team: 0, on: true }, sides = () => opt.cup && !opt.solo ? 4 : 2;
   let mode = 'demo', scene, st, actors = [], sweepers = [], marks = [], tags = [], m, kit, names = [], mine = [], hands = [], devs = [], wait = [], prev, cur, ring = [], replay = null;
-  let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, emos = {}, looks = {}, place = 0, bannerT = 0, padKey = '', gaugeKey = '', stop = 0, punch = 0, aimRing = null;
+  let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, emos = {}, looks = {}, place = 0, bannerT = 0, padKey = '', gaugeKey = '', stop = 0, punch = 0, aimRing = null, drill = null, spots = null, coachKey = '';
   const look = new THREE.Vector3(), eye = new THREE.Vector3(0, 9, 30), v3 = new THREE.Vector3();
   const online = () => mode === 'host' || mode === 'guest';
 
@@ -38,6 +38,7 @@
   function newMatch(o) {
     clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = o.kits.map(i => TEAMS[i]); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
     m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo });
+    drill = o.drill === undefined ? null : Drills.create(m, o.drill); body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match';
     // Le personnage de chaque humain prend la place d'un joueur ; seul dans son équipe, tous fêtent les buts à sa façon
     looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; looks[c.star] = l = Kit.cleanLook(l); m.players[c.star].num = l.nb; for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
     $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
@@ -61,6 +62,11 @@
     logo = null; if (mode === 'demo') { logo = st.title(); scene.add(logo.g); logo.g.position.set(0, 0, m.W / 2 + 2.2); hero(); }
     // Sous le partenaire qui recevra la passe
     aimRing = new T.Group(); aimRing.add(flat(new T.RingGeometry(0.42, 0.62, 4, 1), '#16264a', 0.05), flat(new T.RingGeometry(0.46, 0.58, 4, 1), '#ffffff', 0.06)); aimRing.visible = false; scene.add(aimRing);
+    // Entraînement : la ligne à ne pas dépasser et le cercle à rejoindre
+    spots = null; if (drill) {
+      const bar = (w, c, y) => flat(new T.PlaneGeometry(w, m.W - 1), c, y), ring = (a, b, c, y) => flat(new T.RingGeometry(a, b, 40), c, y);
+      spots = { line: new T.Group(), zone: new T.Group() }; spots.line.add(bar(0.34, '#16264a', 0.05), bar(0.2, '#ffd046', 0.06)); spots.zone.add(ring(0.84, 1, '#16264a', 0.05), ring(0.87, 0.97, '#ffd046', 0.06)); scene.add(spots.line, spots.zone);
+    }
     $('tags').textContent = '';
     tags = m.ctrl.map((c, i) => { const e = document.createElement('div'); e.className = 'tag' + (mine.includes(i) ? '' : ' other'); e.innerHTML = '<span></span><div class="pow"><i></i></div><div class="sta"><i></i></div>'; e.style.display = 'none'; $('tags').append(e); return e; });
     // Tout est dessiné une fois d'avance (gyrophare, éclats, joueurs en cubes) : sinon la carte graphique prépare ces effets en plein but, et l'image saccade
@@ -88,7 +94,7 @@
   function show(s) {
     if (screen === 'menu' && $('menu').contains(document.activeElement)) homeSel = document.activeElement.id;
     screen = s; body.dataset.screen = s; size(); Touch.reset();
-    const f = { menu: homeSel, setup: 'go', mode: opt.solo ? 'modeSolo' : 'modeDuel', sides: Net.role === 'guest' ? '' : 'sidesGo', perso: 'closePerso', pause: 'resume', help: 'closeHelp', end: Net.role === 'guest' ? 'toMenu' : 'again', online: 'create', cup: Net.role === 'guest' ? 'cupQuit' : 'cupGo', lobby: Net.role === 'guest' ? ($('swap').hidden ? 'leave' : 'swap') : 'launch' }[s];
+    const f = { menu: homeSel, setup: 'go', mode: opt.solo ? 'modeSolo' : 'modeDuel', sides: Net.role === 'guest' ? '' : 'sidesGo', perso: 'closePerso', train: 'dr' + (drill ? drill.i : Math.max(0, Drills.LIST.findIndex(x => !opt.drills[x.id]))), pause: 'resume', help: 'closeHelp', end: Net.role === 'guest' ? 'toMenu' : 'again', online: 'create', cup: Net.role === 'guest' ? 'cupQuit' : 'cupGo', lobby: Net.role === 'guest' ? ($('swap').hidden ? 'leave' : 'swap') : 'launch' }[s];
     if (f) $(f).focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
   }
   const steps = {}, syncs = [], sync = () => syncs.forEach(f => f());
@@ -165,6 +171,41 @@
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { back = screen; show(b.dataset.open); });
   $('closeHelp').onclick = () => show(back); $('closePerso').onclick = () => leavePerso();
   const leavePerso = () => { hero(); cheer = 2.4; show(back); };
+
+  /* ---------- entraînement ---------- */
+  $('drills').innerHTML = Drills.LIST.map((x, i) => `<button id="dr${i}"><b>${x.name}</b><small>${x.sub}</small><i></i></button>`).join('');
+  function openTrain(t = '') {
+    const n = Drills.LIST.filter(x => !x.free && opt.drills[x.id]).length, all = Drills.LIST.length - 1;
+    Drills.LIST.forEach((x, i) => { const b = $('dr' + i), ok = !!opt.drills[x.id]; b.classList.toggle('ok', ok); b.lastElementChild.textContent = ok ? 'Réussi' : ''; });
+    $('trainMsg').textContent = t || (n === all ? 'Tous les exercices sont réussis.' : n ? `${n} exercices réussis sur ${all}.`.replace(/^1 exercices réussis/, '1 exercice réussi') : 'Des exercices courts pour apprendre les gestes, un par un. Le premier suffit pour commencer.'); show('train');
+  }
+  function train(i) {
+    Audio2.start(); wide();
+    if (drill) { drill.start(i); prev = cur = Sim.view(m); $('banner').classList.remove('on'); }
+    else newMatch({ mode: 'local', n: 3, minutes: 9, level: 0, humans: [0], names: [opt.name], looks: [opt.look], kits: [opt.team, pickRival()], place: 0, mine: [0], drill: i });
+    show('play');
+  }
+  const leaveTrain = () => { if (drill) show('pause'); else show('menu'); };
+  $('drills').addEventListener('click', e => { const b = e.target.closest('button'); if (b) train(+b.id.slice(2)); });
+  $('toTrain').onclick = () => openTrain(); $('toDrills').onclick = () => openTrain(); $('closeTrain').onclick = leaveTrain; $('redo').onclick = () => train(drill.i);
+  // Ce que l'exercice annonce : réussite, raté, passage au suivant
+  function coach(o) {
+    if (!o) return; const goal = m.phase === 'goal';
+    if (o.k === 'ok') { Audio2.play({ k: 'ok' }); banner(goal ? 'But !' : '', o.left > 1 ? `Bien joué, encore ${o.left}` : 'Bien joué, encore une fois', 1.2); }
+    if (o.k === 'miss') banner('', o.t, 1.9);
+    if (o.k === 'free' && goal) banner('But !', '', 1);
+    if (o.k === 'clear') { hype = 1; opt.drills[o.id] = 1; save(); Audio2.play({ k: 'ok' }); const x = Drills.LIST[drill.i + 1]; banner('Réussi !', x.free ? '' : 'Ensuite : ' + x.name.toLowerCase(), 1.9); }
+    if (o.k === 'next') $('banner').classList.remove('on');
+    if (o.k === 'end') openTrain('Bravo, tu es au bout des exercices. Essaie le terrain libre, ou reviens à ceux qui manquent.');
+  }
+  function drawCoach() {
+    const x = drill.ex, l = keysOf(), key = [drill.i, drill.done, l.pass, l.l1, Touch.on].join(); if (key === coachKey) return; coachKey = key;
+    $('coachN').textContent = x.free ? 'Entraînement' : `Exercice ${drill.i + 1} sur ${Drills.LIST.length - 1}`; $('coachT').textContent = x.name;
+    const t = Touch.on, how = x.how(t ? { ...l, pass: x.id === 'tackle' ? 'Presser' : 'Passe', shoot: x.id === 'tackle' ? 'Tacle' : 'Tir', lob: x.id === 'tackle' ? 'Glisser' : 'Centre', thru: 'Profondeur', dir: 'le stick' } : l, t); if ($('coachP').innerHTML !== how) $('coachP').innerHTML = how;
+    $('coachD').innerHTML = Array.from({ length: x.need }, (_, i) => `<i${i < drill.done ? ' class="on"' : ''}></i>`).join(''); body.classList.toggle('supon', !!(x.sup || x.free));
+    spots.line.visible = x.line !== undefined; if (x.line !== undefined) spots.line.position.x = x.line;
+    spots.zone.visible = !!x.zone; if (x.zone) { spots.zone.position.set(x.zone.x, 0, x.zone.z); spots.zone.scale.set(x.zone.r, 1, x.zone.r); }
+  }
 
   /* ---------- mon personnage ---------- */
   const setName = v => { opt.name = Net.cleanName(v); if (!v.trim()) opt.name = ''; save(); };
@@ -581,7 +622,7 @@
     if (screen === 'setup' && k === 'back' && typeof who === 'object') return; // un téléphone ne ferme pas la partie des autres
     if (k === 'start') { if (screen === 'play') return pause(); if (screen === 'pause') return show('play'); if (screen === 'menu') return openSetup(false); if (screen === 'setup') return playParty(); }
     if (screen === 'play') return;
-    if (k === 'back') { Audio2.play({ k: 'back' }); if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') toMenu(); else if (screen === 'pause') show('play'); else if (screen === 'online') toMenu(); else if (screen === 'mode') modeBack(); return; }
+    if (k === 'back') { Audio2.play({ k: 'back' }); if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') toMenu(); else if (screen === 'pause') show('play'); else if (screen === 'online') toMenu(); else if (screen === 'mode') modeBack(); else if (screen === 'train') leaveTrain(); return; }
     const root = $(screen), list = [...root.querySelectorAll('button,input,[role=spinbutton]')].filter(b => b.offsetParent && !b.disabled && b.tabIndex >= 0), a = document.activeElement;
     if (k === 'ok') { Audio2.start(); if (list.includes(a)) a.click(); return; }
     if (screen === 'help') { root.querySelector('.scroll').scrollBy(0, k === 'down' ? 90 : k === 'up' ? -90 : 0); return; }
@@ -603,7 +644,7 @@
   }
   addEventListener('keydown', e => {
     Audio2.start();
-    if (e.code === 'Escape') { Audio2.play({ k: 'back' }); if (screen === 'play') pause(); else if (screen === 'pause') show('play'); else if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') toMenu(); else if (screen === 'online') toMenu(); else if (screen === 'mode') modeBack(); else if (screen === 'sides' && Net.role !== 'guest') leaveSides(); return; }
+    if (e.code === 'Escape') { Audio2.play({ k: 'back' }); if (screen === 'play') pause(); else if (screen === 'pause') show('play'); else if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') toMenu(); else if (screen === 'online') toMenu(); else if (screen === 'mode') modeBack(); else if (screen === 'train') leaveTrain(); else if (screen === 'sides' && Net.role !== 'guest') leaveSides(); return; }
     if (screen === 'play') { if (replay && !e.repeat && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) endReplay(); if (e.code === 'Tab') e.preventDefault(); return; }
     const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code];
     if (e.target.getAttribute && e.target.getAttribute('role') === 'spinbutton' && ['Enter', 'Space'].includes(e.code)) { e.preventDefault(); navigate('ok'); return; }
@@ -646,7 +687,7 @@
   // Petits dessins du menu, dans le même style que les émotes
   const ICONS = {
     play: '__wwww__/_wwkkww_/wkwwwwkw/wwwkkwww/wwwkkwww/wkwwwwkw/_wwkkww_/__wwww__',
-    toCup: '_yyyyyy_/yyywyyyy/y_ywyy_y/yyywyyyy/__yyyy__/___yy___/___yy___/__rrrr__', toOnline: '__bbbb__/_bbwwbb_/bbwwwbbb/bbbwwwwb/bwbbwwwb/bwwbbwbb/_bwwbbb_/__bbbb__',
+    toTrain: '___rr___/___rr___/__wwww__/__rrrr__/_wwwwww_/_rrrrrr_/_rrrrrr_/kkkkkkkk', toCup: '_yyyyyy_/yyywyyyy/y_ywyy_y/yyywyyyy/__yyyy__/___yy___/___yy___/__rrrr__', toOnline: '__bbbb__/_bbwwbb_/bbwwwbbb/bbbwwwwb/bwbbwwwb/bwwbbwbb/_bwwbbb_/__bbbb__',
     modeDuel: '_rr__bb_/_rr__bb_/__w__w__/rr_ww_bb/rr_ww_bb/__w__w__/_rr__bb_/_rr__bb_', modeSolo: '__yyyy__/__yyyy__/__wwww__/yywwwwyy/__yyyy__/__yyyy__/__w__w__/__w__w__',
     addOne: '_bbbbbb_/_bwwwwb_/_bwrrwb_/_bwrrwb_/_bwwwwb_/_bwwwwb_/_bbkkbb_/_bbbbbb_',
     toPerso: '_rrrrrr_/rrrrrrrr/rkkkkkkr/_wkwwkw_/_wkwwkw_/_wwwwww_/_wwrrww_/__wwww__', toHelp: '________/_wwwwww_/wwkwwwrw/wkkkwwww/wwkwwrww/wwwwwwww/ww____ww/w______w'
@@ -708,6 +749,7 @@
       if (e.k === 'whistle' && !m.score[0] && !m.score[1] && m.clock < 4 && mode !== 'guest') banner('Jouez !', '', 0.7);
       if (e.k === 'far') banner('', 'Trop loin : tire depuis le camp adverse', 1.6);
       if (e.k === 'gold') banner('But en or', 'Le prochain but gagne', 2);
+      if (e.k === 'goal' && drill) { hype = 1; shake = 0.5; shook(1, 1, 500); continue; } // l'exercice annonce lui-même le résultat
       if (e.k === 'goal') {
         hype = 1; shake = 0.5; hud(); shook(1, 1, 500); const L = m.lastScorer || { num: 0 }, c = m.ctrl.findIndex(q => q && q.pid === L.id), who = names[c] ? names[c] : looks[L.id] && opt.name && !online() ? opt.name : `Numéro ${L.num}`;
         banner('But !', L.own ? `Contre son camp, pour ${kit[e.team ? 1 : 0].n}` : `${who}, ${kit[e.team ? 1 : 0].n}`, 1.9);
@@ -796,6 +838,7 @@
       let fx = b.x, hug = null; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
       if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { hug = v.p[feting(c) ? c.pid : m.lastScorer.id]; fx = hug.x; fov = feting(c) ? 25 : 22; }
       const o = hug || b, far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 3 : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
+      if (drill && !hug) { if (!drill.ex.free) lx = clamp(lx + 5, -lim, lim); if (b.z > -6) lz -= Touch.on && !tallView ? 3.8 : 1; } // la cible à l'écran, et le joueur sous la consigne
       const up = Math.max(0, Math.min(hug ? 0 : b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
       tx = lx * 0.94; ty = Z * 0.6; tz = lz + Z * 0.8;
       if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
@@ -853,7 +896,7 @@
     if (screen === 'menu') { const n = Input.pads().length, d = !n && Touch.on ? 'Au doigt : stick à gauche, boutons à droite.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
     if (screen === 'perso') { time += dt; if (dirty || !stage || stage.cup) { dirty = false; makeStage([{ team: 0, kit: TEAMS[opt.team], i: 0, gk: false, num: opt.look.nb, look: opt.look }]); } stage.a[0].ce = opt.look.ce + 1; drawStage(dt); return; }
     if (screen === 'cup' && $('cup').classList.contains('final') && stage && stage.cup) { time += dt; Audio2.crowd(0.2); drawStage(dt, true); return; }
-    if ((mode === 'local' || couch()) && (screen === 'pause' || screen === 'help')) { if (!blind) paint(); return; }
+    if ((mode === 'local' || couch()) && (screen === 'pause' || screen === 'help' || (drill && screen === 'train'))) { if (!blind) paint(); return; }
     time += dt; hype *= Math.exp(-dt * 0.7); Audio2.crowd(mode !== 'demo' && screen === 'play' ? 0.035 + hype * 0.3 : 0);
     if (bannerT > 0 && (bannerT -= dt) <= 0) $('banner').classList.remove('on');
     if (replay) {
@@ -877,10 +920,10 @@
         acc -= Sim.DT; prev = cur;
         const all = m.ctrl.map((_, i) => { const k = hands.indexOf(i); return k >= 0 ? inp[k] : null; });
         if (mode === 'host') for (const g of Net.guests) if (g.slot >= 0) { const q = all[g.slot] = Net.take(g), c = m.ctrl[g.slot]; if (q.skill === 'face') { const a = c ? m.players[c.pid].h : 0; q.skill = { x: Math.cos(a), z: Math.sin(a) }; } }
-        Sim.step(m, all); for (const i of inp) i.skill = null; wait.fill(null);
+        Sim.step(m, all); if (drill) coach(drill.update()); for (const i of inp) i.skill = null; wait.fill(null);
         cur = Sim.view(m); events(); if (mode === 'host') broadcast();
         if (m.phase === 'play' || (m.phase === 'goal' && m.pt < 0.7)) { ring.push(cur); if (ring.length > 130) ring.shift(); } else if (m.phase === 'kickoff') ring = [];
-        if (m.phase === 'goal' && m.pt > 1.6 && !m.party) {
+        if (!drill && m.phase === 'goal' && m.pt > 1.6 && !m.party) {
           if (mode === 'host') { snapN += snapN % 2; broadcast(); } // les invités lancent leur ralenti au même moment
           if (mode === 'demo' || ring.length < 60) { Sim.resume(m); prev = cur = Sim.view(m); } else startReplay(60);
           break;
@@ -889,7 +932,7 @@
     }
     if (blind) return;
     draw(mode === 'guest' ? cur : blend(prev, cur, acc / Sim.DT), dt); moves(cur);
-    if (mode !== 'demo') { const s = Math.ceil(m.time), t = m.gold ? 'But en or' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== t) $('clock').textContent = t; radar(cur); padHelp(); emoKeys(); gauge(); const l = mode === 'guest' ? `Ping ${lag} ms` : ''; if ($('net').textContent !== l) $('net').textContent = l; }
+    if (mode !== 'demo') { const s = Math.ceil(m.time), t = m.gold ? 'But en or' : Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); if ($('clock').textContent !== t) $('clock').textContent = t; radar(cur); if (drill) drawCoach(); padHelp(); emoKeys(); gauge(); const l = mode === 'guest' ? `Ping ${lag} ms` : ''; if ($('net').textContent !== l) $('net').textContent = l; }
   }
 
   const hash = location.hash.slice(1).toUpperCase();
@@ -897,5 +940,5 @@
     demo(); show('menu'); if (/^[A-Z]{5}$/.test(hash)) { $('toOnline').click(); $('code').value = hash; if (!embedded) $('join').focus(); }
     if (!window.CAGE_MANUAL) requestAnimationFrame(t => { lt = t; frame(t); });
   });
-  window.Cage = { tick, get m() { return m; }, get cur() { return cur; }, get replay() { return replay; }, get screen() { return screen; }, get mode() { return mode; }, get lag() { return lag; }, opt, renderer };
+  window.Cage = { tick, get m() { return m; }, get cur() { return cur; }, get replay() { return replay; }, get drill() { return drill; }, get screen() { return screen; }, get mode() { return mode; }, get lag() { return lag; }, opt, renderer };
 })();

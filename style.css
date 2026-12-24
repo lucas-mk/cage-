@@ -245,3 +245,23 @@ body:not(.guest) .guestonly{display:none}
 @media(max-height:700px) and (min-width:701px){#setup{--h:46px;--gap:6px}}
 @media(max-height:480px){#party{left:calc(100% + 22px);width:calc(100vw - 100% - 54px);padding:10px 12px;gap:7px;font-size:14px}#party h2{font-size:20px}#partyList li{min-height:40px}#partyList button{min-height:34px}#qrParty{width:112px}#qrBox{gap:10px}#addOne span{display:flex;align-items:baseline;gap:10px}#setup{--h:clamp(32px,9.2vh,44px);--gap:4px}}
 @media(orientation:portrait){#party{left:0;right:0;width:auto;top:auto;bottom:calc(100% + 10px);transform:none;max-height:30vh}#qrParty{width:120px}}
+/* Entraînement : la liste des exercices, et la consigne à la place du score */
+body[data-screen=train] #train{display:flex;flex-direction:column}#train>*{flex:none}#trainMsg{color:var(--soft)}
+#drills{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#drills button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 8px;text-align:left;min-height:66px;padding:8px 14px;background:#31549a;border-color:transparent}
+#drills b{font:var(--up) 21px/1.05 var(--font)}#drills small{grid-column:1;font:500 14px/1.25 Figtree,sans-serif;color:var(--soft)}#drills i{grid-area:1/2/3/3;font:800 13px/1 Figtree,sans-serif;color:var(--on)}
+#drills button:last-child{grid-column:span 2}#drills button:hover{border-color:var(--ink)}
+#drills button.ok{box-shadow:inset 8px 0 var(--on);padding-left:20px}
+#coach,.trainonly{display:none}body.train .trainonly{display:block}body.train #score{display:none}body.train:not(.supon) #sup{display:none}
+body.train #coach{display:block;z-index:1;position:absolute;left:24px;top:20px;width:min(430px,46vw);background:var(--bg);border:var(--edge);padding:12px 16px 14px}
+#coach small{color:var(--soft);font-weight:700;font-size:14px}#coach>b{display:block;font:var(--up) 28px/1.05 var(--font);margin:1px 0 6px}#coachP{line-height:1.5}
+#coach kbd{display:inline-block;font:800 14px/1 Figtree,sans-serif;background:#16264a;color:#fff;border:2px solid #fff;padding:3px 7px;white-space:nowrap}
+#coachD{position:absolute;right:16px;top:16px;display:flex;gap:6px}#coachD i{width:18px;height:18px;background:#16264a;border:3px solid #16264a;box-shadow:0 0 0 2px var(--line)}#coachD .on{background:var(--on);box-shadow:0 0 0 2px var(--on)}
+body.train #sup{left:auto;right:24px;top:20px}body.train #sup i:nth-child(2){display:none}
+body.train.touch #coach{left:calc(12px + env(safe-area-inset-left));top:10px;width:min(400px,46vw);padding:7px 11px 9px;font-size:13.5px}body.train.touch #coach>b{font-size:20px;margin-bottom:3px}body.train.touch #coach small{font-size:12px}body.train.touch #coach kbd{font-size:12px;padding:2px 5px}body.train.touch #coachP{line-height:1.4}body.train.touch #coachD{top:11px;right:11px}body.train.touch #coachD i{width:14px;height:14px}
+body.train.touch #radar{display:none}body.train.touch #sup{left:auto;right:calc(136px + env(safe-area-inset-right));top:18px;width:120px}
+@media(max-width:700px){#drills{grid-template-columns:1fr 1fr}#drills button:last-child{grid-column:1/-1}#drills b{font-size:18px}}
+@media(max-height:480px){#drills button{min-height:48px;padding-block:4px}#drills b{font-size:17px}#drills small{font-size:12.5px}#train .go{position:sticky;bottom:-12px;background:var(--bg);padding:6px 0;margin:0}}
+@media(orientation:portrait){body.train.touch #coach{width:auto;right:12px;top:66px}body.train.touch #rotate{top:210px}body.train.touch #sup{right:auto;left:12px;top:24px}}
+@media(max-height:480px) and (orientation:landscape){#menu{--h:40px;--gap:5px}}
+body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}

@@ -99,8 +99,8 @@ const Input = (() => {
   }
   function labels() {
     const g = pads()[0], pad = used === 'pad' && g;
-    if (!pad) return { pass: 'J', shoot: 'K', lob: 'L', thru: 'I', pad: false };
-    return isPS(g) ? { pass: '✕', shoot: '○', lob: '□', thru: '△', pad: true } : { pass: 'A', shoot: 'B', lob: 'X', thru: 'Y', pad: true };
+    if (!pad) return { pass: 'J', shoot: 'K', lob: 'L', thru: 'I', l1: 'Espace', r1: 'U', dir: 'la direction', pad: false };
+    return isPS(g) ? { pass: '✕', shoot: '○', lob: '□', thru: '△', l1: 'L1', r1: 'R1', dir: 'le stick', pad: true } : { pass: 'A', shoot: 'B', lob: 'X', thru: 'Y', l1: 'LB', r1: 'RB', dir: 'le stick', pad: true };
   }
   return { match, device, nav, pads, rumble, labels, get blocked() { return blocked; }, get used() { return used; } };
 })();
