@@ -7,13 +7,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=c1f70c72">
+<link rel="stylesheet" href="style.css?v=5868fb18">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
 
 <div id="hud" aria-live="off">
   <div id="score"><b id="n0"></b><i id="k0"></i><strong id="s0">0</strong><strong id="s1">0</strong><i id="k1"></i><b id="n1"></b><time id="clock">3:00</time></div>
+  <div id="coach"><small id="coachN"></small><b id="coachT"></b><p id="coachP" aria-live="polite"></p><div id="coachD"></div></div>
   <div id="sup"><i></i><i></i></div>
   <canvas id="radar" width="340" height="220" aria-hidden="true"></canvas>
   <div id="pad" aria-hidden="true"></div>
@@ -38,6 +39,7 @@
 <main id="menu" class="stack">
   <h1>Voxel Football</h1>
   <button class="brick big" id="play"><span>Jouer<small id="recap"></small></span></button>
+  <button class="brick" id="toTrain"><span>Entraînement</span></button>
   <button class="brick" id="toCup"><span>Tournoi</span></button>
   <button class="brick" id="toOnline"><span>Jouer en ligne</span></button>
   <button class="brick" id="toPerso" data-open="perso"><span>Mon personnage</span></button>
@@ -80,6 +82,13 @@
   <div class="go"><button class="play hostonly" id="sidesGo"></button><button class="hostonly" id="sidesBack">Retour</button><button class="guestonly" id="sidesQuit">Quitter</button></div>
 </section>
 
+<section id="train" class="panel wide">
+  <h1>Entraînement</h1>
+  <p id="trainMsg" role="status"></p>
+  <div id="drills"></div>
+  <div class="go"><button id="closeTrain">Retour</button></div>
+</section>
+
 <section id="perso" class="panel">
   <h1>Mon personnage</h1>
   <div class="row"><h2><label for="cname">Nom</label></h2><input id="cname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Joueur"></div>
@@ -97,6 +106,8 @@
   <h1>Pause</h1>
   <p id="pauseMsg" role="status"></p><canvas id="qrPause" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas>
   <button class="play" id="resume">Reprendre</button>
+  <button id="redo" class="trainonly">Recommencer l’exercice</button>
+  <button id="toDrills" class="trainonly">Choisir un exercice</button>
   <button data-open="help">Commandes</button>
   <button id="aid">Masquer l’aide des boutons</button>
   <button id="mute">Couper le son</button>
@@ -106,7 +117,7 @@
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 23 décembre à 18:47</p>
+  <p id="version">Version du 24 décembre à 14:54</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -160,16 +171,17 @@
 </section>
 
 <script src="js/three.min.js?v=ccabb6c3"></script>
-<script src="js/sim.js?v=9a5eeed4"></script>
+<script src="js/sim.js?v=f6a20b10"></script>
+<script src="js/drills.js?v=58da7d93"></script>
 <script src="js/kit3d.js?v=512e1c35"></script>
 <script src="js/voxel.js?v=4377aabb"></script>
 <script src="js/audio.js?v=bd915eee"></script>
 <script src="js/touch.js?v=53a2d4b8"></script>
-<script src="js/input.js?v=998fc23b"></script>
+<script src="js/input.js?v=eda65eac"></script>
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
 <script src="js/net.js?v=44f5df77"></script>
-<script src="js/main.js?v=bd87ed8a"></script>
+<script src="js/main.js?v=579187dc"></script>
 </body>
 </html>

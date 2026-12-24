@@ -89,7 +89,7 @@ const Sim = (() => {
   const ctlOf = (m, p) => m.ctrl.find(c => c && c.pid === p.id);
   const ctlsOf = (m, t) => m.ctrl.filter(c => c && c.t === t);
   const mates = (m, p) => m.players.filter(q => q.team === p.team && q !== p);
-  const field = (m, t) => m.players.filter(q => q.team === t && !q.gk && !q.out);
+  const field = (m, t) => m.players.filter(q => q.team === t && !q.gk && !q.out && !q.still);
   const keeper = (m, t) => m.players.find(q => q.team === t && q.gk);
   const near = (list, x, z) => {
     let b = null, bd = 1e9;
@@ -127,6 +127,19 @@ const Sim = (() => {
     const p = m.players[id], b = m.ball; if (!p || !!p.out === out) return;
     if (b.owner === p) { b.owner = null; b.last = p; b.hold = 0; } if (b.target === p) b.target = null;
     p.out = out; p.cele = false; Object.assign(p, { x: -dirOf(p.team) * m.L / 4, z: 0, y: out ? -50 : 0, vx: 0, vz: 0, wx: 0, wz: 0, act: out ? { k: 'boom', t: 0, dur: Infinity, vx: 0, vz: 0 } : null, noBall: 0 });
+  }
+
+  // Entraînement : place les joueurs de la liste, { numéro: [x, z, immobile] }, sort les autres et donne le ballon à owner. Le jeu reprend aussitôt
+  function stage(m, list, owner) {
+    for (const p of m.players) {
+      const q = list[p.id]; bench(m, p.id, !q); p.still = !!(q && q[2]); if (!q) continue;
+      Object.assign(p, { x: q[0], z: q[1], y: 0, vx: 0, vz: 0, wx: 0, wz: 0, h: p.team ? Math.PI : 0, act: null, noBall: 0, run: 0, safe: 0, stam: 1, aim: null, cele: false, dance: 0 });
+    }
+    const o = m.players[owner];
+    Object.assign(m.ball, { x: o.x + dirOf(o.team) * 0.5, y: R, z: o.z, vx: 0, vy: 0, vz: 0, owner: o, last: o, target: null, shot: null, curve: null, deep: null, net: false, hold: 0, dip: 0, bank: 0, gap: -1, hop: 0, wild: 0, toss: 0, pk: null });
+    m.phase = 'play'; m.pt = 0; m.party = 0; m.lost = 0;
+    // Un bouton encore enfoncé ne compte pas pour l'essai suivant
+    for (const c of m.ctrl) if (c) { c.charge = c.buf = null; c.lift = 0; c.dead = Object.fromEntries(BTN.map(k => [k, !!c.prev[k]])); c.pid = o.team === c.t ? o.id : c.star; }
   }
 
   /* ---------- clôture destructible ---------- */
@@ -451,7 +464,7 @@ const Sim = (() => {
       const tx = b.x + Math.cos(a) * D, tz = b.z + Math.sin(a) * D, T = launch(m, p, tx, ty, tz, speed);
       if (mod === 'fin') { const c = clamp(4.2 / (T * T), 3, 16) * (Math.sign(tz) || 1); b.vz -= 0.5 * c * T; b.curve = { ax: 0, az: c, t: T }; }
       if (ov > 0 && !sup) b.wild = 1;
-      p.h = a; b.shot = { t: 0, by: p, roll: Math.random(), miss: false, sup };
+      p.h = a; b.shot = { t: 0, by: p, roll: Math.random(), miss: false, sup, mod };
       m.stats[p.team].shots++;
       m.ev.push({ k: 'shot', p: pow, d: D, o: b.wild ? 1 : 0 }); if (sup) m.ev.push({ k: 'super', team: p.team });
       return;
@@ -476,7 +489,7 @@ const Sim = (() => {
       b.vz -= 0.5 * a * T; b.curve = { ax: 0, az: a, t: T };
     }
     p.h = Math.atan2(tz - p.z, gx - p.x);
-    b.shot = { t: 0, by: p, roll: Math.random(), miss: false, sup };
+    b.shot = { t: 0, by: p, roll: Math.random(), miss: false, sup, mod };
     m.stats[p.team].shots++;
     m.ev.push({ k: 'shot', p: pow, d }); if (sup) m.ev.push({ k: 'super', team: p.team });
   }
@@ -513,7 +526,7 @@ const Sim = (() => {
     const held = b.hold > 0;
     let tx = q.x, tz = q.z;
     const d0 = hyp(tx - b.x, tz - b.z);
-    release(m, p); if (kind === 'lob' || kind === 'over') b.dip = DIP;
+    release(m, p); b.pk = kind; if (kind === 'lob' || kind === 'over') b.dip = DIP;
     let T;
     if (kind === 'lob') {
       T = (0.62 + d0 * 0.023) * Math.pow(15 / m.world.g, 0.25); // un centre de 36 m arrive en 1,45 s et monte à plus de 7 m
@@ -663,12 +676,12 @@ const Sim = (() => {
       const tm = q => { const i = intercept(m, q); return trip(m, q, i.x, i.z) + (gone(q) ? 8 : 0); };
       const pick = list => list.reduce((a, q) => !a || tm(q) < tm(a) ? q : a, null);
       if (p.gk) c.pid = pick(field(m, team)).id;
-      if (inp.sw && !c.prev.sw) { const l = field(m, team).filter(q => q.id !== c.pid); c.pid = pick(l).id; c.far = -1; }
+      if (inp.sw && !c.prev.sw) { const q = pick(field(m, team).filter(o => o.id !== c.pid)); if (q) { c.pid = q.id; c.far = -1; } }
       else if (inp.skill && c.skillCd <= 0) {
         const l = field(m, team).filter(q => q.id !== c.pid);
         const q = l.sort((u, v) => ((v.x - p.x) * inp.skill.x + (v.z - p.z) * inp.skill.z) / (hyp(v.x - p.x, v.z - p.z) + 3)
           - ((u.x - p.x) * inp.skill.x + (u.z - p.z) * inp.skill.z) / (hyp(u.x - p.x, u.z - p.z) + 3))[0];
-        c.pid = q.id; c.skillCd = 0.35; c.far = -1;
+        if (q) { c.pid = q.id; c.skillCd = 0.35; c.far = -1; }
       } else {
         const q = pick(field(m, team)), gap = tm(p) - tm(q), now = b.owner ? b.owner.id : -1, moved = now >= 0 && now !== c.was; if (now >= 0) c.was = now;
         c.far = c.far < 0 ? Math.min(0, c.far + dt) : q.id !== c.pid && gap > 8 ? c.far + dt : 0;
@@ -881,7 +894,7 @@ const Sim = (() => {
 
   function goalie(m, t, dt, poss) {
     const b = m.ball, s = dirOf(t), p = keeper(m, t), c = p && ctlOf(m, p), lv = m.lv[t], gx = -s * m.L / 2;
-    if (!p) return;
+    if (!p || p.out || p.still) return;
     if (b.owner === p) { if (!c) carrier(m, p, dt); return; }
     if (c && b.target === p) return;
     if (p.act) return;
@@ -1183,6 +1196,6 @@ const Sim = (() => {
     q.wx = inp.mx * v; q.wz = inp.mz * v; drive(q, dt, q.ball ? 0.93 : 1); q.x += q.vx * dt; q.z += q.vz * dt;
   }
 
-  return { DT, R, CHARGE, RED, NET, SIZES, glide, create, bench, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
+  return { DT, R, CHARGE, RED, NET, SIZES, glide, create, bench, stage, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
