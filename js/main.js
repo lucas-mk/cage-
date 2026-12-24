@@ -732,8 +732,8 @@
       if (mode === 'demo') { if (e.k === 'goal') hype = 1; continue; }
       const at = e.x !== undefined ? +e.x : m.players[e.id] ? m.players[e.id].x : cur.b.x, sad = e.k === 'goal' && mine.length > 0 && mine.every(i => m.ctrl[i] && m.ctrl[i].t !== e.team);
       Audio2.play(e.k === 'ask' ? { k: 'call' } : sad ? { ...e, sad } : e, (at - look.x) / 16);
-      // Bref arrêt sur image à l'impact, seul ou à deux sur le même écran
-      if (!calm) stop = Math.max(stop, { shot: e.p > 0.6 ? 0.05 : 0.02, tackle: 0.05, boom: 0.08, super: 0.16, post: 0.05 }[e.k] || 0);
+      // Bref arrêt sur image, réservé aux grands moments pour ne pas hacher le jeu
+      if (!calm) stop = Math.max(stop, { boom: 0.07, super: 0.16 }[e.k] || 0);
       if (e.k === 'shot') punch = 0.8 + clamp(+e.p, 0, 1) * 1.6; if (e.k === 'super') punch = 4;
       if (e.k === 'shot') { hype = Math.max(hype, 0.45); shake = Math.max(shake, clamp(+e.p, 0, 1) * 0.12); shook(0.3, 0.5, 90); }
       if (e.k === 'tackle') { shake = 0.12; shook(0.7, 0.3, 130); }
