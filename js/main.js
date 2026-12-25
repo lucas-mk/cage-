@@ -564,7 +564,7 @@
       p: v.p.map((p, i) => [q2(p.x), q2(p.y), q2(p.z), q2(p.h), q2(p.v), q2(p.ph), p.a || 0, q2(p.t), p.d, q2(m.players[i].stam)]),
       c: m.ctrl.map((c, i) => { if (!c) return 0; const p = m.players[c.pid], g = Net.guests.find(q => q.slot === i); return [c.pid, c.attack ? 1 : 0, c.charge ? c.charge.k : 0, c.charge ? q2(c.charge.t) : 0, g ? g.seq : 0, q3(p.vx), q3(p.vz), c.press ? 1 : 0, c.tgt === undefined ? -1 : c.tgt]; }),
       sw: v.s.map(p => [q2(p.x), q2(p.y), q2(p.z), q2(p.h), q2(p.v), q2(p.ph), p.a || 0, q2(p.t), q2(p.d)]),
-      rf: v.r && [q2(v.r.x), q2(v.r.z), q2(v.r.h), q2(v.r.v), q2(v.r.ph), v.r.a || 0],
+      rf: v.r && [q2(v.r.x), q2(v.r.z), q2(v.r.h), q2(v.r.v), q2(v.r.ph), v.r.a || 0, q2(v.r.t), q2(v.r.d)],
       e: evq };
     if (m.phase === 'goal') s.ls = m.lastScorer; if (m.phase === 'over') s.st = m.stats;
     evq = []; Net.all(s);
@@ -592,7 +592,7 @@
       m.ball.owner = m.players[d.ow] || null; m.ball.target = m.players[d.tg] || null;
       d.c.forEach((c, i) => { if (!c) { m.ctrl[i] = null; return; } const q = m.ctrl[i]; if (!q || !m.players[c[0]]) return; q.pid = c[0]; q.attack = !!c[1]; q.charge = c[2] ? { k: c[2], t: c[3] } : null; q.press = !!c[7]; q.tgt = c[8] | 0; });
       d.p.forEach((p, i) => { m.players[i].stam = +p[9]; });
-      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2], f: d.b[3] }, p: d.p.map((p, i) => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8], c: i % 5 })), s: (Array.isArray(d.sw) ? d.sw : []).slice(0, 2).map(p => ({ x: +p[0], y: +p[1], z: +p[2], h: +p[3], v: +p[4], ph: +p[5], a: p[6] || null, t: +p[7], d: +p[8] })), r: Array.isArray(d.rf) ? { x: +d.rf[0], y: 0, z: +d.rf[1], h: +d.rf[2], v: +d.rf[3], ph: +d.rf[4], a: d.rf[5] || null, t: 0 } : null };
+      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2], f: d.b[3] }, p: d.p.map((p, i) => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8], c: i % 5 })), s: (Array.isArray(d.sw) ? d.sw : []).slice(0, 2).map(p => ({ x: +p[0], y: +p[1], z: +p[2], h: +p[3], v: +p[4], ph: +p[5], a: p[6] || null, t: +p[7], d: +p[8] })), r: Array.isArray(d.rf) ? { x: +d.rf[0], y: 0, z: +d.rf[1], h: +d.rf[2], v: +d.rf[3], ph: +d.rf[4], a: d.rf[5] || null, t: +d.rf[6] || 0, d: +d.rf[7] || 1 } : null };
       buf.push(v); if (buf.length > 40) buf.shift();
       if (d.ph === 'play' || (d.ph === 'goal' && d.pt < 0.7)) { ring.push(v); if (ring.length > 65) ring.shift(); } else if (d.ph === 'kickoff') { ring = []; if (replay) stopReplay(); }
       events();
@@ -817,7 +817,7 @@
   function draw(v, dt) {
     const keep = !replay && mode !== 'demo'; // au ralenti, les traces sont déjà au sol
     v.p.forEach((p, i) => st.pose(actors[i], p, time, keep));
-    v.s.forEach((w, i) => st.sweeper(sweepers[i], w, time, keep)); if (ref) st.judge(ref, v.r, time);
+    v.s.forEach((w, i) => st.sweeper(sweepers[i], w, time, keep)); if (ref) st.judge(ref, v.r, time, keep);
     const b = v.b; st.ball.position.set(b.x, b.y, b.z);
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);

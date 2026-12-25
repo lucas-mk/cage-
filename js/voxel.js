@@ -277,9 +277,9 @@ const Voxel = (() => {
       const r = player(0, { c: '#17171c', s: '#17171c', r: '#ffffff' }, 0, false, '', { sk: 2, hs: 0, hc: 0, ac: 0, bt: 5 });
       r.pipe = mesh(new Vox().fill(0, 0, 0, 1, 1, 2, '#ffd046').geo(S, -S / 2, 0, 0, R), V, 0, 0.1, 0.26); r.head.add(r.pipe); r.q = [0, 0, 0]; r.at = 0; return r;
     };
-    const judge = (r, v, time) => {
+    const judge = (r, v, time, keep) => {
       r.g.visible = !!v; if (!v) { r.bm.visible = false; return; }
-      pose(r, { ...v, a: null }, time); const f = 1 - Math.exp(-clamp01(time - r.at) * 14); r.at = time; r.pipe.visible = v.a === 'blow' || v.a === 'end';
+      pose(r, { ...v, a: v.a === 'boom' ? v.a : null }, time, keep); const f = 1 - Math.exp(-clamp01(time - r.at) * 14); r.at = time; r.pipe.visible = v.a === 'blow' || v.a === 'end';
       ['blow', 'point', 'end'].forEach((k, i) => { r.q[i] += ((v.a === k) - r.q[i]) * f; });
       const [up, to, end] = r.q, turn = (l, x, z, k) => { l.a.rotation.x += (x - l.a.rotation.x) * k; l.a.rotation.z += (z - l.a.rotation.z) * k; l.b.rotation.x *= 1 - k; };
       turn(r.arms[1], 0, r.arms[1].s * 2.95, up); turn(r.arms[1], -1.5, 0, to); r.arms.forEach(l => turn(l, 0, l.s * 2.6, end));

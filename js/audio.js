@@ -92,6 +92,7 @@ const Audio2 = (() => {
     touch: () => { tone('sine', 165 * rnd(0.92, 1.1), 75, 0.18, 0.05); hiss(1500, 1, 0.05, 0.025); },
     bounce: e => { const v = num(e.v, 0, 20); tone('sine', 150 * rnd(0.94, 1.06), 62, Math.min(0.34, v * 0.055), 0.08); hiss(900, 0.8, Math.min(0.1, v * 0.014), 0.04); },
     wall: e => { const v = num(e.v, 0, 40), g = Math.min(0.55, 0.08 + v * 0.022), k = rnd(0.92, 1.08); modes(WOOD, k, g, 0.2); hiss(520, 0.9, g * 0.7, 0.08); if (v > 9) planks(3, g * 0.3, 0.04, 0.16); },
+    ref: e => { const v = num(e.v, 0, 20); tone('sine', 190, 70, Math.min(0.4, 0.1 + v * 0.03), 0.09); setTimeout(() => tone('triangle', 420, 250, 0.1, 0.14), 40); }, // « ouf »
     post: () => { modes(METAL, rnd(0.97, 1.03), 0.4, 1.3); tone('sine', 150, 60, 0.5, 0.1); hiss(3200, 0.8, 0.25, 0.03); sigh(0.65, 0.12); },
     far: () => { tone('square', 233, 220, 0.12, 0.14); tone('square', 175, 165, 0.12, 0.25, 0.16); },
     slide: () => { hiss(1500, 0.7, 0.5, 0.42, 0, 420, 0.02); tone('sine', 110, 55, 0.2, 0.1); },
