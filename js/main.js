@@ -751,7 +751,7 @@
       if (!calm) stop = Math.max(stop, { boom: 0.07, super: 0.16 }[e.k] || 0);
       if (e.k === 'shot') punch = 0.8 + clamp(+e.p, 0, 1) * 1.6; if (e.k === 'super') punch = 4;
       if (e.k === 'shot') { hype = Math.max(hype, 0.45); shake = Math.max(shake, clamp(+e.p, 0, 1) * 0.12); shook(0.3, 0.5, 90); }
-      if (e.k === 'tackle') { shake = 0.12; shook(0.7, 0.3, 130); }
+      if (e.k === 'tackle' || e.k === 'trip') { shake = 0.12; shook(0.7, 0.3, 130); }
       if (e.k === 'post') { hype = 0.8; shake = 0.2; banner('Poteau !', '', 0.8); shook(1, 0.4, 200); }
       if (e.k === 'fans') hype = 1; // la tribune renvoie le ballon
       if (e.k === 'save') { hype = Math.max(hype, 0.7); shake = 0.15; }

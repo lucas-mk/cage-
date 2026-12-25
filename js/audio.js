@@ -99,6 +99,7 @@ const Audio2 = (() => {
     step: () => hiss(500, 0.7, 0.12, 0.1),
     run: e => { const v = num(e.v, 0, 12); hiss(rnd(300, 430), 0.8, 0.02 + v * 0.0055, 0.045); tone('sine', 95, 55, 0.012 * v, 0.04); },
     tackle: () => { tone('sine', 135, 42, 0.65, 0.13); hiss(800, 0.6, 0.35, 0.08); modes(WOOD, 1.7, 0.16, 0.06); },
+    trip: () => { tone('sine', 135, 42, 0.65, 0.13); hiss(800, 0.6, 0.35, 0.08); modes(WOOD, 1.7, 0.16, 0.06); },
     boom: () => { // le joueur éclate en cubes, qui retombent, puis se reconstruit
       tone('sine', 190, 38, 0.8, 0.26); hiss(1400, 0.5, 0.6, 0.22, 0, 350); planks(9, 0.17, 0.16, 0.5);
       for (let i = 0; i < 6; i++) tone('triangle', 260 + i * 95, 300 + i * 100, 0.12, 0.05, 0.95 + i * 0.065);

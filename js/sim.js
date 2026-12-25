@@ -642,6 +642,7 @@ const Sim = (() => {
       b.bank = 0.001; p.h = Math.atan2(aim.z, aim.x); m.stats[p.team].pass++; m.ev.push({ k: 'kick', p: 0.35 }); return;
     }
     let q = choose(m, p, aim, want, cmd.k === 'thru', lob || over);
+    if (q && q.gk && cmd.k === 'thru') return passTo(m, p, q, 'pass', 0.3); // vers le gardien, une profondeur filerait devant lui
     const box = lob && !p.gk && p.x * s > m.L / 2 - 11 && Math.abs(p.z) > m.W * 0.2, back = box && ctlOf(m, p) && aim.x * s < -0.15;
     if (box && !back) {
       // Près du but : le partenaire dans l'axe, ou au second poteau si le centre est maintenu
@@ -694,11 +695,24 @@ const Sim = (() => {
     const eta = q => { const i = intercept(m, q); return Math.max(i.t, hyp(i.x - q.x, i.z - q.z) / (SPRINT * 0.92)); };
     const t = eta(p); return t < 0.6 && m.players.every(q => q.team === p.team || q.act || eta(q) > t + (q === b.target ? 0.15 : -0.05));
   }
+  // Adversaire sans ballon visé par un tacle : le plus proche du stick. Les gardiens sont protégés
+  function foe(m, p, slide, aim) {
+    const b = m.ball, dir = aim ? Math.atan2(aim.z, aim.x) : p.h, far = slide ? 4.2 : 2.4, off = o => Math.abs(wrap(Math.atan2(o.z - p.z, o.x - p.x) - dir));
+    let best = null, bs = 1e9;
+    for (const q of m.players) {
+      if (q.team === p.team || q.gk || q.out || q === b.owner || gone(q)) continue;
+      const d = hyp(q.x - p.x, q.z - p.z), a = off(q); if (d > far || a > 1) continue;
+      const sc = d + a * 2; if (sc < bs) { bs = sc; best = q; }
+    }
+    return best && (hyp(b.x - p.x, b.z - p.z) > far || off(b) > off(best) + 0.5) ? best : null; // un ballon à portée passe d'abord
+  }
   function tackle(m, p, slide, aim) {
     if (p.act) return;
     const b = m.ball, a = Math.atan2(b.z - p.z, b.x - p.x), d = hyp(b.x - p.x, b.z - p.z);
     // Ballon de l'autre côté : le tacle suit le stick, pour casser le panneau voulu
-    const h = apart(m, p) ? (aim ? Math.atan2(aim.z, aim.x) : a) : d < 4.5 ? a : p.h, v = slide ? 12.5 : clamp(d * 5, 3, 9);
+    let h = apart(m, p) ? (aim ? Math.atan2(aim.z, aim.x) : a) : d < 4.5 ? a : p.h, v = slide ? 12.5 : clamp(d * 5, 3, 9);
+    const q = ctlOf(m, p) && foe(m, p, slide, aim), lead = q && hyp(q.x - p.x, q.z - p.z) / 11 + 0.05, qx = q && q.x + q.vx * lead - p.x, qz = q && q.z + q.vz * lead - p.z;
+    if (q) { h = Math.atan2(qz, qx); if (!slide) v = clamp(hyp(qx, qz) * 5, 4, 9); }
     p.h = h;
     act(p, slide ? 'slide' : 'tackle', slide ? 0.74 : 0.34, { vx: Math.cos(h) * v, vz: Math.sin(h) * v, hit: false });
     m.ev.push({ k: slide ? 'slide' : 'step' });
@@ -721,7 +735,7 @@ const Sim = (() => {
     b.owner = p; b.target = null; b.bank = 0; b.shot = null; b.curve = null; b.net = false; b.vx = b.vy = b.vz = 0; b.hold = 0;
     p.think = m.lv[p.team].think * rnd(0.5, 1.1);
     p.aim = null;
-    if (ctlOf(m, p) && !p.gk) p.safe = Math.max(p.safe, 0.55); // le temps de contrôler avant d'être attaqué
+    if (ctlOf(m, p)) p.safe = Math.max(p.safe, 0.55); // le temps de contrôler avant d'être attaqué
   }
 
   /* ---------- joueur humain ---------- */
@@ -782,6 +796,7 @@ const Sim = (() => {
       if (!down && !edge) c.dead[k] = false;
       if (c.fixed && b.owner && b.owner !== p && b.owner.team === team) {
         // Sans ballon à côté d'un partenaire : passe, centre et profondeur le réclament
+        if (edge && k === 'shoot' && foe(m, p, false, aim)) { tackle(m, p, false, aim); c.dead[k] = true; }
         if (edge && k !== 'shoot') {
           c.dead[k] = true; m.ev.push({ k: 'ask', id: p.id, s: k === 'thru' ? 'En profondeur !' : 'Passe !' });
           if (k === 'thru') p.run = 1.6;
@@ -1060,6 +1075,15 @@ const Sim = (() => {
 
   function contact(m, dt) {
     const b = m.ball, own = b.owner;
+    // Tacle d'un humain sur un adversaire sans ballon : glissé, il éclate en cubes ; debout, il trébuche
+    for (const p of m.players) {
+      const a = p.act; if (!a || (a.k !== 'tackle' && a.k !== 'slide') || a.foe || a.t / a.dur > 0.75 || !ctlOf(m, p)) continue;
+      const slide = a.k === 'slide', fx = p.x + Math.cos(p.h) * 0.45, fz = p.z + Math.sin(p.h) * 0.45;
+      const q = m.players.find(o => o.team !== p.team && !o.gk && !o.out && o !== own && !gone(o) && o.y < 0.6 && hyp(o.x - fx, o.z - fz) < (slide ? 1 : 0.75)); if (!q) continue;
+      a.foe = true; if (b.target === q) b.target = null;
+      if (slide) boom(m, q, p.h, 3); else { act(q, 'fall', 0.8, { vx: Math.cos(p.h) * 4, vz: Math.sin(p.h) * 4 }); q.noBall = 0.8; }
+      m.ev.push({ k: 'trip', id: q.id });
+    }
     // Tacles
     for (const p of m.players) {
       const a = p.act;
@@ -1096,11 +1120,13 @@ const Sim = (() => {
       const a = p.act;
       if (a && ['fall', 'boom', 'slide', 'tackle'].includes(a.k)) continue;
       const d = hyp(p.x - b.x, p.z - b.z);
-      if (p.gk) {
-        const home = Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6;
+      // Sorti de sa zone, le gardien n'a plus droit aux mains : il contrôle du pied, comme les autres, mais n'arrête pas les tirs
+      const home = p.gk && Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6;
+      if (p.gk && !home && b.shot && b.shot.by.team !== p.team) continue;
+      if (home) {
         const reach = a && a.k === 'dive' ? 1.12 : 0.82;
         const dy = a && a.k === 'dive' ? Math.abs(b.y - 0.35 - p.y) : 0;
-        if (!home || d > reach || b.y > 2.35 || dy > 1.05) continue;
+        if (d > reach || b.y > 2.35 || dy > 1.05) continue;
         const sh = b.shot;
         if (sh && sh.by.team !== p.team) {
           if (sh.miss) continue;
