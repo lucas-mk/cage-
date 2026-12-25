@@ -108,6 +108,7 @@ const Audio2 = (() => {
     crack: () => { hiss(1300, 0.6, 0.45, 0.09); modes(WOOD, 1.4, 0.4, 0.14); planks(4, 0.22, 0.03, 0.18); },
     break: e => { const s = e.s ? 0.6 : 1; tone('sine', 120 / s, 34, 0.9 * s, 0.32); hiss(900, 0.4, 0.8 * s, 0.35, 0, 260); modes(WOOD, 1, 0.5 * s, 0.25); planks(e.s ? 6 : 12, 0.3, 0.05, 0.75); },
     fans: () => { tone('sine', 175, 70, 0.45, 0.1); hiss(1500, 0.8, 0.3, 0.04); roarOr(0.45, 0.02, 1.15); },
+    flare: () => { hiss(2600, 0.8, 0.2, 0.09); hiss(3600, 0.6, 0.075, 1.5, 0.05, 1900, 0.08); }, // fumigène : un craquement, puis un souffle qui s'éteint
     save: () => { tone('sine', 180, 55, 0.7, 0.14); hiss(1100, 0.7, 0.45, 0.06); sigh(0.55, 0.1); sample(buf.applause, 0.35, 0.5); },
     skill: () => { hiss(900, 1.2, 0.4, 0.17, 0, 3400, 0.03); tone('sine', 520, 980, 0.05, 0.12); },
     panic: () => [0, 90].forEach((t, i) => setTimeout(() => tone('triangle', 520 + i * 160, 980 + i * 160, 0.12, 0.08), t)),

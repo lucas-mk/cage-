@@ -9,6 +9,7 @@ Clôture : un tir violent, une super frappe ou un tacle glissé casse un panneau
 Ballon libre : appuyer sur tir, centre ou passe juste avant de le toucher le joue en une touche ; le tacle ne part que si un adversaire y arrive avant.
 Traces : les tacles creusent un sillon de cubes et un joueur désintégré laisse les siens au sol, jusqu’à la fin du match.
 Balayeurs : deux employés viennent nettoyer les vieilles traces quand le jeu est loin et fuient quand il approche ; un tir violent ou un tacle glissé les fait éclater.
+Public : chaque moitié de tribune soutient une équipe. Elle s’excite quand son équipe approche du but, craque des fumigènes (coup d’envoi, super frappe prête, but, fin serrée, victoire) et lance des petits papiers sur le terrain, que les balayeurs ramassent.
 Entraînement : dix exercices courts (passes, tirs, frappe enroulée, balle piquée, centre, profondeur, gestes, défense, super frappe), enchaînés ou au choix, et un terrain libre. La consigne affiche les touches de l’appareil utilisé ; les exercices réussis sont retenus dans le navigateur.
 Tournoi : deux demi-finales et une finale, seul, à deux ou en ligne ; les matchs sans humain sont simulés.
 À plusieurs : un écran demande le mode. « 1 contre 1 » : chacun dirige toute son équipe. « Un joueur chacun » : chacun garde son joueur et choisit son côté (manette, clavier, téléphone ou en ligne), sans joueur de l’ordinateur ; équipes inégales possibles, 5 au maximum, petites cages, terrain à la taille des équipes (`solo` dans `js/sim.js`).
@@ -16,6 +17,7 @@ En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le co
 
 - `js/sim.js` : règles, physique, ordinateur (sans rendu, tourne sous Node)
 - `js/drills.js` : exercices de l’entraînement (consignes, mise en place, réussite ou raté)
+- `js/crowd.js` : public, fumigènes et petits papiers
 - `js/voxel.js` : décor et joueurs, `js/kit3d.js` : outils 3D et animation
 - `js/net.js` : liaison entre navigateurs (WebRTC via PeerJS), l'hôte fait tourner le match
 - `js/main.js` : écrans, caméra, ralenti, salon, synchronisation ; `js/input.js` : manettes et clavier ; `js/audio.js` : sons

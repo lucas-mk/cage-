@@ -50,7 +50,7 @@
   function dress() {
     if (st) st.dispose();
     if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const k of [].concat(o.material || [])) { if (k.map) k.map.dispose(); k.dispose(); } if (o.shadow && o.shadow.map) o.shadow.map.dispose(); if (o.isInstancedMesh) o.dispose(); });
-    scene = new THREE.Scene(); st = Voxel.build(scene, m, { lite, half, place });
+    scene = new THREE.Scene(); st = Voxel.build(scene, m, { lite, half, place, calm, kit });
     actors = m.players.map(p => st.player(p.team, kit[p.team], p.gk ? 0 : p.slot + 1, p.gk, p.num, looks[p.id]));
     sweepers = m.crew.map((w, i) => st.crew(i));
     const T = THREE, flat = (g, c, y) => { const r = new T.Mesh(g, new T.MeshBasicMaterial({ color: c })); r.rotation.x = -Math.PI / 2; r.position.y = y; return r; };
@@ -729,6 +729,7 @@
   function events() {
     if (mode === 'host') evq.push(...m.ev);
     for (const e of m.ev) {
+      if (st.crowd.on(e, m, !!drill) && mode !== 'demo') Audio2.play({ k: 'flare' });
       if (mode === 'demo') { if (e.k === 'goal') hype = 1; continue; }
       const at = e.x !== undefined ? +e.x : m.players[e.id] ? m.players[e.id].x : cur.b.x, sad = e.k === 'goal' && mine.length > 0 && mine.every(i => m.ctrl[i] && m.ctrl[i].t !== e.team);
       Audio2.play(e.k === 'ask' ? { k: 'call' } : sad ? { ...e, sad } : e, (at - look.x) / 16);
@@ -820,7 +821,7 @@
     const b = v.b; st.ball.position.set(b.x, b.y, b.z);
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);
-    st.tick(time, hype); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
+    st.tick(time); st.crowd.tick(time, dt, m, b, keep, !!drill); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
     marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over'; if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
     { const c = m.ctrl[mine[0]], q = c && !replay && m.phase === 'play' && c.tgt >= 0 && v.p[c.tgt]; aimRing.visible = !!q; if (q) { aimRing.position.set(q.x, 0, q.z); aimRing.scale.setScalar(1 + Math.sin(time * 9) * 0.12); } }
     // Caméra
@@ -841,6 +842,12 @@
       if (drill && !hug) { if (!drill.ex.free) lx = clamp(lx + 5, -lim, lim); if (b.z > -6) lz -= Touch.on && !tallView ? 3.8 : 1; } // la cible à l'écran, et le joueur sous la consigne
       const up = Math.max(0, Math.min(hug ? 0 : b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
       tx = lx * 0.94; ty = Z * 0.6; tz = lz + Z * 0.8;
+      // Entrée des équipes, célébration, fin du match : la caméra descend pour montrer la tribune
+      const open = !drill && m.phase === 'kickoff' && !m.score[0] && !m.score[1] && m.clock < 1.7, over = m.phase === 'over' && m.pt > 0.6;
+      if (open || over || hug) {
+        if (!hug) { lx = over ? (m.score[0] > m.score[1] ? 1 : -1) * m.L * 0.22 : 0; lz = -m.W * 0.3; fov = 27; }
+        tx = lx * 0.94; ly = hug ? 2 : 2.6; ty = Z * 0.24; tz = lz + Z * 0.96; if (!hug) k = 1 - Math.exp(-dt * 2.5);
+      }
       if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
     }
     eye.lerp(v3.set(tx, ty, tz), k); look.lerp(v3.set(lx, ly, lz), k);
