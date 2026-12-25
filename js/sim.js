@@ -624,13 +624,19 @@ const Sim = (() => {
 
   // La clôture sépare ce joueur du ballon
   const apart = (m, p) => reg(m, p.x, p.z) < 0 !== reg(m, m.ball.x, m.ball.z) < 0;
+  // Ballon libre que ce joueur va toucher avant tout adversaire : le bouton le joue en une touche au lieu de tacler
+  function first(m, p) {
+    const b = m.ball; if (b.owner || p.gk || p.act || p.noBall > 0.15 || apart(m, p)) return false;
+    const eta = q => { const i = intercept(m, q); return Math.max(i.t, hyp(i.x - q.x, i.z - q.z) / (SPRINT * 0.92)); };
+    const t = eta(p); return t < 0.6 && m.players.every(q => q.team === p.team || q.act || eta(q) > t + (q === b.target ? 0.15 : -0.05));
+  }
   function tackle(m, p, slide, aim) {
     if (p.act) return;
     const b = m.ball, a = Math.atan2(b.z - p.z, b.x - p.x), d = hyp(b.x - p.x, b.z - p.z);
     // Ballon de l'autre côté : le tacle suit le stick, pour casser le panneau voulu
-    const h = apart(m, p) ? (aim ? Math.atan2(aim.z, aim.x) : a) : d < 4.5 ? a : p.h, v = slide ? 11.5 : clamp(d * 5, 3, 9);
+    const h = apart(m, p) ? (aim ? Math.atan2(aim.z, aim.x) : a) : d < 4.5 ? a : p.h, v = slide ? 12.5 : clamp(d * 5, 3, 9);
     p.h = h;
-    act(p, slide ? 'slide' : 'tackle', slide ? 0.85 : 0.42, { vx: Math.cos(h) * v, vz: Math.sin(h) * v, hit: false });
+    act(p, slide ? 'slide' : 'tackle', slide ? 0.74 : 0.34, { vx: Math.cos(h) * v, vz: Math.sin(h) * v, hit: false });
     m.ev.push({ k: slide ? 'slide' : 'step' });
   }
 
@@ -670,9 +676,11 @@ const Sim = (() => {
     let p = m.players[c.pid];
     const mine = b.owner ? b.owner.team === team : b.target ? b.target.team === team
       : !apart(m, p) && hyp(p.x - b.x, p.z - b.z) < near(field(m, 1 - team), b.x, b.z).d + 0.3;
-    c.attack = mine; if (mine) c.was = -1;
+    // Appui en avance sur un ballon libre : il reste en attente jusqu'au contact
+    if (c.hot && (b.owner || !(c.buf || c.charge))) c.hot = false;
+    c.attack = mine || c.hot; if (mine) c.was = -1;
 
-    if (!c.fixed && !mine && (!b.owner || b.owner.team !== team)) {
+    if (!c.fixed && !mine && !c.hot && (!b.owner || b.owner.team !== team)) {
       const tm = q => { const i = intercept(m, q); return trip(m, q, i.x, i.z) + (gone(q) ? 8 : 0); };
       const pick = list => list.reduce((a, q) => !a || tm(q) < tm(a) ? q : a, null);
       if (p.gk) c.pid = pick(field(m, team)).id;
@@ -685,7 +693,7 @@ const Sim = (() => {
       } else {
         const q = pick(field(m, team)), gap = tm(p) - tm(q), now = b.owner ? b.owner.id : -1, moved = now >= 0 && now !== c.was; if (now >= 0) c.was = now;
         c.far = c.far < 0 ? Math.min(0, c.far + dt) : q.id !== c.pid && gap > 8 ? c.far + dt : 0;
-        if (q.id !== c.pid && (gone(p) || (moved && c.far >= 0 && gap > 1.5) || c.far > 0.5)) { c.pid = q.id; c.far = -0.8; }
+        if (q.id !== c.pid && (gone(p) || (moved && c.far >= 0 && gap > 1.5) || c.far > 0.5)) { c.pid = q.id; c.far = -1.5; }
       }
       p = m.players[c.pid];
     }
@@ -694,7 +702,12 @@ const Sim = (() => {
     c.press = false; c.rush = false; c.second = false;
     c.lift = inp.sw ? 0.4 : Math.max(0, (c.lift || 0) - dt); // L1 compte encore un instant après avoir été lâché
     for (const k of BTN) {
-      const down = inp[k], edge = down && !c.prev[k];
+      const down = inp[k];
+      let edge = down && !c.prev[k];
+      if (k !== 'sw') { // appui pendant un geste : rejoué dès que le joueur est libre
+        if (edge && p.act && !mine) c.keep = { k, ttl: 0.4 };
+        else if (c.keep && c.keep.k === k) { if ((c.keep.ttl -= dt) <= 0) c.keep = null; else if (!p.act) { c.keep = null; c.dead[k] = false; edge = true; } }
+      }
       if (k === 'sw') {
         if (edge && mine && b.owner && !c.fixed) {
           const f = field(m, team).filter(q => q !== b.owner && !ctlOf(m, q)).sort((u, v) => (v.x - u.x) * dirOf(team))[0];
@@ -702,7 +715,7 @@ const Sim = (() => {
         }
         continue;
       }
-      if (!down) c.dead[k] = false;
+      if (!down && !edge) c.dead[k] = false;
       if (c.fixed && b.owner && b.owner !== p && b.owner.team === team) {
         // Sans ballon à côté d'un partenaire : passe, centre et profondeur le réclament
         if (edge && k !== 'shoot') {
@@ -712,7 +725,8 @@ const Sim = (() => {
         }
         continue;
       }
-      if (mine) {
+      if (edge && first(m, p)) c.hot = true;
+      if (mine || c.hot) {
         if (edge && !c.dead[k]) {
           if (c.charge && c.charge.k === 'shoot' && k === 'pass' && b.owner === p) {
             c.charge = null; c.dead.shoot = c.dead.pass = true; // feinte de frappe
@@ -729,7 +743,7 @@ const Sim = (() => {
         if (k === 'lob' && edge) { tackle(m, p, true, aim); c.dead[k] = true; }
       }
     }
-    if (!mine) { c.charge = null; if (inp.fin) { if (m.solo) c.press = true; else c.second = true; } }
+    if (!mine && !c.hot) { c.charge = null; if (inp.fin) { if (m.solo) c.press = true; else c.second = true; } }
     if (c.charge) {
       // Au doigt, la jauge va moins vite : il faut le temps de glisser hors du bouton
       c.charge.t += dt * (inp.touch ? 0.6 : 1); if (c.lift) c.charge.chip = true;
@@ -743,8 +757,8 @@ const Sim = (() => {
     }
     if (c.buf) {
       if (aim) c.buf.aim = aim;
-      if (!mine || (c.buf.ttl -= dt) < 0) c.buf = null;
-      else if (b.owner === p && (!p.act || ['spin', 'cut', 'drag', 'feint'].includes(p.act.k))) { play(m, p, c.buf); c.buf = null; }
+      if ((!mine && !c.hot) || (c.buf.ttl -= dt) < 0) c.buf = null;
+      else if (b.owner === p && (!p.act || ['spin', 'cut', 'drag', 'feint', 'kick', 'head', 'tackle'].includes(p.act.k))) { play(m, p, c.buf); c.buf = null; }
     }
     if (inp.skill && b.owner === p && !p.gk && c.skillCd <= 0 && skill(m, p, inp.skill.x, inp.skill.z)) c.skillCd = 0.5;
     c.prev = { ...inp };
@@ -755,7 +769,7 @@ const Sim = (() => {
     p.spr = inp.sprint && mag > 0.3; p.jock = inp.jockey;
     const v = inp.jockey ? 3.9 : p.spr ? sprintOf(p) : JOG;
     let wx = inp.mx * v, wz = inp.mz * v;
-    if (b.target === p) {
+    if (b.target === p || (c.hot && !b.owner)) {
       const n = intercept(m, p), i = route(m, p, n.x, n.z), dx = i.x - p.x, dz = i.z - p.z, d = hyp(dx, dz) || 1, k = Math.min(1, d / 0.6) * SPRINT;
       wx = dx / d * k * (aim ? 0.8 : 1) + wx * 0.25; wz = dz / d * k * (aim ? 0.8 : 1) + wz * 0.25;
     } else if (c.press) {
@@ -942,7 +956,7 @@ const Sim = (() => {
       else if (a.k === 'dive') { const v = a.t < a.stop ? 1 : Math.max(0, 1 - (a.t - a.stop) * 6); p.vx = 0; p.vz = a.vz * v; p.y = a.top * 0.5 * Math.sin(Math.min(1, a.t / Math.max(0.3, a.stop * 1.6)) * Math.PI); }
       else if (a.k === 'jump' || a.k === 'flip') { drive(p, dt, 1); p.y = a.top * Math.sin(Math.min(1, k) * Math.PI); }
       else if (a.vx !== undefined) { p.vx = a.vx; p.vz = a.vz; }
-      else drive(p, dt, 0.75);
+      else drive(p, dt, k < 0.6 || b.target ? 0.75 : 1); // après un tir, on repart avant la fin du geste
       if (k >= 1) { p.act = null; p.y = 0; if (a.k === 'dive') p.noBall = Math.max(p.noBall, 0.2); }
     } else drive(p, dt, b.owner === p ? 0.93 : 1);
     if (p.spr && hyp(p.vx, p.vz) > JOG) p.stam = Math.max(0, p.stam - dt * 0.13); else p.stam = Math.min(1, p.stam + dt * 0.09);
@@ -987,7 +1001,7 @@ const Sim = (() => {
       const a = p.act;
       if (!a || a.hit || (a.k !== 'tackle' && a.k !== 'slide') || (own && own.team === p.team)) continue;
       const slide = a.k === 'slide', k = a.t / a.dur;
-      if (k > (slide ? 0.7 : 0.6) || b.y > 0.9 || b.hold > 0) continue;
+      if (k > (slide ? 0.75 : 0.7) || b.y > 0.9 || b.hold > 0) continue;
       const fx = p.x + Math.cos(p.h) * 0.45, fz = p.z + Math.sin(p.h) * 0.45;
       if (hyp(fx - b.x, fz - b.z) < (slide ? 0.95 : 0.8)) {
         a.hit = true;

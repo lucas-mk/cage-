@@ -6,6 +6,7 @@ Sur téléphone ou tablette, les commandes tactiles s’affichent toutes seules.
 Super frappe : la jauge sous le score se remplit avec les beaux gestes ; pleine, maintenir Tir à fond.
 Petites cages (sans gardien) : personne n’entre dans le demi-cercle sauf pour un ballon qui y traîne, et un tir parti de son propre camp ne compte pas.
 Clôture : un tir violent, une super frappe ou un tacle glissé casse un panneau (environ 2 m) ; le jeu continue derrière, dans le couloir. Tout est réparé au match suivant.
+Ballon libre : appuyer sur tir, centre ou passe juste avant de le toucher le joue en une touche ; le tacle ne part que si un adversaire y arrive avant.
 Traces : les tacles creusent un sillon de cubes et un joueur désintégré laisse les siens au sol, jusqu’à la fin du match.
 Balayeurs : deux employés viennent nettoyer les vieilles traces quand le jeu est loin et fuient quand il approche ; un tir violent ou un tacle glissé les fait éclater.
 Entraînement : dix exercices courts (passes, tirs, frappe enroulée, balle piquée, centre, profondeur, gestes, défense, super frappe), enchaînés ou au choix, et un terrain libre. La consigne affiche les touches de l’appareil utilisé ; les exercices réussis sont retenus dans le navigateur.
