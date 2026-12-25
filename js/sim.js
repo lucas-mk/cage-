@@ -3,12 +3,13 @@
    L'équipe 0 attaque vers +x, l'équipe 1 vers -x. */
 const Sim = (() => {
   const DT = 1 / 60, R = 0.17;
+  const DRILL = { L: 43, W: 27, gw: 4.8 }; // l'entraînement garde son terrain : ses exercices sont placés au mètre près
   const SIZES = {
-    1: { L: 32, W: 21, gw: 4.8 },
-    2: { L: 38, W: 24, gw: 4.8 },
-    3: { L: 43, W: 27, gw: 4.8 },
-    4: { L: 50, W: 31, gw: 5.2 },
-    5: { L: 58, W: 36, gw: 5.6 }
+    1: { L: 36, W: 23, gw: 4.8 },
+    2: { L: 43, W: 27, gw: 4.8 },
+    3: { L: 48, W: 30, gw: 4.8 },
+    4: { L: 56, W: 35, gw: 5.2 },
+    5: { L: 65, W: 40, gw: 5.6 }
   };
   // Terrains : gravité, freinage du ballon au sol, rebond
   const PLACES = [{ g: 15, roll: 1, bounce: 0.52 }, { g: 15, roll: 0.8, bounce: 0.58 }, { g: 15, roll: 1.7, bounce: 0.36 }, { g: 5.5, roll: 0.75, bounce: 0.68 }];
@@ -55,10 +56,10 @@ const Sim = (() => {
      Seul dans son équipe, on la pilote entière en changeant de joueur. À plusieurs, chacun garde le même
      joueur du début à la fin, l'attaque d'abord et le gardien en dernier ; l'ordinateur joue les autres.
      solo : un joueur par humain et personne d'autre, les équipes peuvent être inégales. Toujours en petites cages. */
-  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false, solo = false } = {}) {
+  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false, solo = false, drill = false } = {}) {
     const size = [0, 1].map(t => solo ? humans.filter(h => h === t).length : n); if (solo) { mini = true; n = Math.max(...size); }
     const m = {
-      n, solo, size, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...SIZES[n], gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
+      n, solo, size, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...(drill ? DRILL : SIZES[n]), gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
       phase: 'kickoff', pt: 0, ev: [], lastScorer: null, clock: 0, kickTeam: 0,
       lv: [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level]),
       ctrl: humans.map((t, i) => {
@@ -819,7 +820,7 @@ const Sim = (() => {
         return;
       }
       let lane = 3; for (const o of opp) if (!o.gk && (o.x - p.x) * s > 0) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, gx, clamp(p.z, -1.5, 1.5)));
-      const range = m.L * (m.mini ? 0.25 : 0.32), ang = Math.abs(p.z) / Math.max(1, Math.abs(gx - p.x));
+      const range = m.L * (m.mini ? 0.22 : 0.285), ang = Math.abs(p.z) / Math.max(1, Math.abs(gx - p.x));
       let ps = dg < range ? (1 - dg / range) * 1.1 * (lane > 0.75 ? 1 : 0.35) * (ang > 1.6 ? 0.25 : 1) : 0;
       if (dg < 6 && ang < 1.6) ps = Math.max(ps, 0.6);
       if (Math.random() < ps * greed) {
