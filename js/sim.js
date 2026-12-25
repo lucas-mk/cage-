@@ -71,7 +71,7 @@ const Sim = (() => {
       ball: { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, owner: null, last: null, target: null, shot: null, curve: null, net: false, hold: 0 },
       path: []
     };
-    m.props = propsOf(m); m.dirt = []; // dirt : endroits salis par les tacles et les explosions
+    m.props = propsOf(m); m.dirt = []; m.fair = !drill; // dirt : endroits salis par les tacles et les explosions
     m.crew = [-1, 1].map((s, i) => ({ i, st: 'wait', x: s * 6, z: -m.W / 2 - 2.2, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: i * 2, act: null, wait: 14 + i * 7, busy: 0, calm: 0, slow: 0 }));
     m.ref = drill ? null : { x: 2.2, z: -4.6, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: 0, act: null, go: false };
     for (let t = 0; t < 2; t++) {
@@ -366,6 +366,14 @@ const Sim = (() => {
   function danger(m, x, z) {
     const b = m.ball, v = b.owner || b, k = clamp(((x - b.x) * v.vx + (z - b.z) * v.vz) / (v.vx * v.vx + v.vz * v.vz + 0.01), 0, 0.9);
     return hyp(b.x + v.vx * k - x, b.z + v.vz * k - z);
+  }
+  // Petits papiers lancés par les supporters de l'équipe t, devant leur tribune, du côté où elle attaque : les balayeurs iront les ramasser
+  function litter(m, t, n) {
+    if (!m.fair) return;
+    for (let i = 0; i < n; i++) {
+      const x = dirOf(t) * rnd(4, m.L / 2 - 5), z = -m.W / 2 + rnd(1.5, 6.5);
+      soil(m, x, z, 1.7); m.ev.push({ k: 'paper', team: t, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 });
+    }
   }
   function crew(m, dt) {
     const b = m.ball, hx = m.L / 2, hz = m.W / 2, live = m.phase === 'play';
@@ -1177,17 +1185,18 @@ const Sim = (() => {
     for (const p of m.players) { p.wx = p.wz = 0; if (p.team === t && !p.gk && (p === hero || !gone(p))) p.act = null; }
     const own = m.ctrl.filter(c => c && c.t === t); m.party = own.length ? PARTY : 0;
     if (own.length === 1 && !own[0].fixed && !hero.gk) own[0].pid = hero.id; // c'est le buteur qu'on fait fêter
-    m.ev.push({ k: 'goal', team: t });
+    m.ev.push({ k: 'goal', team: t }); litter(m, t, 3);
   }
 
   function step(m, inputs = []) {
     const dt = DT, b = m.ball;
+    if (!m.clock) for (const t of [0, 1]) litter(m, t, 2);
     m.clock += dt; m.pt += dt; crew(m, dt); referee(m, dt);
     if (m.phase === 'over') { for (const p of m.players) { p.wx = p.wz = 0; moveP(m, p, dt); } if (!b.owner) stepBall(m, b, dt, true); else carry(m, dt); return; }
     if (m.phase === 'kickoff') {
       for (const p of m.players) { p.wx = p.wz = 0; }
       carry(m, dt);
-      if (m.pt > 0.9) { m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' }); }
+      if (m.pt > (m.fair && m.clock < 3 ? 2.2 : 0.9)) { m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' }); }
       return;
     }
     if (m.phase === 'goal') {
@@ -1233,7 +1242,7 @@ const Sim = (() => {
     contact(m, dt);
     if (m.time <= 0) {
       m.time = 0;
-      if (m.score[0] !== m.score[1]) { if (!b.shot) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); } }
+      if (m.score[0] !== m.score[1]) { if (!b.shot) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); litter(m, m.score[0] > m.score[1] ? 0 : 1, 3); } }
       else if (!m.gold) { m.gold = true; m.ev.push({ k: 'gold' }); }
     }
   }
@@ -1241,7 +1250,7 @@ const Sim = (() => {
   // À appeler quand la célébration (et le ralenti) sont terminés
   function resume(m) {
     m.party = 0; for (const p of m.players) { p.cele = false; p.dance = 0; p.since = 0; }
-    if (m.time <= 0 && m.score[0] !== m.score[1]) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); }
+    if (m.time <= 0 && m.score[0] !== m.score[1]) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); litter(m, m.score[0] > m.score[1] ? 0 : 1, 3); }
     else kickoff(m, 1 - m.goalTeam);
   }
 

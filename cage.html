@@ -385,7 +385,7 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 17:20</p>
+  <p id="version">Version du 25 décembre à 17:28</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -521,7 +521,7 @@ const Sim = (() => {
       ball: { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, owner: null, last: null, target: null, shot: null, curve: null, net: false, hold: 0 },
       path: []
     };
-    m.props = propsOf(m); m.dirt = []; // dirt : endroits salis par les tacles et les explosions
+    m.props = propsOf(m); m.dirt = []; m.fair = !drill; // dirt : endroits salis par les tacles et les explosions
     m.crew = [-1, 1].map((s, i) => ({ i, st: 'wait', x: s * 6, z: -m.W / 2 - 2.2, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: i * 2, act: null, wait: 14 + i * 7, busy: 0, calm: 0, slow: 0 }));
     m.ref = drill ? null : { x: 2.2, z: -4.6, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: 0, act: null, go: false };
     for (let t = 0; t < 2; t++) {
@@ -816,6 +816,14 @@ const Sim = (() => {
   function danger(m, x, z) {
     const b = m.ball, v = b.owner || b, k = clamp(((x - b.x) * v.vx + (z - b.z) * v.vz) / (v.vx * v.vx + v.vz * v.vz + 0.01), 0, 0.9);
     return hyp(b.x + v.vx * k - x, b.z + v.vz * k - z);
+  }
+  // Petits papiers lancés par les supporters de l'équipe t, devant leur tribune, du côté où elle attaque : les balayeurs iront les ramasser
+  function litter(m, t, n) {
+    if (!m.fair) return;
+    for (let i = 0; i < n; i++) {
+      const x = dirOf(t) * rnd(4, m.L / 2 - 5), z = -m.W / 2 + rnd(1.5, 6.5);
+      soil(m, x, z, 1.7); m.ev.push({ k: 'paper', team: t, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10 });
+    }
   }
   function crew(m, dt) {
     const b = m.ball, hx = m.L / 2, hz = m.W / 2, live = m.phase === 'play';
@@ -1627,17 +1635,18 @@ const Sim = (() => {
     for (const p of m.players) { p.wx = p.wz = 0; if (p.team === t && !p.gk && (p === hero || !gone(p))) p.act = null; }
     const own = m.ctrl.filter(c => c && c.t === t); m.party = own.length ? PARTY : 0;
     if (own.length === 1 && !own[0].fixed && !hero.gk) own[0].pid = hero.id; // c'est le buteur qu'on fait fêter
-    m.ev.push({ k: 'goal', team: t });
+    m.ev.push({ k: 'goal', team: t }); litter(m, t, 3);
   }
 
   function step(m, inputs = []) {
     const dt = DT, b = m.ball;
+    if (!m.clock) for (const t of [0, 1]) litter(m, t, 2);
     m.clock += dt; m.pt += dt; crew(m, dt); referee(m, dt);
     if (m.phase === 'over') { for (const p of m.players) { p.wx = p.wz = 0; moveP(m, p, dt); } if (!b.owner) stepBall(m, b, dt, true); else carry(m, dt); return; }
     if (m.phase === 'kickoff') {
       for (const p of m.players) { p.wx = p.wz = 0; }
       carry(m, dt);
-      if (m.pt > 0.9) { m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' }); }
+      if (m.pt > (m.fair && m.clock < 3 ? 2.2 : 0.9)) { m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' }); }
       return;
     }
     if (m.phase === 'goal') {
@@ -1683,7 +1692,7 @@ const Sim = (() => {
     contact(m, dt);
     if (m.time <= 0) {
       m.time = 0;
-      if (m.score[0] !== m.score[1]) { if (!b.shot) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); } }
+      if (m.score[0] !== m.score[1]) { if (!b.shot) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); litter(m, m.score[0] > m.score[1] ? 0 : 1, 3); } }
       else if (!m.gold) { m.gold = true; m.ev.push({ k: 'gold' }); }
     }
   }
@@ -1691,7 +1700,7 @@ const Sim = (() => {
   // À appeler quand la célébration (et le ralenti) sont terminés
   function resume(m) {
     m.party = 0; for (const p of m.players) { p.cele = false; p.dance = 0; p.since = 0; }
-    if (m.time <= 0 && m.score[0] !== m.score[1]) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); }
+    if (m.time <= 0 && m.score[0] !== m.score[1]) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); litter(m, m.score[0] > m.score[1] ? 0 : 1, 3); }
     else kickoff(m, 1 - m.goalTeam);
   }
 
@@ -1927,6 +1936,138 @@ const Kit = (() => {
 })();
 </script>
 <script>
+/* Le public : chaque moitié de tribune soutient une équipe, celle qui attaque de ce côté. Elle s'excite avec le match, craque des fumigènes et lance des petits papiers. Visuel seulement. */
+const Crowd = (() => {
+  const T = THREE, PI = Math.PI, clamp = Sim.clamp, rnd = (a, b) => a + Math.random() * (b - a), any = l => l[Math.floor(Math.random() * l.length)];
+  const KIT_A = '#ff00ff', KIT_B = '#00ffff'; // couleurs témoins, remplacées à l'affichage par celles de l'équipe soutenue
+  // Chaque supporter bouge dans la carte graphique, à son propre rythme : aucun calcul par personne et par image
+  const HEAD = `
+    attribute float arm; uniform vec2 uWild, uBeat;
+    float fanSide() { return step(instanceMatrix[3].x, 0.); }
+  `, MOVE = `
+    float side = fanSide(), wild = mix(uWild.x, uWild.y, side), beat = mix(uBeat.x, uBeat.y, side);
+    float h = fract(sin(dot(instanceMatrix[3].xz, vec2(12.9898, 78.233))) * 43758.5453), ph = beat * (.88 + h * .24) + h * 6.283;
+    if (arm > .5) { float a = smoothstep(.2, .6, wild + h * .24 - .12) * (2.65 + .4 * sin(ph * 2.)), c = cos(a), s = sin(a); vec2 q = transformed.yz - vec2(.5, .065); transformed.yz = vec2(q.x * c + q.y * s, q.y * c - q.x * s) + vec2(.5, .065); }
+    transformed.y += abs(sin(ph)) * (.03 + wild * wild * (.3 + .3 * h));
+    transformed.x += sin(beat * .5) * wild * .16;
+    transformed.z += smoothstep(.55, 1., wild) * (.1 + .35 * h);
+  `;
+
+  // seats : [x, y, z, orientation] ; land : pose un papier au sol
+  function build(root, m, { V, Vox, R, seats, SKIN, HAIR, kit, place, lite, calm, land }) {
+    const U = { uWild: { value: new T.Vector2() }, uBeat: { value: new T.Vector2() }, uKit: { value: [0, 1].flatMap(t => [new T.Color(kit[t].c), new T.Color(kit[t].s)]) } };
+    const M = V.clone(), D = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+    M.onBeforeCompile = s => {
+      Object.assign(s.uniforms, U);
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + HEAD + 'uniform vec3 uKit[4];')
+        .replace('#include <color_vertex>', `#include <color_vertex>
+          { bool right = fanSide() > .5; if (color.g < .001 && color.r > .3) vColor.rgb = color.r * (right ? uKit[2] : uKit[0]); else if (color.r < .001 && color.g > .3) vColor.rgb = color.g * (right ? uKit[3] : uKit[1]); }`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>' + MOVE);
+    };
+    D.onBeforeCompile = s => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>' + HEAD).replace('#include <begin_vertex>', '#include <begin_vertex>' + MOVE); };
+    const SH = [KIT_A, KIT_A, KIT_A, KIT_B, KIT_A, '#ffffff', KIT_B, '#1f2a44'];
+    for (let k = 0; k < 16; k++) {
+      const v = new Vox(), sk = SKIN[k % 6], h = place === 3 ? '#ffffff' : HAIR[(k * 5) % 6], c = SH[k % 8], up = k % 5 === 0; v.fill(-2, 0, -1, 4, 4, 3, c).fill(-1, 4, -1, 3, 3, 3, sk).fill(-1, 6, -1, 3, 2, 3, k % 4 === 1 ? c : h).set(-1, 5, 1, '#1b1b22').set(1, 5, 1, '#1b1b22');
+      if (up) v.fill(-3, 3, 0, 1, 4, 1, c).fill(2, 3, 0, 1, 4, 1, c).set(-3, 7, 0, sk).set(2, 7, 0, sk); else for (const x of [-3, 2]) v.fill(x, 1, 0, 1, 3, 1, c).set(x, 0, 0, sk);
+      const g = v.geo(0.13, 0, -0.18, 0, R), P = g.attributes.position, N = g.attributes.normal, arm = new Float32Array(P.count);
+      // Une face appartient à un bras si elle est à l'extérieur du tronc
+      if (!up) for (let i = 0; i < P.count; i += 4) { const x = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2) + P.getX(i + 3)) / 4; if (Math.abs(x) > 0.261 || (Math.abs(x) > 0.259 && x * N.getX(i) < 0)) arm.fill(1, i, i + 4); }
+      g.setAttribute('arm', new T.BufferAttribute(arm, 1));
+      const mine = seats.filter((_, i) => (i * 7 + (i >> 3)) % 17 === k), im = new T.InstancedMesh(g, M, mine.length), M4 = new T.Matrix4();
+      mine.forEach((q, i) => im.setMatrixAt(i, M4.makeRotationY(q[3]).setPosition(q[0], q[1], q[2]))); im.customDepthMaterial = D; im.castShadow = im.receiveShadow = !lite; im.frustumCulled = false; root.add(im);
+    }
+
+    const m4 = new T.Matrix4(), q4 = new T.Quaternion(), e3 = new T.Euler(), p3 = new T.Vector3(), s3 = new T.Vector3(), col = new T.Color(), white = new T.Color('#ffffff');
+    const pool = (geo, mat, n) => { const im = new T.InstancedMesh(geo, mat, n); for (let i = 0; i < n; i++) { im.setMatrixAt(i, m4.makeScale(0, 0, 0)); im.setColorAt(i, white); } im.frustumCulled = false; im.visible = false; root.add(im); return im; };
+    const stand = [0, 1].map(t => seats.filter(q => (q[0] < 0 ? 1 : 0) === t && Math.abs(q[0]) > 2)), back = stand.map(l => l.filter(q => !q[3]));
+
+    /* ---------- fumigènes ---------- */
+    const FN = lite ? 6 : 14, SN = lite ? 170 : 560, flares = [], puffs = []; let pn = 0;
+    const glowT = Kit.tex(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.2, 'rgba(255,255,255,.5)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+    const smoke = pool(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ color: '#fff', transparent: true, opacity: 0.74, depthWrite: false }), SN);
+    const core = pool(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial({ color: '#fff' }), FN), glow = pool(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: glowT, transparent: true, blending: T.AdditiveBlending, depthWrite: false, fog: false }), FN);
+    const tint = t => { const c = new T.Color(kit[t].c), h = {}; c.getHSL(h); return h.l < 0.12 ? new T.Color(kit[t].s) : c; }, TINT = [0, 1].map(tint); // un fumigène noir ne se verrait pas
+    const light = (t, n, span = 1.6) => {
+      for (let i = 0; i < (lite ? Math.ceil(n / 2) : n); i++) {
+        if (flares.length >= FN) return; const q = any(Math.random() < 0.75 ? back[t] : stand[t]);
+        flares.push({ x: q[0], y: q[1] + 1.15, z: q[2] + 0.1, t: -rnd(0, span), life: rnd(9, 15), c: TINT[t], due: 0, ph: rnd(0, 6) });
+      }
+    };
+    const burn = (dt, time) => {
+      for (let i = flares.length - 1; i >= 0; i--) if ((flares[i].t += dt) > flares[i].life) flares.splice(i, 1);
+      core.visible = glow.visible = flares.length > 0;
+      for (let i = 0; i < FN && flares.length; i++) {
+        const f = flares[i], on = f && f.t > 0 ? Math.min(1, f.t * 5, (f.life - f.t) * 1.5) : 0;
+        if (!on) { m4.makeScale(0, 0, 0); core.setMatrixAt(i, m4); glow.setMatrixAt(i, m4); continue; }
+        const x = f.x + Math.sin(time * 2.2 + f.ph) * 0.22, fl = calm ? 1 : 0.92 + 0.08 * Math.sin(time * 9 + f.ph); // lueur douce, sans clignotement
+        core.setMatrixAt(i, m4.makeScale(0.17 * on, 0.3 * on, 0.17 * on).setPosition(x, f.y, f.z)); core.setColorAt(i, col.copy(f.c).lerp(white, 0.75));
+        glow.setMatrixAt(i, m4.makeScale(4.2 * on * fl, 4.2 * on * fl, 1).setPosition(x, f.y, f.z + 0.3)); glow.setColorAt(i, col.copy(f.c).lerp(white, 0.25));
+        for (f.due += dt * (lite ? 5 : 9); f.due > 1; f.due--) { const j = pn++ % SN; puffs[j] = { x, y: f.y + 0.2, z: f.z, vx: rnd(-0.25, 0.55), vy: rnd(1.1, 1.9), vz: rnd(-0.6, 0.05), t: 0, life: rnd(3.4, 5.4), s: rnd(1, 1.9), a: rnd(0, 3) }; smoke.setColorAt(j, col.copy(f.c).lerp(white, rnd(0, 0.16))); smoke.instanceColor.needsUpdate = true; }
+      }
+      core.instanceMatrix.needsUpdate = glow.instanceMatrix.needsUpdate = core.instanceColor.needsUpdate = glow.instanceColor.needsUpdate = true;
+      let live = false;
+      puffs.forEach((p, i) => {
+        if (!p) return; p.t += dt; const k = p.t / p.life; if (k >= 1) { puffs[i] = null; smoke.setMatrixAt(i, m4.makeScale(0, 0, 0)); return; } live = true;
+        p.x += p.vx * dt; p.y += p.vy * dt * (1 - k * 0.7); p.z += p.vz * dt; const s = p.s * Math.min(1, 0.25 + k * 2.2) * Math.min(1, (1 - k) * 2.5);
+        smoke.setMatrixAt(i, m4.compose(p3.set(p.x, p.y, p.z), q4.setFromEuler(e3.set(p.a, p.a + p.t * 0.4, 0)), s3.setScalar(s)));
+      });
+      if (smoke.visible || live) smoke.instanceMatrix.needsUpdate = true; smoke.visible = live;
+    };
+
+    /* ---------- petits papiers ---------- */
+    const PN = lite ? 110 : 300, paper = pool(new T.BoxGeometry(0.19, 0.025, 0.13), new T.MeshLambertMaterial({ color: '#fff' }), PN), air = []; let an = 0;
+    const toss = (t, x, z) => {
+      const from = back[t].filter(q => Math.abs(q[0] - x) < 5);
+      for (let i = 0; i < (lite ? 22 : 55); i++) {
+        const j = an++ % PN, q = any(from.length ? from : back[t]), a = rnd(0, 2 * PI), r = Math.random() * 3.4, c = any(['#ffffff', '#ffffff', kit[t].c, kit[t].s]);
+        air[j] = { x0: q[0], y0: q[1] + 0.9, z0: q[2], x1: x + Math.cos(a) * r * 1.4, z1: Math.max(-m.W / 2 + 0.2, z + Math.sin(a) * r), t: -rnd(0, 1.3), life: rnd(2, 3.6), up: rnd(1.8, 4), a: rnd(0, 6), c };
+        paper.setColorAt(j, col.set(c)); paper.setMatrixAt(j, m4.makeScale(0, 0, 0));
+      }
+      paper.instanceColor.needsUpdate = true;
+    };
+    const rain = (dt, keep) => {
+      let live = false;
+      air.forEach((p, i) => {
+        if (!p) return; p.t += dt; live = true; if (p.t < 0) return; const k = p.t / p.life;
+        if (k >= 1) { air[i] = null; paper.setMatrixAt(i, m4.makeScale(0, 0, 0)); if (keep) land(m4.compose(p3.set(p.x1, 0.03, p.z1), q4.setFromEuler(e3.set(0, p.a, 0)), s3.set(0.19, 0.025, 0.13)), p.c); return; }
+        const e = 1 - (1 - k) * (1 - k), w = Math.sin(p.t * 5 + p.a) * 0.3 * (1 - k);
+        paper.setMatrixAt(i, m4.compose(p3.set(p.x0 + (p.x1 - p.x0) * e + w, 0.03 + p.y0 * (1 - k) + p.up * 4 * k * (1 - k) * (1 - k * 0.4), p.z0 + (p.z1 - p.z0) * e), q4.setFromEuler(e3.set(p.t * 5 + p.a, p.a, p.t * 3.5)), s3.setScalar(1)));
+      });
+      if (paper.visible || live) paper.instanceMatrix.needsUpdate = true; paper.visible = live;
+    };
+
+    /* ---------- humeur ---------- */
+    const heat = [0, 0], wild = [0, 0]; opened = [false, false]; let hot = false;
+    const feel = (t, v) => { heat[t] = Math.max(heat[t], v); };
+    // Réagit aux évènements du match ; renvoie vrai si des fumigènes viennent d'être craqués
+    const on = (e, m, drill) => {
+      const l = m.ball.last, t = l ? l.team : -1;
+      if (e.k === 'goal') { feel(e.team ? 1 : 0, 1); heat[e.team ? 0 : 1] = 0; if (!drill) light(e.team ? 1 : 0, 7); return !drill; }
+      if (e.k === 'shot' && t >= 0) feel(t, 0.55); if (e.k === 'super' || e.k === 'ready') feel(e.team ? 1 : 0, 0.8);
+      if (e.k === 'post' || e.k === 'fans') { feel(0, 0.75); feel(1, 0.75); } if (e.k === 'save') { feel(0, 0.6); feel(1, 0.6); } if (e.k === 'boom' || e.k === 'break') { feel(0, 0.45); feel(1, 0.45); }
+      if (drill) return false;
+      if (e.k === 'ready') { light(e.team ? 1 : 0, 2, 0.6); return true; }
+      if (e.k === 'paper') { const first = !opened[+!!e.team]; opened[+!!e.team] = true; toss(e.team ? 1 : 0, clamp(+e.x || 0, -m.L / 2, m.L / 2), clamp(+e.z || 0, -m.W / 2, m.W / 2)); if (first && !m.score[0] && !m.score[1]) { feel(+!!e.team, 0.9); light(+!!e.team, 5, 0.4); return true; } }
+      if (e.k === 'end') { light(m.score[0] > m.score[1] ? 0 : 1, 8, 2.5); return true; }
+      return false;
+    };
+    const tick = (time, dt, m, b, keep, drill) => {
+      // Fin de match serrée : toute la tribune est debout
+      const tight = !drill && m.phase !== 'over' && (m.gold || (m.time < 30 && m.time > 0 && Math.abs(m.score[0] - m.score[1]) < 2)); if (tight && !hot) { light(0, 2); light(1, 2); } hot = tight;
+      for (const t of [0, 1]) {
+        heat[t] *= Math.exp(-dt * 0.13); if (m.phase === 'over' && m.score[t] > m.score[1 - t]) heat[t] = 1;
+        const near = m.phase === 'play' ? clamp(((t ? -b.x : b.x) / (m.L / 2) - 0.35) / 0.55, 0, 1) : 0, want = clamp(Math.max(heat[t], 0.08 + near * 0.35 + (tight ? 0.35 : 0)), 0, 1) * (calm ? 0.4 : 1);
+        wild[t] += (want - wild[t]) * (1 - Math.exp(-dt * (want > wild[t] ? 6 : 1.5)));
+      }
+      U.uWild.value.set(...wild); const B = U.uBeat.value; B.x = (B.x + dt * (2.2 + wild[0] * 6.5)); B.y = (B.y + dt * (2.2 + wild[1] * 6.5));
+      burn(dt, time); rain(dt, keep);
+    };
+    return { on, tick, wild, flares, air, dispose() { M.dispose(); D.dispose(); } };
+  }
+  return { build };
+})();
+</script>
+<script>
 /* Décor du jeu, en voxel : tout est fait de petits cubes, vu comme une maquette (flou de miniature). */
 const Voxel = (() => {
   const T = THREE, PI = Math.PI, { SKIN, HAIR, LOOK, tex, mesh, box, grp, seeded, lines, pitch, sun, kits, poseRig, yaw, ease } = Kit;
@@ -1965,7 +2106,7 @@ const Voxel = (() => {
     { sky: '#6fdcf5', fog: ['#a5ecf7', 80, 200], hemi: ['#eafaff', '#c9a96a', 1.7], sun: ['#fff2cf', 2.9], turf: ['#f2d793', '#eacb80'], line: '#1f6fd0', tuft: ['#fff3d0', '#d9b667', '#ff9e86'], soil: '#efd08a', cloud: '#ffffff' },
     { sky: '#0a0f24', fog: ['#0a0f24', 150, 400], hemi: ['#c9d4ff', '#4a4d63', 1.35], sun: ['#ffffff', 3.1], turf: ['#b4b8c8', '#a7abbd'], line: '#ffd046', tuft: ['#8f94a8', '#c9cddb', '#7d8297'], soil: '#8d91a5', cloud: null }
   ];
-  function build(scene, m, { lite = false, half = true, place = 0 } = {}) {
+  function build(scene, m, { lite = false, half = true, place = 0, calm = false, kit } = {}) {
     const W = PLACES[place] || PLACES[0];
     const root = grp(scene), R = seeded(1234), hx = m.L / 2, hz = m.W / 2, M4 = new T.Matrix4();
     scene.background = new T.Color(W.sky); scene.fog = new T.Fog(...W.fog);
@@ -2062,14 +2203,10 @@ const Voxel = (() => {
       fly.forEach((f, i) => { if (f.t > 4) return; f.t += dt; f.vy -= m.world.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (f.y < 0.1) { f.y = 0.1; f.vy *= -0.4; f.vx *= 0.6; f.vz *= 0.6; } const s = f.t > 3.99 ? 0 : 0.22 * Math.min(1, (4 - f.t) * 2), a = f.r + f.t * Math.hypot(f.vx, f.vz); bits.setMatrixAt(i, M4.compose(p3.set(f.x, f.y, f.z), q4.setFromEuler(e3.set(a, a * 0.7, 0)), s3.set(s, s, s))); });
       if (fly.length) bits.instanceMatrix.needsUpdate = true;
     };
-    // Tribunes et public : trois modèles de spectateur, assis ou bras levés
+    // Tribunes, et le public (js/crowd.js)
     const st = [], seats = []; for (let r = 0; r < (place ? 2 : 6); r++) { for (let i = 0; i < m.L + 8; i++) { st.push([-hx - 3.5 + i, 0.45 + r * 0.8, -hz - OUT - 1.1 - r, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([-hx - 3.5 + i, 1.0 + r * 0.8, -hz - OUT - 1.25 - r, 0]); } for (let i = 0; i < m.W; i++) for (const s of [-1, 1]) { st.push([s * (hx + OUT + 1.1 + r), 0.45 + r * 0.8, -hz + 0.5 + i, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([s * (hx + OUT + 1.25 + r), 1.0 + r * 0.8, -hz + 0.5 + i, -s * PI / 2]); } }
     cubes(st, [1, 0.8, 1]); cubes(st.filter(q => q[1] > 0.5).map(q => [q[0], q[1] / 2 - 0.2, q[2], '#aeb9c7']), [1, 2.4, 1], false);
-    const fans = []; const SH = ['#ff4d43', '#ff4d43', '#2d6df6', '#2d6df6', '#ffffff', '#ffd046', '#1f2a44', '#ff8fc0'];
-    for (let k = 0; k < 16; k++) {
-      const v = new Vox(), sk = SKIN[k % 6], h = place === 3 ? '#ffffff' : HAIR[(k * 5) % 6], c = SH[k % 8], up = k % 3 === 0; v.fill(-2, 0, -1, 4, 4, 3, c).fill(-1, 4, -1, 3, 3, 3, sk).fill(-1, 6, -1, 3, 2, 3, k % 4 === 1 ? c : h).set(-1, 5, 1, '#1b1b22').set(1, 5, 1, '#1b1b22'); if (up) v.fill(-3, 3, 0, 1, 4, 1, c).fill(2, 3, 0, 1, 4, 1, c).set(-3, 7, 0, sk).set(2, 7, 0, sk); else v.fill(-3, 1, 0, 1, 3, 1, c).fill(2, 1, 0, 1, 3, 1, c);
-      const mine = seats.filter((_, i) => (i * 7 + (i >> 3)) % 17 === k), im = new T.InstancedMesh(v.geo(0.13, 0, -0.18, 0, R), V, mine.length); mine.forEach((q, i) => im.setMatrixAt(i, M4.makeRotationY(q[3]).setPosition(q[0], q[1], q[2]))); im.castShadow = !lite; im.receiveShadow = !lite; im.frustumCulled = false; root.add(im); fans.push(im);
-    }
+    const crowd = Crowd.build(root, m, { V, Vox, R, seats, SKIN, HAIR, kit, place, lite, calm, land: (mat, c) => mark(mat, c) });
     // Paysage en gros cubes, propre à chaque terrain
     const wave = grp(root), vox = (v, s, x, y, z) => root.add(mesh(v.geo(s, 0, 0, 0, R), V, x, y, z, false)), pick = l => l[Math.floor(R() * l.length)];
     const ballOf = (v, r, cy, c, sq = 1) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let d = -r; d <= r; d++) if (a * a + b * b * sq + d * d < r * r + R() * 3 - 0.5) v.set(a, b + cy, d, c(a, b, d)); return v; };
@@ -2267,7 +2404,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, player, crew, sweeper, referee, judge, title, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
+    let last = 0; return { ball, crowd, player, crew, sweeper, referee, judge, title, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
   }
   return { build };
 })();
@@ -2384,6 +2521,7 @@ const Audio2 = (() => {
     crack: () => { hiss(1300, 0.6, 0.45, 0.09); modes(WOOD, 1.4, 0.4, 0.14); planks(4, 0.22, 0.03, 0.18); },
     break: e => { const s = e.s ? 0.6 : 1; tone('sine', 120 / s, 34, 0.9 * s, 0.32); hiss(900, 0.4, 0.8 * s, 0.35, 0, 260); modes(WOOD, 1, 0.5 * s, 0.25); planks(e.s ? 6 : 12, 0.3, 0.05, 0.75); },
     fans: () => { tone('sine', 175, 70, 0.45, 0.1); hiss(1500, 0.8, 0.3, 0.04); roarOr(0.45, 0.02, 1.15); },
+    flare: () => { hiss(2600, 0.8, 0.2, 0.09); hiss(3600, 0.6, 0.075, 1.5, 0.05, 1900, 0.08); }, // fumigène : un craquement, puis un souffle qui s'éteint
     save: () => { tone('sine', 180, 55, 0.7, 0.14); hiss(1100, 0.7, 0.45, 0.06); sigh(0.55, 0.1); sample(buf.applause, 0.35, 0.5); },
     skill: () => { hiss(900, 1.2, 0.4, 0.17, 0, 3400, 0.03); tone('sine', 520, 980, 0.05, 0.12); },
     panic: () => [0, 90].forEach((t, i) => setTimeout(() => tone('triangle', 520 + i * 160, 980 + i * 160, 0.12, 0.08), t)),
@@ -2784,7 +2922,7 @@ const Net = (() => {
   function dress() {
     if (st) st.dispose();
     if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const k of [].concat(o.material || [])) { if (k.map) k.map.dispose(); k.dispose(); } if (o.shadow && o.shadow.map) o.shadow.map.dispose(); if (o.isInstancedMesh) o.dispose(); });
-    scene = new THREE.Scene(); st = Voxel.build(scene, m, { lite, half, place });
+    scene = new THREE.Scene(); st = Voxel.build(scene, m, { lite, half, place, calm, kit });
     actors = m.players.map(p => st.player(p.team, kit[p.team], p.gk ? 0 : p.slot + 1, p.gk, p.num, looks[p.id]));
     sweepers = m.crew.map((w, i) => st.crew(i)); ref = m.ref && st.referee();
     const T = THREE, flat = (g, c, y) => { const r = new T.Mesh(g, new T.MeshBasicMaterial({ color: c })); r.rotation.x = -Math.PI / 2; r.position.y = y; return r; };
@@ -3464,6 +3602,7 @@ const Net = (() => {
   function events() {
     if (mode === 'host') evq.push(...m.ev);
     for (const e of m.ev) {
+      if (st.crowd.on(e, m, !!drill) && mode !== 'demo') Audio2.play({ k: 'flare' });
       if (mode === 'demo') { if (e.k === 'goal') hype = 1; continue; }
       const at = e.x !== undefined ? +e.x : m.players[e.id] ? m.players[e.id].x : cur.b.x, sad = e.k === 'goal' && mine.length > 0 && mine.every(i => m.ctrl[i] && m.ctrl[i].t !== e.team);
       Audio2.play(e.k === 'ask' ? { k: 'call' } : sad ? { ...e, sad } : e, (at - look.x) / 16);
@@ -3555,7 +3694,7 @@ const Net = (() => {
     const b = v.b; st.ball.position.set(b.x, b.y, b.z);
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);
-    st.tick(time, hype); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
+    st.tick(time); st.crowd.tick(time, dt, m, b, keep, !!drill); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
     marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over'; if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
     { const c = m.ctrl[mine[0]], q = c && !replay && m.phase === 'play' && c.tgt >= 0 && v.p[c.tgt]; aimRing.visible = !!q; if (q) { aimRing.position.set(q.x, 0, q.z); aimRing.scale.setScalar(1 + Math.sin(time * 9) * 0.12); } }
     // Caméra
@@ -3576,6 +3715,12 @@ const Net = (() => {
       if (drill && !hug) { if (!drill.ex.free) lx = clamp(lx + 5, -lim, lim); if (b.z > -6) lz -= Touch.on && !tallView ? 3.8 : 1; } // la cible à l'écran, et le joueur sous la consigne
       const up = Math.max(0, Math.min(hug ? 0 : b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
       tx = lx * 0.94; ty = Z * 0.6; tz = lz + Z * 0.8;
+      // Entrée des équipes, célébration, fin du match : la caméra descend pour montrer la tribune
+      const open = !drill && m.phase === 'kickoff' && !m.score[0] && !m.score[1] && m.clock < 1.7, over = m.phase === 'over' && m.pt > 0.6;
+      if (open || over || hug) {
+        if (!hug) { lx = over ? (m.score[0] > m.score[1] ? 1 : -1) * m.L * 0.22 : 0; lz = -m.W * 0.3; fov = 27; }
+        tx = lx * 0.94; ly = hug ? 2 : 2.6; ty = Z * 0.24; tz = lz + Z * 0.96; if (!hug) k = 1 - Math.exp(-dt * 2.5);
+      }
       if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
     }
     eye.lerp(v3.set(tx, ty, tz), k); look.lerp(v3.set(lx, ly, lz), k);
