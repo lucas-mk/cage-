@@ -1,14 +1,11 @@
 (() => {
   const $ = id => document.getElementById(id), clamp = Sim.clamp, body = document.body;
-  const TEAMS = [
-    { n: 'Belleville', c: '#e5342f', s: '#ffffff' }, { n: 'Les Docks', c: '#1f4fd8', s: '#ffffff' },
-    { n: 'La Plaine', c: '#f7f5ee', s: '#1b1b2a' }, { n: 'La Gare', c: '#23212e', s: '#ff5a36' },
-    { n: 'Mistral', c: '#7b35d6', s: '#ffe14d' }, { n: 'Vieux-Port', c: '#5fc8f2', s: '#14234f' }
-  ];
+  const TEAMS = Teams.LIST;
   // Couleur au sol de chaque joueur de cet écran, reprise sur son téléphone
   const HUES = ['#ffd046', '#39e0ff', '#ff7ad9', '#8df0a0', '#ffa24d', '#b79bff', '#ffffff', '#ff6257', '#5b8cff'];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, aid: true, mute: false, name: '', place: 0, mini: 0, cup: 0, solo: 0, fill: 0, look: null, drills: {} }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
+  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, rival: -1, aid: true, mute: false, name: '', place: 0, mini: 0, cup: 0, solo: 0, fill: 0, look: null, drills: {} }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
+  if (!TEAMS[opt.team]) opt.team = 0; if (!TEAMS[opt.rival]) opt.rival = -1;
   if (opt.vs === 3) opt.vs = 1; // ancien réglage « 2 joueurs »
   const save = () => { try { localStorage.setItem('cage-options', JSON.stringify(opt)); } catch (e) { /* stockage indisponible */ } };
 
@@ -29,18 +26,17 @@
   const look = new THREE.Vector3(), eye = new THREE.Vector3(0, 9, 30), v3 = new THREE.Vector3();
   const online = () => mode === 'host' || mode === 'guest';
 
-  function pickRival() {
-    const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), a = rgb(TEAMS[opt.team].c);
-    const ok = TEAMS.map((_, i) => i).filter(i => i !== opt.team && Math.hypot(...rgb(TEAMS[i].c).map((v, k) => v - a[k])) > 170);
-    return ok[Math.floor(Math.random() * ok.length)];
-  }
+  // L'adversaire choisi au réglage, sinon un tirage au sort
+  const pickRival = () => opt.rival >= 0 && opt.rival !== opt.team ? opt.rival : Teams.rival(opt.team);
   // o : humains (équipe de chacun), noms, couleurs, « mine », les joueurs de cet écran, et « hands », ceux tenus par cet ordinateur (les autres jouent au téléphone)
   function newMatch(o) {
-    clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = o.kits.map(i => TEAMS[i]); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
+    clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = Teams.dress(o.kits); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
     m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined, entry: o.mode !== 'demo' && o.drill === undefined }); for (const g of Net.guests) g.hit = 0;
     drill = o.drill === undefined ? null : Drills.create(m, o.drill); body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match';
     // Le personnage de chaque humain prend la place d'un joueur ; seul dans son équipe, tous fêtent les buts à sa façon
-    looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; looks[c.star] = l = Kit.cleanLook(l); m.players[c.star].num = l.nb; for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
+    looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; l = Kit.cleanLook(l); if (c.fixed || !kit[c.t].squad) { looks[c.star] = l; m.players[c.star].num = l.nb; m.players[c.star].own = true; } for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
+    // Sélections : les joueurs de 1998, sauf à la place d'un personnage. Celui qui dirige toute l'équipe les garde tous
+    kit.forEach((k, t) => { const l = Teams.lineup(k, m.n, m.mini); if (l) m.players.filter(p => p.team === t).forEach((p, i) => { if (p.own) return; p.nick = l[i].nick; p.num = l[i].num; looks[p.id] = l[i].look; }); });
     $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; walkIn = false; body.classList.remove('entry'); says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
   }
   const demo = () => { dirty = true; newMatch({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()], place: opt.place, mini: opt.mini, looks: [] }); };
@@ -158,11 +154,16 @@
   choices('l-cup', [[0, 'Match simple'], [1, 'Tournoi à 4 équipes']], 'cup', () => lobby());
   choices('l-solo', [[0, '1 contre 1'], [1, 'Un joueur chacun']], 'solo', () => { for (const p of [me0, ...Net.guests]) p.team = -1; lobby(); });
   choices('l-fill', [[0, 'Personne'], [1, 'L’ordinateur']], 'fill', () => lobby());
-  stepper('o-team', 'Ton équipe', TEAMS.map((t, i) => [i, t.n]), 'team', soon);
+  const TL = TEAMS.map((t, i) => [i, t.squad ? t.n + ' 98' : t.n]), RL = [[-1, 'Au hasard'], ...TL], notMine = v => v !== opt.team;
+  const mates98 = after => () => { if (opt.rival === opt.team) { opt.rival = -1; sync(); save(); } after(); }; // on ne joue pas contre sa propre équipe
+  const relobby = () => { rivalKit = pickRival(); cupKits = draw4(); lobby(); };
+  stepper('o-team', 'Ton équipe', TL, 'team', mates98(soon)); stepper('l-team', 'Ton équipe', TL, 'team', mates98(relobby));
+  stepper('o-rival', 'Adversaire', RL, 'rival', soon, notMine); stepper('l-rival', 'Adversaire', RL, 'rival', relobby, notMine);
   const nameOf = (list, v) => (list.find(q => q[0] === v) || list[0])[1];
   syncs.push(() => {
-    const t = TEAMS[opt.team]; $('o-team').querySelector('output').style.setProperty('--kit', `linear-gradient(115deg,${t.c} 62%,${t.s} 62%)`);
-    $('recap').textContent = [nameOf(NS, opt.n), nameOf(LV, opt.vs).toLowerCase(), nameOf(MINS, opt.min), ...(opt.mini ? ['sans gardien'] : []), nameOf(PL, opt.place).toLowerCase()].join(', ');
+    const flag = (id, t) => $(id).querySelector('output').style.setProperty('--kit', t ? `linear-gradient(115deg,${t.c} 62%,${t.r || t.s} 62%)` : 'repeating-linear-gradient(115deg,#fff 0 6px,#9db4dc 6px 12px)');
+    for (const q of ['o-', 'l-']) { flag(q + 'team', TEAMS[opt.team]); flag(q + 'rival', TEAMS[opt.rival]); }
+    $('recap').textContent = [...(TEAMS[opt.team].squad ? [nameOf(TL, opt.team)] : []), nameOf(NS, opt.n), nameOf(LV, opt.vs).toLowerCase(), nameOf(MINS, opt.min), ...(opt.mini ? ['sans gardien'] : []), nameOf(PL, opt.place).toLowerCase()].join(', ');
   }); sync();
 
   // [action, manette (PlayStation / Xbox), clavier, tactile], par rubrique
@@ -352,7 +353,7 @@
   // Dit à chaque téléphone s'il joue, et ce que font ses boutons ; rien n'est renvoyé tant que rien ne change
   function tellPads() {
     for (const g of Net.guests) {
-      if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = TEAMS[room.kits[g.team]], pick = screen === 'sides';
+      if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = dressed()[g.team], pick = screen === 'sides';
       const s = { play: on, name: g.name, team: on ? kit[c.t].n : T ? T.n : pick ? 'Au milieu, tu regardes' : opt.solo || couchRoom() ? '' : 'Spectateur', kit: on ? kit[c.t].c : T ? T.c : '#bcd3f5', lobby: ['lobby', 'setup'].includes(screen), duel: !opt.solo && !!T && !couchRoom(), pick, back: ['help', 'pause', 'mode', 'sides'].includes(screen) };
       if (on) { const w = words(c); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay || m.phase === 'entry' }); }
       else s.wait = playing && screen === 'play';
@@ -434,8 +435,9 @@
     const d = col - (me.team === 0 ? 0 : me.team === 1 ? 2 : 1), one = Math.sign(d); if (!d) return;
     if (Net.role === 'guest') Net.side(d); else shift(me, d);
   }; });
+  const dressed = () => room.kits.length === 2 ? Teams.dress(room.kits) : room.kits.map(i => TEAMS[i] || TEAMS[0]); // en tournoi, chaque équipe garde sa tenue principale
   function drawSides() {
-    const n = [0, 1].map(t => room.list.filter((p, i) => i && p.team === t).length), kits = room.kits.map(i => TEAMS[i] || TEAMS[0]);
+    const n = [0, 1].map(t => room.list.filter((p, i) => i && p.team === t).length), kits = dressed();
     [0, 1].forEach(t => { $('camp' + t).textContent = kits[t].n; $('sides').style.setProperty('--k' + t, kits[t].c); });
     const fill = !!(room.solo && room.fill), N = fill ? [room.n, room.n] : n, go = fill ? n[0] + n[1] > 0 : n[0] && n[1];
     $('sidesN').textContent = `${N[0]} contre ${N[1]}`; $('sidesGo').textContent = go ? `Lancer le ${N[0]} contre ${N[1]}` : 'Lancer le match'; $('sidesGo').classList.toggle('off', !go);
@@ -479,7 +481,7 @@
   }
   function backToSetup() {
     cup = null; playing = false; stage2 = 'lobby'; if (mode !== 'demo') demo();
-    $('setupTitle').textContent = setupCup ? 'Tournoi' : 'Régler le match'; show('setup'); lobby();
+    $('o-rival').hidden = setupCup; $('setupTitle').textContent = setupCup ? 'Tournoi' : 'Régler le match'; show('setup'); lobby();
   }
   // Une manette appuie pendant le réglage. Vrai : c'est celle du premier joueur, elle commande le menu
   function padKey2(k, i) {
@@ -530,14 +532,14 @@
     you0 = you; if (Net.role === 'host') pings = [0, ...Net.guests.map(g => g.ping)];
     $('lobbyCode').textContent = Net.code; const pads = Net.guests.filter(g => g.pad).length;
     const solo = !!room.solo; body.classList.toggle('solo', solo); body.classList.toggle('fill', !!room.fill); if (Net.role === 'host') $('launch').textContent = solo ? 'Choisir les côtés' : 'Lancer le match';
-    $('swap').hidden = solo || !room.list[you] || room.list[you].off || room.list[you].team < 0; $('join2').hidden = solo || Net.role !== 'host' || !(pads || !me0.on);
+    $('l-rival').hidden = room.kits.length > 2; $('swap').hidden = solo || !room.list[you] || room.list[you].off || room.list[you].team < 0; $('join2').hidden = solo || Net.role !== 'host' || !(pads || !me0.on);
     $('join2').textContent = me0.on ? 'Ne pas jouer sur l’ordinateur' : 'Jouer aussi sur l’ordinateur';
     const cups = room.kits.length > 2, rule = solo ? `Un joueur chacun : chaque personne garde son joueur, ${room.fill ? 'l’ordinateur complète les équipes' : 'l’ordinateur n’en dirige aucun'}. On choisit les côtés juste après.` : cups ? 'Tournoi : chacun dirige toute une équipe, l’ordinateur prend les autres.' : '1 contre 1 : chacun dirige toute son équipe. S’il manque quelqu’un, l’ordinateur prend sa place ; les autres regardent.';
     $('lobbyHint').textContent = Net.role === 'host' ? 'Donne ce code à tes amis. ' + rule
       : `${rule} ${solo && !room.fill ? '' : `${room.n} contre ${room.n}, ${room.mini ? 'petites cages sans gardien' : 'avec gardien'}. `}${room.min} minutes, terrain ${(PL[room.place] || PL[0])[1]}. ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte lance la suite quand tout le monde est là.'}`;
     for (const t of [0, 1, 2, 3]) {
       const last = solo ? 1 : room.kits.length; $('side' + t).parentNode.hidden = t >= last; if (t >= last) continue; // un joueur chacun : une seule liste, sans équipes
-      const T = TEAMS[room.kits[t]] || TEAMS[t]; $('side' + t).textContent = solo ? 'Dans le salon' : T.n; $('side' + t).style.setProperty('--k', solo ? '#5b7dc0' : T.c); const u = $('roster' + t); u.textContent = '';
+      const T = dressed()[t]; $('side' + t).textContent = solo ? 'Dans le salon' : T.n; $('side' + t).style.setProperty('--k', solo ? '#5b7dc0' : T.c); const u = $('roster' + t); u.textContent = '';
       room.list.forEach((p, i) => { if ((!solo && p.team !== t) || p.off) return; const l = document.createElement('li'); l.textContent = p.name; if (i === you) l.className = 'me'; const s = document.createElement('small'); if (i) { s.className = 'ping'; s.dataset.i = i; if (p.pad) s.dataset.pad = 1; } else s.textContent = 'hôte'; l.append(s); u.append(l); });
       if (!solo && !u.children.length) { const l = document.createElement('li'); l.className = 'ai'; l.textContent = 'Ordinateur'; u.append(l); }
     }
@@ -574,7 +576,7 @@
   }
 
   /* ---------- tournoi : deux demi-finales, une finale, une coupe ---------- */
-  const draw4 = () => { const l = TEAMS.map((_, i) => i).filter(i => i !== opt.team).sort(() => Math.random() - 0.5); return [opt.team, ...l.slice(0, 3)]; };
+  const draw4 = () => { const l = Teams.family(opt.team).sort(() => Math.random() - 0.5); return [opt.team, ...l.slice(0, 3)]; };
   const ROUND = ['Demi-finale 1', 'Demi-finale 2', 'Finale'];
   const pair = i => i < 2 ? [i * 2, i * 2 + 1] : [0, 1].map(k => { const q = cup.res[k]; return q ? k * 2 + (q[0] > q[1] ? 0 : 1) : -1; });
   function startCup(list, kits) { cup = { kits, people: list, res: [null, null, null], step: 0, n: opt.n }; playing = Net.role === 'host'; cupNext(); }
@@ -607,7 +609,8 @@
     $('cupMsg').textContent = won ? (v.who[v.win].length ? 'Bravo ' + v.who[v.win].join(', ') + ' !' : 'L’ordinateur soulève la coupe, cette fois.') : host ? '' : 'L’hôte lance le prochain match.';
     if (won) {
       const looks = v.looks.map(Kit.cleanLook), n = v.n, order = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2)), list = [];
-      order.forEach((slot, i) => { const l = looks[i]; list[slot] = { team: 0, kit: T(v.win), i: i + 1, gk: false, num: l ? l.nb : [10, 7, 9, 5, 1][i], look: l, ce: l ? l.ce + 1 : 1 + i % 4 }; });
+      const squad = Teams.lineup(T(v.win), n, false); if (squad) list.push(...squad.map((p, i) => ({ team: 0, kit: T(v.win), i, gk: !i, num: p.num, look: p.look, ce: 1 + i % 4 })));
+      else order.forEach((slot, i) => { const l = looks[i]; list[slot] = { team: 0, kit: T(v.win), i: i + 1, gk: false, num: l ? l.nb : [10, 7, 9, 5, 1][i], look: l, ce: l ? l.ce + 1 : 1 + i % 4 }; });
       makeStage(list, true); Audio2.start(); Audio2.play({ k: 'cup' });
     }
     show('cup');
@@ -829,7 +832,7 @@
       if (e.k === 'gold') banner('But en or', 'Le prochain but gagne', 2);
       if (e.k === 'goal' && drill) { hype = 1; shake = 0.5; shook(1, 1, 500); continue; } // l'exercice annonce lui-même le résultat
       if (e.k === 'goal') {
-        hype = 1; shake = 0.5; hud(); shook(1, 1, 500); const L = m.lastScorer || { num: 0 }, c = m.ctrl.findIndex(q => q && q.pid === L.id), who = names[c] ? names[c] : looks[L.id] && opt.name && !online() ? opt.name : `Numéro ${L.num}`;
+        hype = 1; shake = 0.5; hud(); shook(1, 1, 500); const L = m.lastScorer || { num: 0 }, c = m.ctrl.findIndex(q => q && q.pid === L.id), who = m.players[L.id] && m.players[L.id].nick ? m.players[L.id].nick : names[c] ? names[c] : looks[L.id] && opt.name && !online() ? opt.name : `Numéro ${L.num}`;
         banner('But !', L.own ? `Contre son camp, pour ${kit[e.team ? 1 : 0].n}` : `${who}, ${kit[e.team ? 1 : 0].n}`, 1.9);
       }
       if (e.k === 'goal' && mode !== 'guest') { // l'ordinateur chambre ou se lamente
@@ -963,7 +966,7 @@
       const c = m.ctrl[i], on = c && marks[i].visible; el.style.display = on ? 'block' : 'none'; if (!on) return;
       const p = v.p[c.pid], q = m.players[c.pid], s = says[c.pid]; v3.set(p.x, p.y + 2.6, p.z).project(cam);
       el.style.transform = `translate(${clamp((v3.x + 1) / 2 * vw, 46, vw - 46)}px,${clamp((1 - v3.y) / 2 * vh, 60, vh - 10)}px) translateY(-100%)`;
-      const t = s ? String(s.s).slice(0, 24) : names[i] || (looks[c.pid] && opt.name) || 'Numéro ' + q.num; if (el.children[0].textContent !== t) el.children[0].textContent = t;
+      const t = s ? String(s.s).slice(0, 24) : q.nick || names[i] || (looks[c.pid] && opt.name) || 'Numéro ' + q.num; if (el.children[0].textContent !== t) el.children[0].textContent = t;
       if (!mine.includes(i)) return;
       const pw = el.children[1]; pw.style.visibility = c.charge ? 'visible' : 'hidden'; if (c.charge) {
         const x = c.charge.t / (Sim.CHARGE[c.charge.k] || 1), full = c.charge.k === 'shoot' && m.sup[c.t] >= 1; // super frappe prête : pas de zone rouge

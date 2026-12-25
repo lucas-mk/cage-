@@ -16,11 +16,13 @@ Balayeurs : deux employés viennent nettoyer les vieilles traces quand le jeu es
 Public : chaque moitié de tribune soutient une équipe. Elle s’excite quand son équipe approche du but, craque des fumigènes (coup d’envoi, super frappe prête, but, fin serrée, victoire) et lance des petits papiers sur le terrain, que les balayeurs ramassent.
 Arbitre : maillot rayé noir et blanc, il suit le jeu à distance ; le ballon rebondit sur lui, et un tir violent ou un tacle glissé le fait éclater avant qu’il revienne. Il lève le bras au coup d’envoi, montre le rond central après un but et lève les deux bras à la fin. Absent de l’entraînement.
 Entraînement : dix exercices courts (passes, tirs, frappe enroulée, balle piquée, centre, profondeur, gestes, défense, super frappe), enchaînés ou au choix, et un terrain libre. La consigne affiche les touches de l’appareil utilisé ; les exercices réussis sont retenus dans le navigateur.
+Équipes : six clubs inventés et huit sélections de 1998 (France, Brésil, Pays-Bas, Croatie, Italie, Argentine, Angleterre, Allemagne), avec leurs joueurs, numéros et couleurs, dans `js/teams.js`. On choisit son équipe et son adversaire ; si les maillots se ressemblent, une équipe met sa tenue de rechange. Celui qui dirige toute l’équipe garde les vrais joueurs ; en « Un joueur chacun », son personnage prend la place de l’un d’eux.
 Tournoi : deux demi-finales et une finale, seul, à deux ou en ligne ; les matchs sans humain sont simulés.
 À plusieurs : un écran demande le mode. « 1 contre 1 » : chacun dirige toute son équipe. « Un joueur chacun » : chacun garde son joueur et choisit son côté (manette, clavier, téléphone ou en ligne), 5 au maximum par équipe. « Places vides » décide du reste : « Personne » (équipes inégales possibles, petites cages, terrain à la taille des équipes, `solo` dans `js/sim.js`) ou « L’ordinateur », qui complète au format réglé (`own`).
 En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le code aux autres.
 
 - `js/sim.js` : règles, physique, ordinateur (sans rendu, tourne sous Node)
+- `js/teams.js` : équipes, joueurs, maillots et tenues de rechange
 - `js/drills.js` : exercices de l’entraînement (consignes, mise en place, réussite ou raté)
 - `js/crowd.js` : public, fumigènes et petits papiers
 - `js/voxel.js` : décor et joueurs, `js/kit3d.js` : outils 3D et animation
