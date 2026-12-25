@@ -6,7 +6,11 @@ const Net = (() => {
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
-  const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
+  // Les relais fournis avec PeerJS n'existent plus : la liaison est toujours directe, d'où le conseil du même Wi-Fi
+  const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
+  let step = '', since = 0; // où en était la liaison, pour expliquer un échec
+  const mark = t => { step = t; since = performance.now(); };
+  const opts = () => ({ debug: 0, config: ICE, ...(window.CAGE_PEER || {}) });
   const num = (v, a, b) => { v = +v; return isFinite(v) ? Math.max(a, Math.min(b, v)) : 0; };
   const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14) || 'Joueur';
   const MSG = {
@@ -16,7 +20,7 @@ const Net = (() => {
     other: 'La manette est ouverte dans une autre page de ce téléphone.',
     lost: 'La connexion avec l’hôte est coupée.', slow: 'Connexion impossible. Le réseau de l’un de vous bloque peut-être le jeu en ligne.'
   };
-  const fail = t => { if (!role) return; const f = h.fail; leave(); f(MSG[t] || 'Le service de mise en relation ne répond pas. Vérifie ta connexion et réessaie.', t); };
+  const fail = t => { if (!role) return; const f = h.fail, how = `${step} ${((performance.now() - since) / 1000).toFixed(1)} s`; leave(); f(MSG[t] || 'Le service de mise en relation ne répond pas. Vérifie ta connexion et réessaie.', t, how); };
   // Ping affiché : médiane des 5 derniers allers-retours, pour qu'un hoquet isolé ne le fasse pas sauter
   const median = l => l.slice().sort((a, b) => a - b)[l.length >> 1];
   const put = (c, d) => { try { if (c && c.open) c.send(d); } catch (e) { /* le canal vient de se fermer */ } };
@@ -79,14 +83,15 @@ const Net = (() => {
     const o = { ...g.inp, skill: g.skill }; for (const k in g.taps) o[k] = true; g.taps = {}; g.skill = null; return o;
   }
   function join(to, name, look, handlers, extra) {
-    leave(); role = 'guest'; h = handlers; code = to; seq = 0; rtts = [];
+    leave(); role = 'guest'; h = handlers; code = to; seq = 0; rtts = []; mark('service');
     const p = peer = new Peer(opts());
     timer = setTimeout(() => p === peer && fail('slow'), 15000);
     p.on('error', e => { if (p === peer && (!link || !link.open)) fail(e.type); });
     p.on('open', () => {
       if (p !== peer || link) return;
-      const c = link = p.connect(PRE + to, { serialization: 'json', reliable: false });
-      c.on('open', () => { if (p !== peer) return; clearTimeout(timer); put(c, { k: 'hi', v: V, name, look, ...extra }); const ask = () => put(c, { k: 'p', t: performance.now(), r: rtts.length ? Math.max(1, Math.round(median(rtts))) : 0 }); ask(); ping = setInterval(ask, 1000); });
+      mark('appel'); const c = link = p.connect(PRE + to, { serialization: 'json', reliable: false });
+      c.on('iceStateChanged', v => { if (p === peer && !c.open) mark('appel ' + v); });
+      c.on('open', () => { if (p !== peer) return; clearTimeout(timer); mark('ouverte'); put(c, { k: 'hi', v: V, name, look, ...extra }); const ask = () => put(c, { k: 'p', t: performance.now(), r: rtts.length ? Math.max(1, Math.round(median(rtts))) : 0 }); ask(); ping = setInterval(ask, 1000); });
       c.on('data', d => { if (p !== peer || !d) return; if (d.k === 'no') fail(d.why); else if (d.k === 'p') { rtts = [...rtts, performance.now() - d.t].slice(-5); h.ping(Math.max(1, Math.round(median(rtts))), Array.isArray(d.l) ? d.l.map(v => Math.round(num(v, 0, 9999))) : []); } else h.data(d); });
       c.on('close', () => p === peer && fail('lost')); c.on('error', () => p === peer && fail(c.open ? 'lost' : 'slow')); // jamais ouverte : les deux appareils n'arrivent pas à se joindre
     });

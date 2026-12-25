@@ -38,13 +38,15 @@
     slow: 'Ton téléphone n’arrive pas à joindre l’ordinateur. Mets les deux sur le même Wi-Fi, puis réessaie.',
     lost: 'La connexion avec l’ordinateur est coupée. Vérifie que le jeu y est toujours ouvert, puis réessaie.'
   };
-  function fail(t, why) {
+  function fail(t, why, how) {
     if (!wanted) return;
     // On insiste avant d'abandonner, plus longtemps si on était déjà en jeu ; inutile quand la réponse ne changera pas
     const on = !!s || played, max = ['version', 'full', 'other', 'browser-incompatible'].includes(why) ? 0 : why === 'peer-unavailable' ? (on ? 3 : 0) : on ? 8 : why === 'slow' ? 1 : 2;
     s = null; Touch.reset(); if (tries++ < max) { $('off').hidden = !on; retry = setTimeout(connect, Math.min(3000, 400 * tries)); return; }
     wanted = played = false; tries = 0; $('off').hidden = true; $('go').disabled = false; show('enter');
-    $('msg').textContent = WHY[why] || t;
+    const net = (navigator.connection || {}).type || '';
+    $('msg').textContent = why === 'slow' && net === 'cellular' ? 'Ton téléphone est en données mobiles. Passe sur le Wi-Fi de l’ordinateur, puis réessaie.' : WHY[why] || t;
+    $('detail').textContent = ['Détail', why || 'inconnu', how, net].filter(Boolean).join(' · '); // de quoi comprendre un échec sur une capture d'écran
   }
   const HUE = /^#[0-9a-f]{6}$/i;
   function draw() {
@@ -57,7 +59,7 @@
 
   $('go').onclick = () => {
     if (code.length !== 5) { $('msg').textContent = 'Scanne le QR code affiché sur l’ordinateur pour ouvrir cette page.'; return; }
-    store('cage-nom', $('name').value.trim()); full(); awake(); $('name').blur(); wanted = true; tries = 0; $('go').disabled = true; $('msg').textContent = 'Connexion à l’ordinateur…'; connect();
+    store('cage-nom', $('name').value.trim()); full(); awake(); $('name').blur(); wanted = true; tries = 0; $('go').disabled = true; $('msg').textContent = 'Connexion à l’ordinateur…'; $('detail').textContent = ''; connect();
   };
   $('name').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
   if (code.length !== 5) $('go').click();
