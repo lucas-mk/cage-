@@ -8,7 +8,7 @@
   // Couleur au sol de chaque joueur de cet écran, reprise sur son téléphone
   const HUES = ['#ffd046', '#39e0ff', '#ff7ad9', '#8df0a0', '#ffa24d', '#b79bff', '#ffffff', '#ff6257', '#5b8cff'];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, aid: true, mute: false, name: '', place: 0, mini: 0, cup: 0, solo: 0, look: null, drills: {} }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
+  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, aid: true, mute: false, name: '', place: 0, mini: 0, cup: 0, solo: 0, fill: 0, look: null, drills: {} }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
   if (opt.vs === 3) opt.vs = 1; // ancien réglage « 2 joueurs »
   const save = () => { try { localStorage.setItem('cage-options', JSON.stringify(opt)); } catch (e) { /* stockage indisponible */ } };
 
@@ -37,7 +37,7 @@
   // o : humains (équipe de chacun), noms, couleurs, « mine », les joueurs de cet écran, et « hands », ceux tenus par cet ordinateur (les autres jouent au téléphone)
   function newMatch(o) {
     clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = o.kits.map(i => TEAMS[i]); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
-    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, drill: o.drill !== undefined });
+    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined });
     drill = o.drill === undefined ? null : Drills.create(m, o.drill); body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match';
     // Le personnage de chaque humain prend la place d'un joueur ; seul dans son équipe, tous fêtent les buts à sa façon
     looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; looks[c.star] = l = Kit.cleanLook(l); m.players[c.star].num = l.nb; for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
@@ -118,7 +118,7 @@
   }
   const NS = [[3, '3 contre 3'], [4, '4 contre 4'], [5, '5 contre 5']], MINS = [[2, '2 min'], [3, '3 min'], [5, '5 min']], LV = [[0, 'Facile'], [1, 'Normal'], [2, 'Difficile']];
   stepper('o-n', 'Joueurs', NS, 'n', soon); choices('l-n', NS, 'n', () => lobby());
-  stepper('o-vs', 'Adversaire', LV, 'vs', () => {}); choices('l-lv', LV, 'vs', () => lobby());
+  stepper('o-vs', 'Ordinateur', LV, 'vs', () => {}); choices('l-lv', LV, 'vs', () => lobby());
   stepper('o-min', 'Durée', MINS, 'min', () => {}); choices('l-min', MINS, 'min', () => lobby());
   const PL = [[0, 'Parc'], [1, 'Toit'], [2, 'Plage'], [3, 'Lune']];
   const GO = [[0, 'Avec gardien'], [1, 'Petites, sans gardien']];
@@ -126,6 +126,7 @@
   stepper('o-place', 'Terrain', PL, 'place', soon); choices('l-place', PL, 'place', () => lobby());
   choices('l-cup', [[0, 'Match simple'], [1, 'Tournoi à 4 équipes']], 'cup', () => lobby());
   choices('l-solo', [[0, '1 contre 1'], [1, 'Un joueur chacun']], 'solo', () => { for (const p of [me0, ...Net.guests]) p.team = -1; lobby(); });
+  choices('l-fill', [[0, 'Personne'], [1, 'L’ordinateur']], 'fill', () => lobby());
   stepper('o-team', 'Ton équipe', TEAMS.map((t, i) => [i, t.n]), 'team', soon);
   const nameOf = (list, v) => (list.find(q => q[0] === v) || list[0])[1];
   syncs.push(() => {
@@ -217,7 +218,7 @@
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; opt.look[k] = +b.dataset.v; if (k === 'ce') posing = 3.2; Audio2.play({ k: 'ui' }); sync(); redo(); });
     syncs.push(() => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === opt.look[k])));
   }
-  syncs.push(() => { if (Net.role !== 'guest') body.classList.toggle('solo', !!opt.solo); $('nbVal').textContent = opt.look.nb; }); sync();
+  syncs.push(() => { if (Net.role !== 'guest') body.classList.toggle('solo', !!opt.solo); body.classList.toggle('fill', !!opt.fill); $('nbVal').textContent = opt.look.nb; }); sync();
   const nb = d => () => { opt.look.nb = (opt.look.nb + d + 98) % 99 + 1; sync(); redo(); }; $('nbLess').onclick = nb(-1); $('nbMore').onclick = nb(1);
   const randomLook = () => { const l = { nb: 1 + Math.floor(Math.random() * 99) }; for (const k in Kit.LOOK) l[k] = Math.floor(Math.random() * Kit.LOOK[k].length); return l; };
   $('dice').onclick = () => { opt.look = randomLook(); posing = 3.2; Audio2.play({ k: 'ok' }); sync(); redo(); };
@@ -363,6 +364,7 @@
     const guest = Net.role === 'guest', d = k === 'left' ? -1 : k === 'right' ? 1 : 0, phone = typeof who === 'object';
     if (d) { if (guest) Net.side(d); else { devices(); if (party() && spare().includes(who) && locals[0].dev.join() === 'kb') locals[0].dev.push(who); const p = phone ? who : locals.find(q => q.dev.includes(who)); if (p) shift(p, d); } return; }
     if (guest) return;
+    if (k === 'up' || k === 'down') { setFill(); return; }
     if (k === 'back') { Audio2.play({ k: 'back' }); leaveSides(); }
     if (k === 'ok' || k === 'start') {
       // Un premier appui signale ceux qui hésitent encore, un second lance sans eux
@@ -371,7 +373,12 @@
       goSides();
     }
   }
-  function goSides() { if (!inTeam(0) || !inTeam(1)) { sideSay('Il faut au moins un joueur de chaque côté.'); return; } kick(people(), [opt.team, rivalKit], !!opt.solo); }
+  // Places vides laissées libres, ou tenues par l'ordinateur ; au moins le format réglé, plus grand si une équipe déborde
+  function setFill() { if (!opt.solo) return; opt.fill = +!opt.fill; warned = ''; sideSay(''); sync(); save(); Audio2.play({ k: 'ui' }); lobby(); }
+  $('sidesFill').onclick = () => { setFill(); $('sidesGo').focus({ preventScroll: true }); };
+  const filled = () => !!(opt.solo && opt.fill), format = () => filled() ? Math.max(opt.n, inTeam(0), inTeam(1)) : opt.n;
+  const ready = () => filled() ? inTeam(0) + inTeam(1) > 0 : inTeam(0) > 0 && inTeam(1) > 0;
+  function goSides() { if (!ready()) { sideSay(filled() ? 'Il faut au moins un joueur.' : 'Il faut au moins un joueur de chaque côté.'); return; } kick(people(), [opt.team, rivalKit], !!opt.solo); }
   function leaveSides() { stage2 = 'lobby'; if (party()) backToSetup(); else { show('lobby'); say(''); lobby(); } }
   $('sidesGo').onclick = goSides; $('sidesBack').onclick = leaveSides; $('sidesQuit').onclick = toMenu;
   // À la souris ou au doigt : toucher une colonne y place ce joueur
@@ -383,7 +390,9 @@
   function drawSides() {
     const n = [0, 1].map(t => room.list.filter((p, i) => i && p.team === t).length), kits = room.kits.map(i => TEAMS[i] || TEAMS[0]);
     [0, 1].forEach(t => { $('camp' + t).textContent = kits[t].n; $('sides').style.setProperty('--k' + t, kits[t].c); });
-    $('sidesN').textContent = `${n[0]} contre ${n[1]}`; $('sidesGo').textContent = n[0] && n[1] ? `Lancer le ${n[0]} contre ${n[1]}` : 'Lancer le match'; $('sidesGo').classList.toggle('off', !n[0] || !n[1]);
+    const fill = !!(room.solo && room.fill), N = fill ? [room.n, room.n] : n, go = fill ? n[0] + n[1] > 0 : n[0] && n[1];
+    $('sidesN').textContent = `${N[0]} contre ${N[1]}`; $('sidesGo').textContent = go ? `Lancer le ${N[0]} contre ${N[1]}` : 'Lancer le match'; $('sidesGo').classList.toggle('off', !go);
+    $('sidesFill').hidden = !room.solo; $('sidesFill').querySelector('b').textContent = fill ? 'L’ordinateur' : 'Personne'; $('sidesFill').disabled = Net.role === 'guest';
     const me = Net.role === 'guest' ? you0 : -1, box = $('lanes'), next = {}; box.textContent = '';
     room.list.forEach((p, i) => {
       if (!i) return; const l = document.createElement('div'), e = document.createElement('div'), col = p.team === 0 ? 0 : p.team === 1 ? 2 : 1, key = p.key;
@@ -391,13 +400,17 @@
       const b = document.createElement('b'), s = document.createElement('small'); b.textContent = p.name; s.textContent = i === me ? 'toi' : p.sub === p.name ? '' : p.sub; e.append(b, s); l.append(e); box.append(l); next[key] = col;
       if (!calm && was[key] !== undefined && was[key] !== col) e.animate([{ transform: `translateX(${(was[key] - col) * 100}%)` }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.2,1.3,.5,1)' });
     });
+    if (fill && n.some(v => v < room.n)) { // ce que l'ordinateur ajoute de chaque côté
+      const l = document.createElement('div'); l.className = 'lane';
+      n.forEach((v, t) => { if (v >= room.n) return; const e = document.createElement('div'); e.className = 'chip ai'; e.style.gridColumn = t * 2 + 1; e.textContent = `+ ${room.n - v} ordinateur${room.n - v > 1 ? 's' : ''}`; l.append(e); }); box.append(l);
+    }
     was = next;
   }
   // L'hôte décrit le salon, l'envoie à chaque invité et l'affiche. Première ligne : l'hôte, puis les invités, puis les appareils de l'hôte
   function lobby() {
     const host = Net.role === 'host', here = party(); if (Net.role === 'guest') return;
     if (!here && !opt.solo && !playing) seat();
-    room = { k: 'l', solo: opt.solo, stage: stage2, n: opt.n, min: opt.min, lv: opt.vs, place: opt.place, mini: opt.mini, kits: (here ? setupCup : opt.cup && !opt.solo) ? cupKits : [opt.team, rivalKit], playing, list: [{ name: Net.cleanName(opt.name), team: opt.solo ? -1 : me0.team, off: opt.solo ? couchRoom() : !me0.on }, ...Net.guests.map((g, i) => ({ name: g.name, team: g.team, pad: g.pad, key: 'g' + i, sub: g.pad ? 'téléphone' : 'en ligne' }))] };
+    room = { k: 'l', solo: opt.solo, fill: opt.fill, stage: stage2, n: format(), min: opt.min, lv: opt.vs, place: opt.place, mini: opt.mini, kits: (here ? setupCup : opt.cup && !opt.solo) ? cupKits : [opt.team, rivalKit], playing, list: [{ name: Net.cleanName(opt.name), team: opt.solo ? -1 : me0.team, off: opt.solo ? couchRoom() : !me0.on }, ...Net.guests.map((g, i) => ({ name: g.name, team: g.team, pad: g.pad, key: 'g' + i, sub: g.pad ? 'téléphone' : 'en ligne' }))] };
     if (stage2 === 'sides') {
       const all = locals.filter(d => !d.off).map(d => ({ name: locName(d), team: d.team, loc: 1, key: 'd' + d.dev[0], sub: d.team < 0 ? 'ne joue pas' : devName(d) })), inn = all.filter(p => p.team >= 0);
       // Les invités ne voient que ceux qui jouent, ou l'hôte au milieu tant qu'il n'a rien choisi
@@ -443,8 +456,7 @@
     const l = persons(), many = l.length > 1, own = locals[0], had = $('partyList').contains(document.activeElement), split = own.dev.length > 1 && !locals.some(d => d !== own && d.dev[0] === 'kb');
     $('party').hidden = !adding && !many && !own.off; $('addOne').setAttribute('aria-expanded', adding); $('qrBox').hidden = !adding || lite || !$('qrParty').width;
     $('addOne').querySelector('small').textContent = many ? `Vous êtes ${l.length}` : 'Une manette ou un téléphone';
-    $('o-vs').querySelector('output').textContent = many && !setupCup ? 'Entre vous' : nameOf(LV, opt.vs);
-    const box = $('partyList'); box.textContent = '';
+        const box = $('partyList'); box.textContent = '';
     const row = (name, sub, acts) => { const e = document.createElement('li'), b = document.createElement('b'), s = document.createElement('small'); b.textContent = name; s.textContent = sub === name ? '' : sub; b.append(s); e.append(b); for (const [t, f] of acts) { const q = document.createElement('button'); q.textContent = t; q.onclick = () => { f(); lobby(); }; e.append(q); } box.append(e); return e; };
     for (const d of locals) row(locName(d), d.off ? 'ne joue pas' : devName(d), d.main ? [...(split ? [['Clavier à part', () => { own.dev.shift(); locals.push({ dev: ['kb'], team: -1, at: 0, look: randomLook() }); }]] : []), ...(many || d.off ? [[d.off ? 'Remettre' : 'Retirer', () => { d.off = !d.off; d.team = -1; }]] : [])]
       : [['Retirer', () => { locals = locals.filter(q => q !== d); if (d.dev[0] === 'kb') own.dev.unshift('kb'); }]]).className = d.off ? 'off' : '';
@@ -470,12 +482,12 @@
   function drawLobby(you) {
     you0 = you; if (Net.role === 'host') pings = [0, ...Net.guests.map(g => g.ping)];
     $('lobbyCode').textContent = Net.code; const pads = Net.guests.filter(g => g.pad).length;
-    const solo = !!room.solo; body.classList.toggle('solo', solo); if (Net.role === 'host') $('launch').textContent = solo ? 'Choisir les côtés' : 'Lancer le match';
+    const solo = !!room.solo; body.classList.toggle('solo', solo); body.classList.toggle('fill', !!room.fill); if (Net.role === 'host') $('launch').textContent = solo ? 'Choisir les côtés' : 'Lancer le match';
     $('swap').hidden = solo || !room.list[you] || room.list[you].off || room.list[you].team < 0; $('join2').hidden = solo || Net.role !== 'host' || !(pads || !me0.on);
     $('join2').textContent = me0.on ? 'Ne pas jouer sur l’ordinateur' : 'Jouer aussi sur l’ordinateur';
-    const cups = room.kits.length > 2, rule = solo ? 'Un joueur chacun : chaque personne garde son joueur, l’ordinateur n’en dirige aucun. On choisit les côtés juste après.' : cups ? 'Tournoi : chacun dirige toute une équipe, l’ordinateur prend les autres.' : '1 contre 1 : chacun dirige toute son équipe. S’il manque quelqu’un, l’ordinateur prend sa place ; les autres regardent.';
+    const cups = room.kits.length > 2, rule = solo ? `Un joueur chacun : chaque personne garde son joueur, ${room.fill ? 'l’ordinateur complète les équipes' : 'l’ordinateur n’en dirige aucun'}. On choisit les côtés juste après.` : cups ? 'Tournoi : chacun dirige toute une équipe, l’ordinateur prend les autres.' : '1 contre 1 : chacun dirige toute son équipe. S’il manque quelqu’un, l’ordinateur prend sa place ; les autres regardent.';
     $('lobbyHint').textContent = Net.role === 'host' ? 'Donne ce code à tes amis. ' + rule
-      : `${rule} ${solo ? '' : `${room.n} contre ${room.n}, ${room.mini ? 'petites cages sans gardien' : 'avec gardien'}. `}${room.min} minutes, terrain ${(PL[room.place] || PL[0])[1]}. ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte lance la suite quand tout le monde est là.'}`;
+      : `${rule} ${solo && !room.fill ? '' : `${room.n} contre ${room.n}, ${room.mini ? 'petites cages sans gardien' : 'avec gardien'}. `}${room.min} minutes, terrain ${(PL[room.place] || PL[0])[1]}. ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte lance la suite quand tout le monde est là.'}`;
     for (const t of [0, 1, 2, 3]) {
       const last = solo ? 1 : room.kits.length; $('side' + t).parentNode.hidden = t >= last; if (t >= last) continue; // un joueur chacun : une seule liste, sans équipes
       const T = TEAMS[room.kits[t]] || TEAMS[t]; $('side' + t).textContent = solo ? 'Dans le salon' : T.n; $('side' + t).style.setProperty('--k', solo ? '#5b7dc0' : T.c); const u = $('roster' + t); u.textContent = '';
@@ -491,10 +503,11 @@
     return [...here, ...Net.guests.map(g => ({ team: g.team, name: g.name, look: Kit.cleanLook(g.look), g }))].filter(p => p.team >= 0 && p.team < (party() ? setupCup ? 4 : 2 : sides()));
   }
   // Envoie un match à tous : inn = ceux qui jouent (équipe 0 ou 1), les autres regardent
-  function kick(inn, kits, solo = false) {
+  function kick(inn, kits, each = false) { // each : un joueur chacun
+    const solo = each && !opt.fill;
     const slots = f => inn.map((p, i) => f(p) ? i : -1).filter(i => i >= 0);
-    Audio2.start(); wide(); const o = { n: opt.n, minutes: opt.min, humans: inn.map(p => p.team), names: inn.map(p => p.name), looks: inn.map(p => p.look), place: opt.place, mini: solo ? 1 : opt.mini, solo: +solo, kits };
-    stage2 = 'lobby'; lastInn = inn; lastN = persons().length; lastSolo = solo;
+    Audio2.start(); wide(); const o = { n: each ? format() : opt.n, minutes: opt.min, humans: inn.map(p => p.team), names: inn.map(p => p.name), looks: inn.map(p => p.look), place: opt.place, mini: solo ? 1 : opt.mini, solo: +solo, own: +each, kits };
+    stage2 = 'lobby'; lastInn = inn; lastN = persons().length; lastSolo = each;
     if (Net.role === 'host') {
       playing = true; for (const g of Net.guests) g.slot = -1; inn.forEach((p, i) => { if (p.g) { p.g.slot = i; p.g.taps = {}; p.g.skill = null; } });
       lobby(); for (const g of Net.guests) if (!g.pad) Net.to(g, { k: 'go', ...o, you: g.slot });
@@ -505,7 +518,7 @@
   function launch() {
     if (Net.role !== 'host') return;
     if (opt.solo) {
-      if (screen === 'end' && inTeam(0) && inTeam(1) && Net.guests.every(g => g.team >= 0)) kick(people(), [opt.team, rivalKit], true); else openSides();
+      if (screen === 'end' && ready() && Net.guests.every(g => g.team >= 0)) kick(people(), [opt.team, rivalKit], true); else openSides();
       return;
     }
     seat();
@@ -576,7 +589,7 @@
       if (screen === 'online' || screen === 'sides') { show('lobby'); say(''); } drawLobby(d.you);
     } else if (d.k === 'go') {
       const hum = d.humans.slice(0, 10).map(t => t ? 1 : 0); if (d.solo && [0, 1].some(t => { const n = hum.filter(h => h === t).length; return n < 1 || n > 5; })) return; buf = []; sent = []; skew = null; off = { x: 0, z: 0 }; lastS = null; gacc = 0;
-      newMatch({ mode: 'guest', n: clamp(d.n | 0, 3, 5), minutes: +d.minutes || 3, level: 1, humans: hum, names: d.names.map(Net.cleanName), looks: Array.isArray(d.looks) ? d.looks.slice(0, 10) : [], place: d.place, mini: d.mini, solo: !!d.solo, kits: d.kits.map(i => TEAMS[i] ? i : 0), mine: d.you >= 0 ? [d.you] : [] });
+      newMatch({ mode: 'guest', n: clamp(d.n | 0, 3, 5), minutes: +d.minutes || 3, level: 1, humans: hum, names: d.names.map(Net.cleanName), looks: Array.isArray(d.looks) ? d.looks.slice(0, 10) : [], place: d.place, mini: d.mini, solo: !!d.solo, own: !!d.own, kits: d.kits.map(i => TEAMS[i] ? i : 0), mine: d.you >= 0 ? [d.you] : [] });
       if (['lobby', 'end', 'online', 'cup', 'sides'].includes(screen)) show('play'); if (d.you < 0) banner('', 'Tu regardes ce match', 3);
     } else if (d.k === 'cup') {
       const side = t => clamp(t | 0, -1, 3), num = v => clamp(v | 0, 0, 99);
@@ -789,7 +802,7 @@
     $('endTitle').textContent = mine.length !== 1 || !me ? `Victoire ${kit[w].n}` : me.t === w ? 'Gagné !' : 'Perdu';
     $('endScore').textContent = `${kit[0].n} ${a}, ${kit[1].n} ${b}`;
     $('stats').innerHTML = [['Tirs', S[0].shots, S[1].shots], ['Tirs cadrés', S[0].on, S[1].on], ['Possession', pc(0), pc(1)], ['Passes réussies', ps(0), ps(1)], ['Ballons récupérés', S[0].tackles, S[1].tackles]].map(r => `<b>${r[1]}</b><span>${r[0]}</span><b>${r[2]}</b>`).join('');
-    $('again').hidden = guest; $('again').textContent = cup ? 'Suite du tournoi' : 'Revanche'; $('resides').hidden = guest || !!cup || !(m.solo || (party() && persons().length > 2)); $('toLobby').hidden = guest || !!cup; $('toLobby').textContent = party() ? 'Régler le match' : 'Retour au salon'; $('endWait').textContent = guest ? 'L’hôte lance la suite.' : ''; $('toMenu').textContent = Net.role && !party() ? 'Quitter' : 'Retour au menu';
+    $('again').hidden = guest; $('again').textContent = cup ? 'Suite du tournoi' : 'Revanche'; $('resides').hidden = guest || !!cup || !(m.own || (party() && persons().length > 2)); $('toLobby').hidden = guest || !!cup; $('toLobby').textContent = party() ? 'Régler le match' : 'Retour au salon'; $('endWait').textContent = guest ? 'L’hôte lance la suite.' : ''; $('toMenu').textContent = Net.role && !party() ? 'Quitter' : 'Retour au menu';
     playing = !!cup && Net.role === 'host'; if (Net.role === 'host') lobby(); show('end');
   }
   $('toLobby').onclick = () => { if (party()) return backToSetup(); cup = null; playing = false; demo(); show('lobby'); lobby(); };
@@ -836,11 +849,18 @@
     } else if (replay) {
       const s = m.goalTeam ? -1 : 1; tx = mix(b.x, s * m.L / 2, 0.4); ty = 5.5; tz = m.W / 2 + 7; lx = mix(b.x, s * m.L / 2, 0.1); ly = 1; lz = b.z * 0.6; fov = 24; k = replay.t < 3 ? 1 : 1 - Math.exp(-dt * 6);
     } else {
-      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 1: 23, 2: 24.5, 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : m.solo && mine.length > 1 ? 1.2 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
+      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh; let D = Math.max({ 1: 23, 2: 24.5, 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : m.own && mine.length > 1 ? 1.2 : 1), 14 / (0.536 * asp));
+      const us = m.own && mine.length > 1 ? mine.filter(i => m.ctrl[i]).map(i => v.p[m.ctrl[i].pid]) : [];
+      const hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
       let fx = b.x, hug = null; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
       if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { hug = v.p[feting(c) ? c.pid : m.lastScorer.id]; fx = hug.x; fov = feting(c) ? 25 : 22; }
       const o = hug || b, far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 1.5 + 4 * clamp(fx / (m.L / 2), -1, 1) : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
       if (drill && !hug) { if (!drill.ex.free) lx = clamp(lx + 5, -lim, lim); if (b.z > -6) lz -= Touch.on && !tallView ? 3.8 : 1; } // la cible à l'écran, et le joueur sous la consigne
+      if (us.length && !hug) { // plusieurs personnes sur cet écran, chacune avec son joueur : tout le monde et le ballon restent dans l'image
+        const all = [b, ...us], X = all.map(p => p.x), z0 = Math.min(...all.map(p => p.z)), z1 = Math.max(...all.map(p => p.z)), most = D * 1.9;
+        D = clamp(z1 - z0 + 4, D, most); lx = clamp((Math.min(...X) + Math.max(...X)) / 2, -seen, seen); lz = Math.max(Math.min(lz, z0 - 2 + D * 0.66), z1 + 2 - D * 0.31); // vu de biais, le sol dépasse plus vite en bas qu'en haut
+        D = clamp(Math.max(...all.map(p => (Math.abs(p.x - lx) + 2) / (0.268 * asp) + (p.z - lz) * 0.8)), D, most);
+      }
       const up = Math.max(0, Math.min(hug ? 0 : b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
       tx = lx * 0.94; ty = Z * 0.6; tz = lz + Z * 0.8;
       // Entrée des équipes, célébration, fin du match : la caméra descend pour montrer la tribune

@@ -55,15 +55,16 @@ const Sim = (() => {
   /* humans : l'équipe de chaque humain, par exemple [0] ou [0, 0, 1].
      Seul dans son équipe, on la pilote entière en changeant de joueur. À plusieurs, chacun garde le même
      joueur du début à la fin, l'attaque d'abord et le gardien en dernier ; l'ordinateur joue les autres.
+     own : chacun garde son joueur, même seul dans son équipe ; l'ordinateur joue les autres.
      solo : un joueur par humain et personne d'autre, les équipes peuvent être inégales. Toujours en petites cages. */
-  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false, solo = false, drill = false } = {}) {
-    const size = [0, 1].map(t => solo ? humans.filter(h => h === t).length : n); if (solo) { mini = true; n = Math.max(...size); }
+  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false, solo = false, own = false, drill = false } = {}) {
+    const size = [0, 1].map(t => solo ? humans.filter(h => h === t).length : n); if (solo) { mini = own = true; n = Math.max(...size); }
     const m = {
-      n, solo, size, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...(drill ? DRILL : SIZES[n]), gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
+      n, solo, own, size, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...(drill ? DRILL : SIZES[n]), gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
       phase: 'kickoff', pt: 0, ev: [], lastScorer: null, clock: 0, kickTeam: 0,
       lv: [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level]),
       ctrl: humans.map((t, i) => {
-        const rank = humans.slice(0, i).filter(h => h === t).length, fixed = solo || humans.filter(h => h === t).length > 1;
+        const rank = humans.slice(0, i).filter(h => h === t).length, fixed = own || humans.filter(h => h === t).length > 1;
         const star = solo ? t * size[0] + rank : t * n + (rank < n - 1 ? n - 1 - rank : 0); // le joueur qui porte le personnage de cet humain
         return { t, fixed, star, pid: fixed ? star : -1, prev: {}, charge: null, buf: null, dead: {}, far: 0, skillCd: 0, inp: null };
       }),
