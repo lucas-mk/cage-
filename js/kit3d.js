@@ -5,14 +5,17 @@ const Kit = (() => {
   const HAIR = ['#20150f', '#120d0b', '#6b3a1c', '#17110e', '#c98a3a', '#2a1a12'];
   // Personnage composé par le joueur : que des indices, pour voyager en ligne sans risque
   const LOOK = {
-    sk: SKIN, hs: ['Court', 'Afro', 'Brosse', 'Chignon', 'Crête', 'Long', 'Chauve'],
-    hc: ['#20150f', '#6b3a1c', '#c98a3a', '#f2d16b', '#d8482f', '#e9e9ee', '#ff5fa8', '#39c6ff'],
-    ac: ['Rien', 'Casquette', 'Bandeau', 'Lunettes', 'Couronne', 'Barbe', 'Casque viking'],
-    bt: ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff', '#23212e'],
-    ce: ['Saut', 'Avion', 'Robot', 'Salto', 'En cubes']
+    sk: SKIN, hs: ['Court', 'Afro', 'Brosse', 'Chignon', 'Crête', 'Long', 'Chauve', 'Iroquoise', 'Queue de cheval', 'Couettes', 'Dreadlocks', 'Mulet'],
+    hc: ['#20150f', '#6b3a1c', '#c98a3a', '#f2d16b', '#d8482f', '#e9e9ee', '#ff5fa8', '#39c6ff', '#45c95a', '#8a4fe0'],
+    ac: ['Rien', 'Casquette', 'Bandeau', 'Lunettes', 'Couronne', 'Bonnet de Noël', 'Casque viking', 'Haut-de-forme', 'Cow-boy', 'Casque audio', 'Auréole'],
+    fa: ['Rien', 'Barbe', 'Moustache', 'Peinture', 'Cache-œil', 'Masque'],
+    bd: ['Normal', 'Grand', 'Petit', 'Costaud', 'Grosse tête'],
+    ex: ['Rien', 'Cape', 'Gants', 'Sac à dos', 'Ailes', 'Queue de dino', 'Brassard'],
+    bt: ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff', '#23212e', '#45c95a', '#ffc928'],
+    ce: ['Saut', 'Avion', 'Robot', 'Salto', 'En cubes', 'Toupie', 'Pompes', 'Muscles']
   };
   const cleanLook = o => {
-    const r = {}; o = o && typeof o === 'object' ? o : {};
+    const r = {}; o = o && typeof o === 'object' ? { ...o } : {}; if (o.fa === undefined && +o.ac === 5) { o.ac = 0; o.fa = 1; } // la barbe était un accessoire
     for (const k in LOOK) r[k] = clamp(Math.floor(+o[k]) || 0, 0, LOOK[k].length - 1);
     r.nb = clamp(Math.floor(+o.nb) || 10, 1, 99); return r;
   };
@@ -66,7 +69,7 @@ const Kit = (() => {
     r.hips.rotation.set(0, 0, 0);
     r.hips.position.y = 0.86 + Math.abs(Math.cos(ph)) * run * 0.09 - 0.03 + Math.sin(time * 2.4 + ph) * 0.008;
     r.legs.forEach(l => { const s = Math.sin(ph) * l.s; l.a.rotation.set(-s * run * 1.05, 0, l.s * 0.03); l.b.rotation.x = 0.1 + run * (0.35 + 0.95 * Math.max(0, Math.cos(ph) * l.s)); });
-    r.arms.forEach(l => { const s = -Math.sin(ph) * l.s; l.a.rotation.set(-s * run * 0.95, 0, l.s * (0.16 + run * 0.12)); l.b.rotation.x = -0.35 - run * 0.95; });
+    r.arms.forEach(l => { const s = -Math.sin(ph) * l.s; l.a.rotation.set(-s * run * 0.95, 0, l.s * (0.16 + run * 0.12)); l.b.rotation.set(-0.35 - run * 0.95, 0, 0); });
     const L = r.legs, A = r.arms;
     if (a === 'kick') {
       const k = t < 0.25 ? 0.5 - t * 6 : -1 + ease(clamp((t - 0.25) / 0.75, 0, 1));
@@ -82,6 +85,9 @@ const Kit = (() => {
     else if (a === 'slide') {
       const k = ease(clamp(Math.min(t * 7, (1 - t) * 4), 0, 1));
       r.body.rotation.x = -1.18 * k; r.body.position.y = 0.16 * k; L[1].a.rotation.x = -0.35 * k; L[1].b.rotation.x = 0; L[0].a.rotation.x = -0.6 * k; L[0].b.rotation.x = 1.5 * k; A.forEach(l => l.a.rotation.set(0.9 * k, 0, l.s * 0.9 * k));
+    } else if (a === 'smother') { // gardien couché vers l'avant, bras tendus vers le ballon
+      const k = ease(clamp(Math.min(t * 8, (1 - t) * 4), 0, 1)); r.body.rotation.x = 1.42 * k; r.body.position.y = 0.2 * k; r.head.rotation.x = -0.7 * k; A.forEach(l => { l.a.rotation.set(-2.9 * k, 0, -l.s * 0.12 * k); l.b.rotation.x = -0.1; });
+    } else if (a === 'call') { A[0].a.rotation.set(0, 0, -2.75 + Math.sin(time * 12) * 0.2); A[0].b.rotation.x = 0; // il lève le bras pour demander le ballon
     } else if (a === 'fall') { const k = ease(clamp(Math.min(t * 5, (1 - t) * 4), 0, 1)); r.body.rotation.x = 1.4 * k; r.body.position.y = 0.2 * k; A.forEach(l => l.a.rotation.set(-2.4 * k, 0, l.s * 0.4)); }
     else if (a === 'dive') {
       const k = ease(clamp(Math.min(t * 6, (1 - t) * 5), 0, 1)), side = -v.d * Math.sin(yaw(v.h));
@@ -92,6 +98,9 @@ const Kit = (() => {
       if (v.d === 2) { r.torso.rotation.set(0.5, 0, Math.sin(time * 4) * 0.35); A.forEach(l => { l.a.rotation.set(0, 0, l.s * 1.5); l.b.rotation.x = 0; }); } // avion
       else if (v.d === 3) { const k = clamp(Math.sin((time * 4 + at) * PI / 2) * 5, -1, 1); r.torso.rotation.set(0, k * 0.5, 0); r.head.rotation.y = -k * 0.5; r.hips.position.y -= 0.05; A.forEach(l => { const u = (1 + l.s * k) / 2; l.a.rotation.set(-1.55 * u, 0, l.s * 0.25); l.b.rotation.x = -1.5 * (1 - u); }); } // robot
       else if (v.d === 4) { const k = (v.t * 0.9 + at * 0.03) % 1, f = clamp(k / 0.6, 0, 1); r.body.position.y = Math.sin(f * PI) * 1.3 + f * 0; r.body.rotation.x = -ease(f) * PI * 2; r.body.position.y += (1 - Math.cos(r.body.rotation.x)) * 0.8; r.body.position.z = Math.sin(r.body.rotation.x) * -0.8; } // salto
+      else if (v.d === 6) { r.body.rotation.y = time * 11 + at; r.hips.position.y -= 0.04; A.forEach(l => { l.a.rotation.set(0, 0, l.s * 1.5); l.b.rotation.x = 0; }); L[1].a.rotation.x = -0.9; L[1].b.rotation.x = 1.5; } // toupie
+      else if (v.d === 7) { const k = (1 + Math.sin(time * 7 + at)) / 2; r.body.rotation.x = 1.42; r.body.position.y = 0.16 + k * 0.2; r.head.rotation.x = -0.5; A.forEach(l => { l.a.rotation.set(-1.5 - (1 - k) * 0.5, 0, l.s * 0.35); l.b.rotation.x = -(1 - k) * 1.1; }); } // pompes
+      else if (v.d === 8) { const k = Math.sin(time * 5 + at); r.torso.rotation.set(0, k * 0.35, 0); A.forEach(l => { l.a.rotation.set(0, 0, l.s * 1.55); l.b.rotation.set(0, 0, l.s * (1.5 + k * 0.25)); }); } // muscles
       else { r.body.position.y = Math.abs(Math.sin(q)) * 0.28; A.forEach(l => { l.a.rotation.set(0, 0, l.s * (2.5 + Math.sin(time * 9) * 0.25)); l.b.rotation.x = -0.15; }); }
     }
   }

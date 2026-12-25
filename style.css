@@ -137,6 +137,8 @@ body.touch #sup{left:calc(var(--l) + env(safe-area-inset-left));top:52px;width:2
 /* Mon personnage */
 body[data-screen=perso] #perso{display:flex;flex-direction:column}
 #perso{left:0;top:0;bottom:0;width:min(600px,100%);padding:clamp(14px,3vh,34px) clamp(18px,3vw,40px);gap:clamp(8px,1.5vh,15px);border-width:0 3px 0 0;justify-content:safe center}
+#perso .dots button{width:36px;min-height:36px}#perso .dots{gap:4px}#perso .go{position:sticky;bottom:calc(-1*clamp(14px,3vh,34px));background:var(--bg);padding:10px 0;margin:0;z-index:1}
+#perso .step{min-height:46px;padding:0 0 5px 14px;flex:none}#perso .step:focus{transform:none}#perso .step output{width:200px;font-size:19px}
 #perso h1{font-size:44px}#perso input{min-height:44px;max-width:260px}
 .dots button{width:44px;padding:0;position:relative}.dots i{position:absolute;inset:4px}.dots button[aria-pressed=true]{border-color:var(--ink);border-width:4px;background:none}
 .num strong{min-width:2.2em;text-align:center;align-self:center;font:var(--up) 26px/1 var(--font)}.num button{width:44px;font-size:22px;padding:0}

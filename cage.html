@@ -147,6 +147,8 @@ body.touch #sup{left:calc(var(--l) + env(safe-area-inset-left));top:52px;width:2
 /* Mon personnage */
 body[data-screen=perso] #perso{display:flex;flex-direction:column}
 #perso{left:0;top:0;bottom:0;width:min(600px,100%);padding:clamp(14px,3vh,34px) clamp(18px,3vw,40px);gap:clamp(8px,1.5vh,15px);border-width:0 3px 0 0;justify-content:safe center}
+#perso .dots button{width:36px;min-height:36px}#perso .dots{gap:4px}#perso .go{position:sticky;bottom:calc(-1*clamp(14px,3vh,34px));background:var(--bg);padding:10px 0;margin:0;z-index:1}
+#perso .step{min-height:46px;padding:0 0 5px 14px;flex:none}#perso .step:focus{transform:none}#perso .step output{width:200px;font-size:19px}
 #perso h1{font-size:44px}#perso input{min-height:44px;max-width:260px}
 .dots button{width:44px;padding:0;position:relative}.dots i{position:absolute;inset:4px}.dots button[aria-pressed=true]{border-color:var(--ink);border-width:4px;background:none}
 .num strong{min-width:2.2em;text-align:center;align-self:center;font:var(--up) 26px/1 var(--font)}.num button{width:44px;font-size:22px;padding:0}
@@ -374,11 +376,14 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
   <div class="row"><h2><label for="cname">Nom</label></h2><input id="cname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Joueur"></div>
   <div class="row"><h2>Numéro</h2><div class="opts num"><button id="nbLess" aria-label="Numéro précédent">−</button><strong id="nbVal"></strong><button id="nbMore" aria-label="Numéro suivant">+</button></div></div>
   <div class="row"><h2>Peau</h2><div class="opts dots" id="c-sk"></div></div>
-  <div class="row"><h2>Coiffure</h2><div class="opts" id="c-hs"></div></div>
+  <div id="c-hs"></div>
   <div class="row"><h2>Cheveux</h2><div class="opts dots" id="c-hc"></div></div>
-  <div class="row"><h2>Accessoire</h2><div class="opts" id="c-ac"></div></div>
+  <div id="c-ac"></div>
+  <div id="c-fa"></div>
+  <div id="c-ex"></div>
+  <div id="c-bd"></div>
   <div class="row"><h2>Chaussures</h2><div class="opts dots" id="c-bt"></div></div>
-  <div class="row"><h2>Célébration</h2><div class="opts" id="c-ce"></div></div>
+  <div id="c-ce"></div>
   <div class="go"><button class="play" id="closePerso">C’est moi</button><button id="dice">Au hasard</button></div>
 </section>
 
@@ -397,7 +402,7 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 20:42</p>
+  <p id="version">Version du 25 décembre à 20:54</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -1062,10 +1067,10 @@ const Sim = (() => {
     } else if (kind === 'over') {
       // Profondeur lobée : le ballon retombe dans la course du partenaire, par-dessus la défense
       const lead = 3.5 + pow * 5, dx = Math.max(q.x * s, Math.min(q.x * s + lead, m.L / 2 - 4)) - q.x * s;
-      tx += s * dx; tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 2;
+      tx += s * dx; tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 2; q.to = null;
       T = Math.max(0.55 + hyp(tx - b.x, tz - b.z) * 0.019, dx / 11) * Math.pow(15 / m.world.g, 0.25);
     } else {
-      if (kind === 'thru') { const lead = 3.5 + pow * 4.7; tx += s * lead; if (tx * s > m.L / 2 - 4) tx = s * Math.max(m.L / 2 - 4, q.x * s); tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 1.6; }
+      if (kind === 'thru') { const lead = 3.5 + pow * 4.7; tx += s * lead; if (tx * s > m.L / 2 - 4) tx = s * Math.max(m.L / 2 - 4, q.x * s); tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 1.6; q.to = null; }
       T = d0 / (groundSpeed(d0) * 0.8);
       if (kind !== 'thru') { tx += q.vx * T * 0.75; tz += q.vz * T * 0.75; }
     }
@@ -1128,7 +1133,7 @@ const Sim = (() => {
     }
     if (q) {
       passTo(m, p, q, over ? 'over' : cmd.k, cmd.pow, cmd.mod === 'fin', spot, cmd.ov);
-      if (cmd.mod === 'chip' && !over) p.run = 2.2; // une-deux : le passeur part vers l'avant
+      if (cmd.mod === 'chip' && !over) { p.run = 2.2; p.to = null; } // une-deux : le passeur part vers l'avant
     } else {
       const b = m.ball; release(m, p); act(p, 'kick', 0.32);
       const v = 9 + cmd.pow * 12; b.vx = aim.x * v; b.vz = aim.z * v; b.vy = lob || over ? 8 + cmd.pow * 7 : 0.4;
@@ -1171,6 +1176,7 @@ const Sim = (() => {
   }
   function tackle(m, p, slide, aim, rough) { // rough : l'ordinateur vise un joueur sans ballon
     if (p.act) return;
+    if (p.gk && inBox(m, p) && hyp(m.ball.x - p.x, m.ball.z - p.z) < 3.5) { smother(m, p); return; } // près de sa cage, le gardien y va avec les mains
     const b = m.ball, a = Math.atan2(b.z - p.z, b.x - p.x), d = hyp(b.x - p.x, b.z - p.z);
     // Ballon de l'autre côté : le tacle suit le stick, pour casser le panneau voulu
     let h = apart(m, p) ? (aim ? Math.atan2(aim.z, aim.x) : a) : d < 4.5 ? a : p.h, v = slide ? 12.5 : clamp(d * 5, 3, 9);
@@ -1252,7 +1258,7 @@ const Sim = (() => {
       if (k === 'sw') {
         if (edge && mine && b.owner && !c.fixed) {
           const f = field(m, team).filter(q => q !== b.owner && !ctlOf(m, q)).sort((u, v) => (v.x - u.x) * dirOf(team))[0];
-          if (f) { f.run = 2.4; m.ev.push({ k: 'call' }); }
+          if (f) { f.run = 2.4; f.to = null; m.ev.push({ k: 'call' }); }
         }
         continue;
       }
@@ -1262,7 +1268,7 @@ const Sim = (() => {
         if (edge && k === 'shoot' && foe(m, p, false, aim)) { tackle(m, p, false, aim); c.dead[k] = true; }
         if (edge && k !== 'shoot') {
           c.dead[k] = true; m.ev.push({ k: 'ask', id: p.id, s: k === 'thru' ? 'En profondeur !' : 'Passe !' });
-          if (k === 'thru') p.run = 1.6;
+          if (k === 'thru') { p.run = 1.6; p.to = null; }
           if (!ctlOf(m, b.owner) && !b.owner.act) { passTo(m, b.owner, p, k, k === 'thru' ? 0.7 : 0.3); break; }
         }
         continue;
@@ -1403,6 +1409,18 @@ const Sim = (() => {
       tackle(m, p, slide, aim, true); m.mood[t] = 60 / lv.mean * rnd(0.4, 1.3); return;
     }
   }
+  // Appel de balle : en profondeur, en diagonale, sur l'aile ou en appui. Le coéquipier choisit surtout le plus libre
+  function call(m, p, opp) {
+    const b = m.ball, s = dirOf(p.team), wide = m.W / 2 - 2.5, zs = Math.sign(p.z - b.z) || 1, end = x => clamp(x * s, -m.L / 2 + 5, m.L / 2 - 4.5) * s;
+    const to = [
+      { x: end(p.x + s * 13), z: p.z * 0.75 },
+      { x: end(p.x + s * 11), z: clamp(p.z - Math.sign(p.z || zs) * 9, -wide, wide) },
+      { x: end(b.x + s * 9), z: (Math.sign(p.z) || zs) * wide },
+      { x: end(b.x + s * 5), z: clamp(b.z + zs * 5.5, -wide, wide) }
+    ];
+    let best = to[0], bs = -1e9; for (const q of to) { const d = hyp(q.x - p.x, q.z - p.z); if (d < 3) continue; const sc = Math.min(6, near(opp, q.x, q.z).d) + rnd(0, 5); if (sc > bs) { bs = sc; best = q; } }
+    p.to = best; p.run = clamp(hyp(best.x - p.x, best.z - p.z) / 8.5 + 0.3, 1, 2.2);
+  }
   function teamAI(m, t, dt) {
     const b = m.ball, s = dirOf(t), cs = ctlsOf(m, t), mine = new Set(cs.map(c => c.pid)), solo = cs.length === 1 && !cs[0].fixed, lv = m.lv[t];
     const f = field(m, t), opp = field(m, 1 - t), own = b.owner;
@@ -1424,14 +1442,17 @@ const Sim = (() => {
       rest.push(p);
     }
     if (poss) {
-      if (own && !own.gk && rest.length && Math.random() < dt * (cs.length ? 0.55 : 0.2)) { const r = rest.filter(p => p.run <= 0 && !gone(p) && (p.x - b.x) * s > -6); if (r.length) r[Math.floor(Math.random() * r.length)].run = 1.7; }
+      if (own && !own.gk && rest.length && rest.filter(p => p.run > 0).length < (m.f > 3 ? 2 : 1) && Math.random() < dt * (cs.length ? 1.1 : 0.35)) {
+        const r = rest.filter(p => p.run <= 0 && !gone(p) && !p.act && (p.x - b.x) * s > -7);
+        if (r.length) call(m, r[Math.floor(Math.random() * r.length)], opp);
+      }
       for (const p of rest) {
         const q = SHAPES[m.f][p.slot], bz = b.z;
         let tx = b.x + s * q.d * 1.2, w = q.w;
         if (m.f === 2 && Math.sign(bz) === Math.sign(w) && Math.abs(bz) > 2) w = -w;
         let tz = w * m.W + Math.sin(m.clock * 0.5 + p.seed) * 2 + (q.w === 0 ? -bz * 0.2 : 0);
         tx = clamp(tx * s, -m.L / 2 + 6, m.L / 2 - 4) * s;
-        if (p.run > 0) { tx = s * (m.L / 2 - 4.5); tz = p.z * 0.75; }
+        if (p.run > 0) { if (p.to && hyp(p.to.x - p.x, p.to.z - p.z) < 1) { p.to = null; p.run = 0; } tx = p.to ? p.to.x : s * (m.L / 2 - 4.5); tz = p.to ? p.to.z : p.z * 0.75; }
         const o = near(opp, tx, tz); if (o.d < 2.2) { tx += (tx - o.p.x) * 0.7; tz += (tz - o.p.z) * 0.9; }
         const db = hyp(tx - b.x, tz - b.z); if (db < 4) { tz += (tz >= b.z ? 1 : -1) * (4.5 - db); }
         go(m, p, tx, tz, p.run > 0 || hyp(tx - p.x, tz - p.z) > 6);
@@ -1460,6 +1481,12 @@ const Sim = (() => {
     rough(m, t, dt); goalie(m, t, dt, poss);
   }
 
+  // Le gardien plonge mains en avant dans les pieds de l'attaquant : ballon capté, ou il reste au sol si l'attaquant l'évite
+  const inBox = (m, p) => Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6 && Math.abs(p.z) < m.gw / 2 + 4.5;
+  function smother(m, p) {
+    const b = m.ball, k = b.owner || b, x = b.x + k.vx * 0.13 - p.x, z = b.z + k.vz * 0.13 - p.z, d = hyp(x, z) || 1, v = clamp(d * 4.6, 5, 9.5);
+    p.h = Math.atan2(z, x); act(p, 'smother', 0.85, { vx: x / d * v, vz: z / d * v, hit: false }); m.ev.push({ k: 'slide' });
+  }
   function goalie(m, t, dt, poss) {
     const b = m.ball, s = dirOf(t), p = keeper(m, t), c = p && ctlOf(m, p), lv = m.lv[t], gx = -s * m.L / 2;
     if (!p || p.out || p.still) return;
@@ -1484,12 +1511,17 @@ const Sim = (() => {
     const home = reg(m, b.x, b.z) < 0;
     if (home && !(c && c.fixed) && !b.owner && !sh && db < area + 1.5 && b.y < 2) {
       const i = intercept(m, p), mine = hyp(i.x - p.x, i.z - p.z), o = near(field(m, 1 - t), i.x, i.z).d;
-      if (mine < o + 0.5) { go(m, p, i.x, i.z, true); return; }
+      const d = hyp(b.x - p.x, b.z - p.z);
+      if (mine < o + 0.5) { if (o < 2 && d < 2 && b.y < 0.8 && inBox(m, p) && Math.random() < 8 * dt) smother(m, p); else go(m, p, i.x, i.z, true); return; }
     }
     if (c && c.fixed) return; // gardien humain : placement au stick, plongeons assistés
     const o = b.owner, defs = field(m, t).filter(q => (q.x - b.x) * s < 0 && Math.abs(q.z - b.z) < 5).length;
-    const rush = (ctlsOf(m, t).some(q => q.rush) && db < m.L * 0.45) || (o && o.team !== t && db < 8.5 && defs === 0);
-    if (rush && home && !poss) { go(m, p, b.x, b.z, true); if (hyp(p.x - b.x, p.z - b.z) < 1.5 && Math.random() < 6 * dt) tackle(m, p, false); return; }
+    const rush = (ctlsOf(m, t).some(q => q.rush) && db < m.L * 0.45) || (o && o.team !== t && (db < 6 || (db < 9.5 && defs === 0)));
+    if (rush && home && !poss) { const d = hyp(p.x - b.x, p.z - b.z), u = o || b; go(m, p, b.x + u.vx * 0.2, b.z + u.vz * 0.2, true);
+      if (o && d < 2.6 && inBox(m, p)) { if (Math.random() < lv.gk * (o.act ? 14 : 6) * dt) smother(m, p); } // un geste le fait plonger trop tôt
+      else if (d < 1.5 && !inBox(m, p) && Math.random() < 6 * dt) tackle(m, p, false);
+      return;
+    }
     const out = clamp(db * 0.16, 0.5, 2.8), l = db || 1;
     go(m, p, gx + (b.x - gx) / l * out, clamp(b.z / l * out, -m.gw / 2 + 0.4, m.gw / 2 - 0.4), false);
   }
@@ -1503,7 +1535,8 @@ const Sim = (() => {
       a.t += dt;
       const k = a.t / a.dur;
       if ((a.k === 'slide' || a.k === 'tackle') && (p.soil = (p.soil || 0) + hyp(p.vx, p.vz) * dt) > 0.8) { p.soil = 0; soil(m, p.x, p.z); }
-      if (a.k === 'slide') { const v = Math.max(0, 1 - k * 1.05); p.vx = a.vx * v; p.vz = a.vz * v; }
+      if (a.k === 'smother') { const v = Math.max(0, 1 - k * 1.5); p.vx = a.vx * v; p.vz = a.vz * v; }
+      else if (a.k === 'slide') { const v = Math.max(0, 1 - k * 1.05); p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'tackle') { const v = k < 0.55 ? 1 : 0.15; p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'boom') { const v = Math.max(0, 1 - k * 4); p.vx = a.vx * v; p.vz = a.vz * v; }
       else if (a.k === 'fall') { p.vx = a.vx * (1 - k); p.vz = a.vz * (1 - k); }
@@ -1550,6 +1583,15 @@ const Sim = (() => {
 
   function contact(m, dt) {
     const b = m.ball, own = b.owner;
+    // Gardien couché dans les pieds : le ballon finit dans ses mains
+    if (own && !(b.hold > 0)) for (const p of m.players) {
+      const a = p.act; if (!a || a.k !== 'smother' || a.hit || own.team === p.team || a.t / a.dur > 0.5) continue;
+      if (hyp(p.x + Math.cos(p.h) * 0.6 - b.x, p.z + Math.sin(p.h) * 0.6 - b.z) > 0.85 || b.y > 1) continue;
+      a.hit = true; const long = a.dur; a.dur = 1.3; /* battu, il reste au sol */ if (own.safe > 0 || own.act && ['spin', 'cut', 'drag', 'feint'].includes(own.act.k)) continue; // un geste au bon moment l'élimine
+      if (Math.random() > m.lv[p.team].gk * 0.9) continue;
+      a.dur = long; const o = own; o.noBall = 0.9; act(o, 'fall', 0.7, { vx: o.vx * 0.6, vz: o.vz * 0.6 });
+      m.stats[p.team].tackles++; gain(m, p.team, 0.1); b.last = o; take(m, p); b.hold = 0.01; m.ev.push({ k: 'save' }); return;
+    }
     // Tacle sur un adversaire sans ballon : glissé, il éclate en cubes ; debout, il trébuche
     for (const p of m.players) {
       const a = p.act; if (!a || (a.k !== 'tackle' && a.k !== 'slide') || a.foe || a.t / a.dur > 0.75 || !(a.rough || ctlOf(m, p))) continue;
@@ -1599,7 +1641,7 @@ const Sim = (() => {
       const home = p.gk && Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6;
       if (p.gk && !home && b.shot && b.shot.by.team !== p.team) continue;
       if (home) {
-        const reach = a && a.k === 'dive' ? 1.12 : 0.82;
+        const reach = a && a.k === 'dive' ? 1.12 : a && a.k === 'smother' ? 1.05 : 0.82;
         const dy = a && a.k === 'dive' ? Math.abs(b.y - 0.35 - p.y) : 0;
         if (d > reach || b.y > 2.35 || dy > 1.05) continue;
         const sh = b.shot;
@@ -1615,7 +1657,7 @@ const Sim = (() => {
             return;
           }
         }
-        take(m, p); b.hold = 0.01; p.act = a && a.k === 'dive' ? a : null; return;
+        take(m, p); b.hold = 0.01; p.act = a && (a.k === 'dive' || a.k === 'smother') ? a : null; return;
       }
       if (b.y > 2.25 || d > (b.target === p ? 0.95 : 0.74)) continue;
       if (b.shot && b.shot.by.team === p.team && b.shot.t < 0.4) continue;
@@ -1670,7 +1712,7 @@ const Sim = (() => {
     if (!p.act && m.pt > 0.3) {
       if (edge('shoot')) { const run = hyp(p.vx, p.vz) > 5; act(p, run ? 'flip' : 'jump', run ? 0.8 : 0.6, { top: run ? 0.7 : 1 }); p.dance = 0; } // lancé, le saut devient un salto
       else if (edge('lob')) { if (mag > 0.25) p.h = Math.atan2(inp.mz, inp.mx); act(p, 'slide', 0.85, { vx: Math.cos(p.h) * 11.5, vz: Math.sin(p.h) * 11.5, hit: true }); m.ev.push({ k: 'slide' }); p.dance = 0; }
-      else if (edge('thru')) { p.dance = p.dance ? p.dance % 5 + 1 : m.celes[p.id] || 1; p.since = m.pt; }
+      else if (edge('thru')) { p.dance = p.dance ? p.dance % 8 + 1 : m.celes[p.id] || 1; p.since = m.pt; }
     }
     if (edge('pass') && m.pt > 1) m.party = 0;
     c.charge = c.buf = null; c.prev = { ...inp };
@@ -1763,7 +1805,7 @@ const Sim = (() => {
       b: { x: b.x, y: b.y, z: b.z, f: b.shot && b.shot.sup ? 1 : !b.owner && hyp(b.vx, b.vz) > 19 ? 2 : 0 },
       p: m.players.map(p => ({
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
-        a: p.out ? null : p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
+        a: p.out ? null : p.act ? p.act.k : p.run > 0 && m.phase === 'play' && b.owner && b.owner !== p && b.owner.team === p.team && !p.gk ? 'call' : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
         t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - (p.since || 0.5)) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : p.dance || m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
       })),
       s: m.crew.map(w => ({ x: w.x, y: w.y, z: w.z, h: w.h, v: hyp(w.vx, w.vz), ph: w.ph, a: w.act ? w.act.k : w.st === 'flee' ? 'panic' : w.st === 'work' && w.sweep ? 'sweep' : null, t: w.act ? w.act.t / w.act.dur : 0, d: w.act ? w.act.d || 1 : 1 })),
@@ -1893,14 +1935,17 @@ const Kit = (() => {
   const HAIR = ['#20150f', '#120d0b', '#6b3a1c', '#17110e', '#c98a3a', '#2a1a12'];
   // Personnage composé par le joueur : que des indices, pour voyager en ligne sans risque
   const LOOK = {
-    sk: SKIN, hs: ['Court', 'Afro', 'Brosse', 'Chignon', 'Crête', 'Long', 'Chauve'],
-    hc: ['#20150f', '#6b3a1c', '#c98a3a', '#f2d16b', '#d8482f', '#e9e9ee', '#ff5fa8', '#39c6ff'],
-    ac: ['Rien', 'Casquette', 'Bandeau', 'Lunettes', 'Couronne', 'Barbe', 'Casque viking'],
-    bt: ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff', '#23212e'],
-    ce: ['Saut', 'Avion', 'Robot', 'Salto', 'En cubes']
+    sk: SKIN, hs: ['Court', 'Afro', 'Brosse', 'Chignon', 'Crête', 'Long', 'Chauve', 'Iroquoise', 'Queue de cheval', 'Couettes', 'Dreadlocks', 'Mulet'],
+    hc: ['#20150f', '#6b3a1c', '#c98a3a', '#f2d16b', '#d8482f', '#e9e9ee', '#ff5fa8', '#39c6ff', '#45c95a', '#8a4fe0'],
+    ac: ['Rien', 'Casquette', 'Bandeau', 'Lunettes', 'Couronne', 'Bonnet de Noël', 'Casque viking', 'Haut-de-forme', 'Cow-boy', 'Casque audio', 'Auréole'],
+    fa: ['Rien', 'Barbe', 'Moustache', 'Peinture', 'Cache-œil', 'Masque'],
+    bd: ['Normal', 'Grand', 'Petit', 'Costaud', 'Grosse tête'],
+    ex: ['Rien', 'Cape', 'Gants', 'Sac à dos', 'Ailes', 'Queue de dino', 'Brassard'],
+    bt: ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff', '#23212e', '#45c95a', '#ffc928'],
+    ce: ['Saut', 'Avion', 'Robot', 'Salto', 'En cubes', 'Toupie', 'Pompes', 'Muscles']
   };
   const cleanLook = o => {
-    const r = {}; o = o && typeof o === 'object' ? o : {};
+    const r = {}; o = o && typeof o === 'object' ? { ...o } : {}; if (o.fa === undefined && +o.ac === 5) { o.ac = 0; o.fa = 1; } // la barbe était un accessoire
     for (const k in LOOK) r[k] = clamp(Math.floor(+o[k]) || 0, 0, LOOK[k].length - 1);
     r.nb = clamp(Math.floor(+o.nb) || 10, 1, 99); return r;
   };
@@ -1954,7 +1999,7 @@ const Kit = (() => {
     r.hips.rotation.set(0, 0, 0);
     r.hips.position.y = 0.86 + Math.abs(Math.cos(ph)) * run * 0.09 - 0.03 + Math.sin(time * 2.4 + ph) * 0.008;
     r.legs.forEach(l => { const s = Math.sin(ph) * l.s; l.a.rotation.set(-s * run * 1.05, 0, l.s * 0.03); l.b.rotation.x = 0.1 + run * (0.35 + 0.95 * Math.max(0, Math.cos(ph) * l.s)); });
-    r.arms.forEach(l => { const s = -Math.sin(ph) * l.s; l.a.rotation.set(-s * run * 0.95, 0, l.s * (0.16 + run * 0.12)); l.b.rotation.x = -0.35 - run * 0.95; });
+    r.arms.forEach(l => { const s = -Math.sin(ph) * l.s; l.a.rotation.set(-s * run * 0.95, 0, l.s * (0.16 + run * 0.12)); l.b.rotation.set(-0.35 - run * 0.95, 0, 0); });
     const L = r.legs, A = r.arms;
     if (a === 'kick') {
       const k = t < 0.25 ? 0.5 - t * 6 : -1 + ease(clamp((t - 0.25) / 0.75, 0, 1));
@@ -1970,6 +2015,9 @@ const Kit = (() => {
     else if (a === 'slide') {
       const k = ease(clamp(Math.min(t * 7, (1 - t) * 4), 0, 1));
       r.body.rotation.x = -1.18 * k; r.body.position.y = 0.16 * k; L[1].a.rotation.x = -0.35 * k; L[1].b.rotation.x = 0; L[0].a.rotation.x = -0.6 * k; L[0].b.rotation.x = 1.5 * k; A.forEach(l => l.a.rotation.set(0.9 * k, 0, l.s * 0.9 * k));
+    } else if (a === 'smother') { // gardien couché vers l'avant, bras tendus vers le ballon
+      const k = ease(clamp(Math.min(t * 8, (1 - t) * 4), 0, 1)); r.body.rotation.x = 1.42 * k; r.body.position.y = 0.2 * k; r.head.rotation.x = -0.7 * k; A.forEach(l => { l.a.rotation.set(-2.9 * k, 0, -l.s * 0.12 * k); l.b.rotation.x = -0.1; });
+    } else if (a === 'call') { A[0].a.rotation.set(0, 0, -2.75 + Math.sin(time * 12) * 0.2); A[0].b.rotation.x = 0; // il lève le bras pour demander le ballon
     } else if (a === 'fall') { const k = ease(clamp(Math.min(t * 5, (1 - t) * 4), 0, 1)); r.body.rotation.x = 1.4 * k; r.body.position.y = 0.2 * k; A.forEach(l => l.a.rotation.set(-2.4 * k, 0, l.s * 0.4)); }
     else if (a === 'dive') {
       const k = ease(clamp(Math.min(t * 6, (1 - t) * 5), 0, 1)), side = -v.d * Math.sin(yaw(v.h));
@@ -1980,6 +2028,9 @@ const Kit = (() => {
       if (v.d === 2) { r.torso.rotation.set(0.5, 0, Math.sin(time * 4) * 0.35); A.forEach(l => { l.a.rotation.set(0, 0, l.s * 1.5); l.b.rotation.x = 0; }); } // avion
       else if (v.d === 3) { const k = clamp(Math.sin((time * 4 + at) * PI / 2) * 5, -1, 1); r.torso.rotation.set(0, k * 0.5, 0); r.head.rotation.y = -k * 0.5; r.hips.position.y -= 0.05; A.forEach(l => { const u = (1 + l.s * k) / 2; l.a.rotation.set(-1.55 * u, 0, l.s * 0.25); l.b.rotation.x = -1.5 * (1 - u); }); } // robot
       else if (v.d === 4) { const k = (v.t * 0.9 + at * 0.03) % 1, f = clamp(k / 0.6, 0, 1); r.body.position.y = Math.sin(f * PI) * 1.3 + f * 0; r.body.rotation.x = -ease(f) * PI * 2; r.body.position.y += (1 - Math.cos(r.body.rotation.x)) * 0.8; r.body.position.z = Math.sin(r.body.rotation.x) * -0.8; } // salto
+      else if (v.d === 6) { r.body.rotation.y = time * 11 + at; r.hips.position.y -= 0.04; A.forEach(l => { l.a.rotation.set(0, 0, l.s * 1.5); l.b.rotation.x = 0; }); L[1].a.rotation.x = -0.9; L[1].b.rotation.x = 1.5; } // toupie
+      else if (v.d === 7) { const k = (1 + Math.sin(time * 7 + at)) / 2; r.body.rotation.x = 1.42; r.body.position.y = 0.16 + k * 0.2; r.head.rotation.x = -0.5; A.forEach(l => { l.a.rotation.set(-1.5 - (1 - k) * 0.5, 0, l.s * 0.35); l.b.rotation.x = -(1 - k) * 1.1; }); } // pompes
+      else if (v.d === 8) { const k = Math.sin(time * 5 + at); r.torso.rotation.set(0, k * 0.35, 0); A.forEach(l => { l.a.rotation.set(0, 0, l.s * 1.55); l.b.rotation.set(0, 0, l.s * (1.5 + k * 0.25)); }); } // muscles
       else { r.body.position.y = Math.abs(Math.sin(q)) * 0.28; A.forEach(l => { l.a.rotation.set(0, 0, l.s * (2.5 + Math.sin(time * 9) * 0.25)); l.b.rotation.x = -0.15; }); }
     }
   }
@@ -2304,18 +2355,39 @@ const Voxel = (() => {
       const ds = String(num), w = ds.length * 4 - 1; [...ds].forEach((d, k) => DIG[d].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row & (4 >> x)) { const X = 3 + Math.floor(w / 2) - (k * 4 + x); if (X >= 0 && X < 7) tv.set(X, 6 - y, 0, c.b); } })); tv.set(4, 5, 3, c.b).set(5, 5, 3, c.b);
       add(torso, tv, -3.5, 0.2, -2);
       const h = new Vox().fill(1, 0, 1, 3, 1, 3, sk).fill(-1, 1, -1, 7, 6, 7, sk); h.set(1, 4, 5, K).set(3, 4, 5, K).set(1, 3, 5, K).set(3, 3, 5, K).set(2, 1, 5, '#b5655a').set(2, 3, 6, sk).set(-2, 3, 2, sk).set(6, 3, 2, sk);
-      const k = look ? [-1, 0, 1, 2, 4, 5, 6][look.hs] : (i + team) % 5, ac = look ? look.ac : 0; if (k !== 6) h.fill(-1, 6, -1, 7, 2, 7, hr).fill(-1, 2, -1, 7, 4, 2, hr);
+      const fa = look ? look.fa | 0 : 0, ex = look ? look.ex | 0 : 0, bd = look ? look.bd | 0 : 0, k = look ? [-1, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11][look.hs] : (i + team) % 5, ac = look ? look.ac : 0; if (k !== 6) h.fill(-1, 6, -1, 7, 2, 7, hr).fill(-1, 2, -1, 7, 4, 2, hr);
       if (k === 0) h.fill(-2, 5, -2, 9, 5, 7, (x, y, z) => (x === 0 || x === 8) && (y === 4 || z === 0) ? null : hr); if (k === 1) h.fill(-1, 8, -1, 7, 2, 7, hr); if (k === 2) h.fill(1, 8, 0, 3, 3, 3, hr); if (k === 3) h.fill(-1, 6, -1, 7, 2, 7, bt).fill(-1, 6, 6, 7, 1, 2, bt); if (k === 4) h.fill(2, 8, -1, 1, 2, 7, hr);
       if (k === 5) h.fill(-2, -1, -2, 9, 8, 3, hr).fill(-2, 3, 1, 1, 4, 3, hr).fill(6, 3, 1, 1, 4, 3, hr);
       if (ac === 1) h.fill(-2, 6, -2, 9, 3, 8, bt).fill(-1, 6, 6, 7, 1, 3, bt); if (ac === 2) h.fill(-2, 5, -2, 9, 1, 9, (x, y, z) => x % 8 && z % 8 ? null : bt);
       if (ac === 3) h.fill(-1, 4, 6, 7, 1, 1, K).fill(0, 3, 6, 2, 1, 1, '#2b4f9e').fill(3, 3, 6, 2, 1, 1, '#2b4f9e');
       if (ac === 4) h.fill(-1, 8, -1, 7, 3, 7, (x, y, z) => (x % 6 && z % 6) || (y === 2 && (x + z) % 2) ? null : (y === 1 && (x + z) % 4 === 2 ? '#ff4d43' : '#ffc928'));
-      if (ac === 5) h.fill(-1, 0, 5, 7, 3, 2, (x, y) => x === 3 && y === 1 ? '#b5655a' : (x % 6 === 0 && !y) ? null : k === 6 ? '#4a2c1a' : hr);
+      const hat = [1, 5, 6, 7, 8].includes(ac), top = hat ? 5 : 8; // sous un chapeau, la coiffure ne dépasse pas
+      if (k === 7 && !hat) h.fill(2, 8, -2, 1, 5, 9, (x, y, z) => y > 3 && (z < 1 || z > 7) ? null : hr);
+      if (k === 8) h.fill(1, 4, -4, 3, 3, 3, hr).fill(1, 0, -5, 3, 5, 2, hr).fill(1, 5, -2, 3, 1, 1, bt);
+      if (k === 9) for (const q of [-4, 6]) h.fill(q, 1, 0, 3, 5, 3, hr).fill(q, 5, 0, 3, 1, 3, bt);
+      if (k === 10) h.fill(-2, -1, -2, 9, top, 7, (x, y, z) => (x === 0 || x === 8 || z === 0) && (x + z) % 2 === 0 ? hr : null);
+      if (k === 11) h.fill(-1, -2, -2, 7, 8, 2, hr).fill(0, -3, -2, 5, 1, 2, hr);
+      const fc = k === 6 ? '#4a2c1a' : hr;
+      if (fa === 1) h.fill(-1, 0, 5, 7, 3, 2, (x, y) => x === 3 && y === 1 ? '#b5655a' : (x % 6 === 0 && !y) ? null : fc);
+      if (fa === 2) h.fill(0, 2, 6, 5, 1, 1, fc).set(-1, 1, 6, fc).set(5, 1, 6, fc);
+      if (fa === 3) for (const q of [-1, 4]) h.fill(q, 2, 5, 2, 1, 1, bt).fill(q, 1, 5, 2, 1, 1, '#ffffff');
+      if (fa === 4) h.fill(3, 3, 6, 2, 2, 1, K).fill(-1, 5, 6, 7, 1, 1, K);
+      if (fa === 5) h.fill(-1, 3, 6, 7, 2, 1, (x, y) => (x === 2 || x === 4) && !y ? '#ffffff' : bt).fill(-2, 4, -2, 1, 1, 8, bt).fill(6, 4, -2, 1, 1, 8, bt);
+      if (ac === 5) h.fill(-2, 5, -2, 9, 2, 9, '#ffffff').fill(-1, 7, -1, 7, 2, 7, '#e0322b').fill(0, 9, 0, 5, 1, 4, '#e0322b').fill(1, 10, -1, 3, 1, 3, '#e0322b').fill(1, 8, -4, 2, 2, 3, '#e0322b').fill(1, 6, -5, 2, 2, 2, '#ffffff');
+      if (ac === 7) h.fill(-3, 7, -3, 11, 1, 11, K).fill(-1, 8, -1, 7, 6, 7, (x, y) => y === 0 ? bt : K);
+      if (ac === 8) h.fill(-4, 7, -3, 13, 1, 11, '#8a5a36').set(-4, 8, 2, '#8a5a36').set(8, 8, 2, '#8a5a36').fill(-1, 8, -1, 7, 3, 7, (x, y) => y === 0 ? bt : '#a06a40');
+      if (ac === 9) { h.fill(-2, 8, 1, 9, 1, 2, K); for (const q of [-3, 6]) h.fill(q, 2, 0, 2, 4, 4, bt); for (const q of [-2, 6]) h.fill(q, 5, 1, 1, 4, 2, K); }
+      if (ac === 10) h.fill(-1, 11, -1, 7, 1, 7, (x, y, z) => (x % 6 && z % 6) || (x % 6 === 0 && z % 6 === 0) ? null : '#ffe36b');
       if (ac === 6) { h.fill(-2, 6, -2, 9, 3, 9, (x, y, z) => y === 0 ? '#c8892f' : y === 2 && (x % 8 === 0 || z % 8 === 0) ? null : '#aab4c6'); for (const q of [-1, 1]) { const e = q < 0 ? -3 : 7; h.set(e, 7, 2, '#fff6e0').set(e + q, 8, 2, '#fff6e0').set(e + q, 9, 2, '#fff6e0').set(e + q, 10, 2, '#fff6e0'); } }
-      add(head, h, -2.5, 0, -2.5); head.scale.setScalar(0.95);
+      add(head, h, -2.5, 0, -2.5); head.scale.setScalar(bd === 4 ? 1.35 : bd === 2 ? 1.08 : 0.95); if (bd) g0.scale.set(...[[1, 1, 1], [1.04, 1.16, 1.04], [0.9, 0.78, 0.9], [1.28, 1.02, 1.22], [1, 1, 1]][bd]);
       const limb = (p, x, y, v1, y1, l, v2, ox) => { const a = grp(p, x, y, 0); add(a, v1, -1.5, y1, -1.5); const b = grp(a, 0, -l, 0); add(b, v2, ox === undefined ? -1.5 : ox, 0, -1.5); return [a, b]; };
-      const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? shirt(y) : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, sk)); return { a, b, s }; });
+      const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? shirt(y) : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => ex === 2 && y < 3 ? bt : sk)); if (ex === 2) add(b, new Vox().fill(0, -6, -1, 4, 3, 4, bt), -2, 0, -1.5); if (ex === 6 && s < 0) add(a, new Vox().fill(0, 0, 0, 4, 2, 4, '#ffd046'), -2, -1.6, -2); return { a, b, s }; });
       const legs = [-1, 1].map(s => { const [a, b] = limb(hips, s * 0.145, -0.05, new Vox().fill(0, 0, 0, 3, 5, 3, (x, y) => y > 1 ? c.b : sk), -4.4, 0.33, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => y === 4 ? c.b : c.a).fill(0, -6, 0, 3, 2, 5, (x, y, z) => z > 2 && y ? null : bt)); return { a, b, s }; });
+      let cape = null;
+      if (ex === 1) { cape = grp(torso, 0, 0.6, -0.2); add(cape, new Vox().fill(0, -13, 0, 8, 13, 1, (x, y) => y === 0 && x % 3 === 1 ? null : y > 11 ? '#ffd046' : bt), -4, 0, -1); }
+      if (ex === 3) add(torso, new Vox().fill(0, 0, 0, 6, 7, 3, (x, y, z) => z === 0 && y === 3 ? K : bt).fill(1, 0, -1, 4, 3, 1, '#ffd046'), -3, 0.6, -5);
+      if (ex === 4) add(torso, new Vox().fill(-9, 0, 0, 18, 8, 1, (x, y) => { const e = Math.abs(x - 8.5) - 0.5; return e < 1 || y > 3 + e * 0.7 || y < e * 0.8 - 1.2 ? null : (Math.floor(e) + y) % 3 ? '#ffffff' : '#d9e6ff'; }), 0, 2, -3.2);
+      if (ex === 5) add(hips, new Vox().fill(1, 0, 4, 3, 3, 2, '#45c95a').fill(1, 0, 2, 3, 2, 2, '#45c95a').fill(2, 0, 0, 1, 1, 2, '#45c95a').set(2, 3, 4, '#ffd046').set(2, 2, 2, '#ffd046'), -2.5, -1.4, -8);
       // Le même corps en gros cubes, pour l'explosion : [x, y, z, couleur]
       const B = BIT, home = [], blk = (x0, y0, z0, w, h, d, f) => { for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) home.push([(x0 + x) * B, (y0 + y + 0.5) * B, (z0 + z) * B, typeof f === 'function' ? f(x, y, z) : f]); };
       for (const s of [-1, 1]) { blk(s > 0 ? 0.5 : -1.5, 0, -0.5, 2, 5, 2, (x, y) => y < 1 ? bt : y < 3 ? c.a : y === 3 ? sk : c.b); blk(s > 0 ? 2.1 : -3.1, 5, -0.3, 1, 5, 1, (x, y) => y > 2 ? c.a : sk); }
@@ -2325,7 +2397,7 @@ const Voxel = (() => {
       bm.castShadow = true; bm.receiveShadow = true; bm.frustumCulled = false; bm.visible = false; g0.parent.add(bm);
       // Rang de chaque cube selon l'ordre où il touche le sol
       const rank = []; home.map((q, j) => [q[5] + q[1], j]).sort((a, b) => a[0] - b[0]).forEach((e, i) => { rank[e[1]] = i; });
-      return { g: g0, body, hips, torso, head, arms, legs, bm, home, rank, left: new Set(), t0: 1 };
+      return { cape, g: g0, body, hips, torso, head, arms, legs, bm, home, rank, left: new Set(), t0: 1 };
     };
     // Traces au sol, gardées jusqu'à la fin du match : sillons des tacles et cubes des joueurs désintégrés. Une fois la réserve pleine, les plus anciennes laissent la place
     const MARKS = lite ? 3000 : 9000, markM = cubes(Array.from({ length: MARKS }, () => [0, -5, 0, '#ffffff']), 1, false), cells = new Map(), owner = []; let nm = 0; markM.count = 0;
@@ -2374,7 +2446,7 @@ const Voxel = (() => {
     const clamp01 = v => Math.max(0, Math.min(1, v));
     const pose = (r, v, time, keep) => {
       const b = v.a === 'boom', c = v.a === 'cele' && v.d === 5; r.g.visible = !b && !c; r.bm.visible = b || c;
-      if (b) burst(r, v, v.t, 2.2, true, keep); else if (c) burst(r, { ...v, d: 0 }, (v.t % 1.9) / 1.9, 0); else poseRig(r, v, time);
+      if (b) burst(r, v, v.t, 2.2, true, keep); else if (c) burst(r, { ...v, d: 0 }, (v.t % 1.9) / 1.9, 0); else { poseRig(r, v, time); if (r.cape) r.cape.rotation.x = 0.12 + Math.min(1, v.v / 8) * 0.95 + Math.sin(time * 9 + v.x) * 0.06; }
     };
     // Balayeurs : gilet orange, casquette et balai ; un point d'exclamation quand ils paniquent
     const crew = i => {
@@ -2806,7 +2878,7 @@ const Emotes = (() => {
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 26, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 27, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
@@ -3022,16 +3094,16 @@ const Net = (() => {
     syncs.push(() => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === get())));
   }
   // Réglage sur une ligne : gauche et droite changent la valeur
-  function stepper(id, label, list, key, after, allowed = () => true) {
+  function stepper(id, label, list, key, after, allowed = () => true, src = () => opt) {
     const el = $(id); el.className = 'brick step'; el.tabIndex = 0; el.setAttribute('role', 'spinbutton'); el.setAttribute('aria-label', label);
     el.innerHTML = `<span>${label}</span><button tabindex="-1" data-d="-1" aria-label="${label}, choix précédent"></button><output></output><button tabindex="-1" data-d="1" aria-label="${label}, choix suivant"></button>`;
     const turn = d => {
-      const l = list.filter(q => allowed(q[0])), i = l.findIndex(q => q[0] === opt[key]); opt[key] = l[(Math.max(i, 0) + d + l.length) % l.length][0];
+      const l = list.filter(q => allowed(q[0])), i = l.findIndex(q => q[0] === src()[key]); src()[key] = l[(Math.max(i, 0) + d + l.length) % l.length][0];
       sync(); save(); Audio2.play({ k: 'ui' }); after();
       if (!calm) el.querySelector(`[data-d="${d}"]`).animate([{ transform: `translateX(${d * 6}px)` }, { transform: 'none' }], 140);
     };
     el.addEventListener('click', e => { const b = e.target.closest('button'); el.focus({ preventScroll: true }); turn(b ? +b.dataset.d : 1); }); steps[id] = turn;
-    syncs.push(() => { const i = Math.max(0, list.findIndex(q => q[0] === opt[key])); el.querySelector('output').textContent = list[i][1]; el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuemin', 1); el.setAttribute('aria-valuemax', list.length); el.setAttribute('aria-valuetext', list[i][1]); });
+    syncs.push(() => { const i = Math.max(0, list.findIndex(q => q[0] === src()[key])); el.querySelector('output').textContent = list[i][1]; el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuemin', 1); el.setAttribute('aria-valuemax', list.length); el.setAttribute('aria-valuetext', list[i][1]); });
   }
   const NS = [[3, '3 contre 3'], [4, '4 contre 4'], [5, '5 contre 5']], MINS = [[2, '2 min'], [3, '3 min'], [5, '5 min']], LV = [[0, 'Facile'], [1, 'Normal'], [2, 'Difficile']];
   stepper('o-n', 'Joueurs', NS, 'n', soon); choices('l-n', NS, 'n', () => lobby());
@@ -3128,11 +3200,13 @@ const Net = (() => {
   /* ---------- mon personnage ---------- */
   const setName = v => { opt.name = Net.cleanName(v); if (!v.trim()) opt.name = ''; save(); };
   const redo = () => { dirty = true; save(); };
-  let dirty = true, stage = null, posing = 0;
-  for (const k in Kit.LOOK) {
+  let dirty = true, stage = null, posing = 0, turning = 0;
+  const ROWS = { hs: 'Coiffure', ac: 'Tête', fa: 'Visage', ex: 'Équipement', bd: 'Silhouette', ce: 'Célébration' };
+  for (const k in ROWS) stepper('c-' + k, ROWS[k], Kit.LOOK[k].map((t, i) => [i, t]), k, () => { posing = k === 'ce' ? 3.2 : 0; if (k === 'ex' || k === 'hs') turning = 2.4; redo(); }, undefined, () => opt.look);
+  for (const k in Kit.LOOK) if (!ROWS[k]) {
     const el = $('c-' + k), color = /^#/.test(Kit.LOOK[k][0]);
     el.innerHTML = Kit.LOOK[k].map((t, i) => `<button data-v="${i}"${color ? ` aria-label="Couleur ${i + 1}"><i style="background:${t}"></i>` : '>' + t}</button>`).join('');
-    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; opt.look[k] = +b.dataset.v; if (k === 'ce') posing = 3.2; Audio2.play({ k: 'ui' }); sync(); redo(); });
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; opt.look[k] = +b.dataset.v; Audio2.play({ k: 'ui' }); sync(); redo(); });
     syncs.push(() => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === opt.look[k])));
   }
   syncs.push(() => { if (Net.role !== 'guest') body.classList.toggle('solo', !!opt.solo); body.classList.toggle('fill', !!opt.fill); $('nbVal').textContent = opt.look.nb; }); sync();
@@ -3149,11 +3223,11 @@ const Net = (() => {
     stage = { s, a: list.map((q, i) => ({ r: st.player(q.team, q.kit, q.i, q.gk, q.num, q.look, s), x: (i - (list.length - 1) / 2) * 1.1, ce: q.ce || 1 })), cam: new T.PerspectiveCamera(28, 1, 0.1, 100), w, cup: cup ? { o: st.trophy(s), rain: st.confetti(s) } : null };
   }
   function drawStage(dt, wins) {
-    const c = stage.cam, asp = vw / vh, tall = asp < 1, sideways = screen === 'perso'; posing -= dt;
+    const c = stage.cam, asp = vw / vh, tall = asp < 1, sideways = screen === 'perso'; posing -= dt; turning = Math.max(0, turning - dt);
     const n = stage.a.length, who = Math.floor(time / 2.6), hold = (who + (n >> 1)) % n; // la coupe passe de main en main
     if (wins) { const q = stage.cup, a = stage.a[(hold + n - 1) % n].x, b = stage.a[hold].x, k = Math.min(1, (time / 2.6 - who) * 5); q.o.position.set(mix(a, b, k), 2.02 + Math.sin(k * Math.PI) * 0.5 + (k < 1 ? 0 : Math.abs(Math.sin(time * 7 + hold)) * 0.28), 0.05); q.o.rotation.y = Math.sin(time * 2) * 0.5; q.rain(time); }
-    stage.a.forEach((q, i) => st.pose(q.r, { x: q.x, y: 0, z: 0, h: Math.PI / 2 + (wins ? 0 : Math.sin(time * 0.7) * 0.7), v: 0, ph: i, a: wins || posing > 0 ? 'cele' : null, t: wins ? time + i * 0.4 : 3.2 - posing, d: wins && i === hold ? 1 : q.ce }, time));
-    const D = wins ? Math.max(11, (stage.w * 2 + 1.2) / (0.498 * asp)) : Math.max(6.6, 3 / asp); c.aspect = asp; c.fov = 28; c.position.set(0, wins ? 2.4 : 1.9, D); c.lookAt(0, wins ? 1.5 : 1.05, 0);
+    stage.a.forEach((q, i) => st.pose(q.r, { x: q.x, y: 0, z: 0, h: Math.PI / 2 + (wins ? 0 : Math.sin(time * 0.7) * 0.7 + (calm ? turning > 0 ? Math.PI : 0 : Kit.ease(1 - turning / 2.4) * Math.PI * 2)), v: 0, ph: i, a: wins || posing > 0 ? 'cele' : null, t: wins ? time + i * 0.4 : 3.2 - posing, d: wins && i === hold ? 1 : q.ce }, time));
+    const D = wins ? Math.max(11, (stage.w * 2 + 1.2) / (0.498 * asp)) : tall && sideways ? 15.5 : Math.max(7.6, 3.4 / asp); c.aspect = asp; c.fov = 28; c.position.set(0, wins ? 2.4 : 1.9, D); c.lookAt(0, wins ? 1.5 : 1.2, 0);
     if (sideways) { if (tall) c.setViewOffset(vw, vh, 0, vh * 0.32, vw, vh); else c.setViewOffset(vw, vh, -$('perso').offsetWidth / 2, 0, vw, vh); } else if (wins) c.setViewOffset(vw, vh, 0, vh * 0.12, vw, vh); else c.clearViewOffset();
     c.updateProjectionMatrix(); st.post(renderer, stage.s, c);
   }

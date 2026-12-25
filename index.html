@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=56b8e2c0">
+<link rel="stylesheet" href="style.css?v=a914baa4">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -96,11 +96,14 @@
   <div class="row"><h2><label for="cname">Nom</label></h2><input id="cname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Joueur"></div>
   <div class="row"><h2>Numéro</h2><div class="opts num"><button id="nbLess" aria-label="Numéro précédent">−</button><strong id="nbVal"></strong><button id="nbMore" aria-label="Numéro suivant">+</button></div></div>
   <div class="row"><h2>Peau</h2><div class="opts dots" id="c-sk"></div></div>
-  <div class="row"><h2>Coiffure</h2><div class="opts" id="c-hs"></div></div>
+  <div id="c-hs"></div>
   <div class="row"><h2>Cheveux</h2><div class="opts dots" id="c-hc"></div></div>
-  <div class="row"><h2>Accessoire</h2><div class="opts" id="c-ac"></div></div>
+  <div id="c-ac"></div>
+  <div id="c-fa"></div>
+  <div id="c-ex"></div>
+  <div id="c-bd"></div>
   <div class="row"><h2>Chaussures</h2><div class="opts dots" id="c-bt"></div></div>
-  <div class="row"><h2>Célébration</h2><div class="opts" id="c-ce"></div></div>
+  <div id="c-ce"></div>
   <div class="go"><button class="play" id="closePerso">C’est moi</button><button id="dice">Au hasard</button></div>
 </section>
 
@@ -119,7 +122,7 @@
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 20:42</p>
+  <p id="version">Version du 25 décembre à 20:54</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -174,18 +177,18 @@
 </section>
 
 <script src="js/three.min.js?v=ccabb6c3"></script>
-<script src="js/sim.js?v=87210026"></script>
+<script src="js/sim.js?v=bc8cde20"></script>
 <script src="js/drills.js?v=c5491946"></script>
-<script src="js/kit3d.js?v=512e1c35"></script>
+<script src="js/kit3d.js?v=a67ca7a1"></script>
 <script src="js/crowd.js?v=49b2fbf6"></script>
-<script src="js/voxel.js?v=edc0f811"></script>
+<script src="js/voxel.js?v=321aa0fe"></script>
 <script src="js/audio.js?v=de5b3e7a"></script>
 <script src="js/touch.js?v=0200a418"></script>
 <script src="js/input.js?v=cf1bce0d"></script>
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=107e1dd2"></script>
-<script src="js/main.js?v=dcc9e315"></script>
+<script src="js/net.js?v=8fbb801d"></script>
+<script src="js/main.js?v=c4d2c080"></script>
 </body>
 </html>

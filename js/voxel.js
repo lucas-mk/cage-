@@ -182,18 +182,39 @@ const Voxel = (() => {
       const ds = String(num), w = ds.length * 4 - 1; [...ds].forEach((d, k) => DIG[d].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row & (4 >> x)) { const X = 3 + Math.floor(w / 2) - (k * 4 + x); if (X >= 0 && X < 7) tv.set(X, 6 - y, 0, c.b); } })); tv.set(4, 5, 3, c.b).set(5, 5, 3, c.b);
       add(torso, tv, -3.5, 0.2, -2);
       const h = new Vox().fill(1, 0, 1, 3, 1, 3, sk).fill(-1, 1, -1, 7, 6, 7, sk); h.set(1, 4, 5, K).set(3, 4, 5, K).set(1, 3, 5, K).set(3, 3, 5, K).set(2, 1, 5, '#b5655a').set(2, 3, 6, sk).set(-2, 3, 2, sk).set(6, 3, 2, sk);
-      const k = look ? [-1, 0, 1, 2, 4, 5, 6][look.hs] : (i + team) % 5, ac = look ? look.ac : 0; if (k !== 6) h.fill(-1, 6, -1, 7, 2, 7, hr).fill(-1, 2, -1, 7, 4, 2, hr);
+      const fa = look ? look.fa | 0 : 0, ex = look ? look.ex | 0 : 0, bd = look ? look.bd | 0 : 0, k = look ? [-1, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11][look.hs] : (i + team) % 5, ac = look ? look.ac : 0; if (k !== 6) h.fill(-1, 6, -1, 7, 2, 7, hr).fill(-1, 2, -1, 7, 4, 2, hr);
       if (k === 0) h.fill(-2, 5, -2, 9, 5, 7, (x, y, z) => (x === 0 || x === 8) && (y === 4 || z === 0) ? null : hr); if (k === 1) h.fill(-1, 8, -1, 7, 2, 7, hr); if (k === 2) h.fill(1, 8, 0, 3, 3, 3, hr); if (k === 3) h.fill(-1, 6, -1, 7, 2, 7, bt).fill(-1, 6, 6, 7, 1, 2, bt); if (k === 4) h.fill(2, 8, -1, 1, 2, 7, hr);
       if (k === 5) h.fill(-2, -1, -2, 9, 8, 3, hr).fill(-2, 3, 1, 1, 4, 3, hr).fill(6, 3, 1, 1, 4, 3, hr);
       if (ac === 1) h.fill(-2, 6, -2, 9, 3, 8, bt).fill(-1, 6, 6, 7, 1, 3, bt); if (ac === 2) h.fill(-2, 5, -2, 9, 1, 9, (x, y, z) => x % 8 && z % 8 ? null : bt);
       if (ac === 3) h.fill(-1, 4, 6, 7, 1, 1, K).fill(0, 3, 6, 2, 1, 1, '#2b4f9e').fill(3, 3, 6, 2, 1, 1, '#2b4f9e');
       if (ac === 4) h.fill(-1, 8, -1, 7, 3, 7, (x, y, z) => (x % 6 && z % 6) || (y === 2 && (x + z) % 2) ? null : (y === 1 && (x + z) % 4 === 2 ? '#ff4d43' : '#ffc928'));
-      if (ac === 5) h.fill(-1, 0, 5, 7, 3, 2, (x, y) => x === 3 && y === 1 ? '#b5655a' : (x % 6 === 0 && !y) ? null : k === 6 ? '#4a2c1a' : hr);
+      const hat = [1, 5, 6, 7, 8].includes(ac), top = hat ? 5 : 8; // sous un chapeau, la coiffure ne dépasse pas
+      if (k === 7 && !hat) h.fill(2, 8, -2, 1, 5, 9, (x, y, z) => y > 3 && (z < 1 || z > 7) ? null : hr);
+      if (k === 8) h.fill(1, 4, -4, 3, 3, 3, hr).fill(1, 0, -5, 3, 5, 2, hr).fill(1, 5, -2, 3, 1, 1, bt);
+      if (k === 9) for (const q of [-4, 6]) h.fill(q, 1, 0, 3, 5, 3, hr).fill(q, 5, 0, 3, 1, 3, bt);
+      if (k === 10) h.fill(-2, -1, -2, 9, top, 7, (x, y, z) => (x === 0 || x === 8 || z === 0) && (x + z) % 2 === 0 ? hr : null);
+      if (k === 11) h.fill(-1, -2, -2, 7, 8, 2, hr).fill(0, -3, -2, 5, 1, 2, hr);
+      const fc = k === 6 ? '#4a2c1a' : hr;
+      if (fa === 1) h.fill(-1, 0, 5, 7, 3, 2, (x, y) => x === 3 && y === 1 ? '#b5655a' : (x % 6 === 0 && !y) ? null : fc);
+      if (fa === 2) h.fill(0, 2, 6, 5, 1, 1, fc).set(-1, 1, 6, fc).set(5, 1, 6, fc);
+      if (fa === 3) for (const q of [-1, 4]) h.fill(q, 2, 5, 2, 1, 1, bt).fill(q, 1, 5, 2, 1, 1, '#ffffff');
+      if (fa === 4) h.fill(3, 3, 6, 2, 2, 1, K).fill(-1, 5, 6, 7, 1, 1, K);
+      if (fa === 5) h.fill(-1, 3, 6, 7, 2, 1, (x, y) => (x === 2 || x === 4) && !y ? '#ffffff' : bt).fill(-2, 4, -2, 1, 1, 8, bt).fill(6, 4, -2, 1, 1, 8, bt);
+      if (ac === 5) h.fill(-2, 5, -2, 9, 2, 9, '#ffffff').fill(-1, 7, -1, 7, 2, 7, '#e0322b').fill(0, 9, 0, 5, 1, 4, '#e0322b').fill(1, 10, -1, 3, 1, 3, '#e0322b').fill(1, 8, -4, 2, 2, 3, '#e0322b').fill(1, 6, -5, 2, 2, 2, '#ffffff');
+      if (ac === 7) h.fill(-3, 7, -3, 11, 1, 11, K).fill(-1, 8, -1, 7, 6, 7, (x, y) => y === 0 ? bt : K);
+      if (ac === 8) h.fill(-4, 7, -3, 13, 1, 11, '#8a5a36').set(-4, 8, 2, '#8a5a36').set(8, 8, 2, '#8a5a36').fill(-1, 8, -1, 7, 3, 7, (x, y) => y === 0 ? bt : '#a06a40');
+      if (ac === 9) { h.fill(-2, 8, 1, 9, 1, 2, K); for (const q of [-3, 6]) h.fill(q, 2, 0, 2, 4, 4, bt); for (const q of [-2, 6]) h.fill(q, 5, 1, 1, 4, 2, K); }
+      if (ac === 10) h.fill(-1, 11, -1, 7, 1, 7, (x, y, z) => (x % 6 && z % 6) || (x % 6 === 0 && z % 6 === 0) ? null : '#ffe36b');
       if (ac === 6) { h.fill(-2, 6, -2, 9, 3, 9, (x, y, z) => y === 0 ? '#c8892f' : y === 2 && (x % 8 === 0 || z % 8 === 0) ? null : '#aab4c6'); for (const q of [-1, 1]) { const e = q < 0 ? -3 : 7; h.set(e, 7, 2, '#fff6e0').set(e + q, 8, 2, '#fff6e0').set(e + q, 9, 2, '#fff6e0').set(e + q, 10, 2, '#fff6e0'); } }
-      add(head, h, -2.5, 0, -2.5); head.scale.setScalar(0.95);
+      add(head, h, -2.5, 0, -2.5); head.scale.setScalar(bd === 4 ? 1.35 : bd === 2 ? 1.08 : 0.95); if (bd) g0.scale.set(...[[1, 1, 1], [1.04, 1.16, 1.04], [0.9, 0.78, 0.9], [1.28, 1.02, 1.22], [1, 1, 1]][bd]);
       const limb = (p, x, y, v1, y1, l, v2, ox) => { const a = grp(p, x, y, 0); add(a, v1, -1.5, y1, -1.5); const b = grp(a, 0, -l, 0); add(b, v2, ox === undefined ? -1.5 : ox, 0, -1.5); return [a, b]; };
-      const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? shirt(y) : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, sk)); return { a, b, s }; });
+      const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? shirt(y) : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => ex === 2 && y < 3 ? bt : sk)); if (ex === 2) add(b, new Vox().fill(0, -6, -1, 4, 3, 4, bt), -2, 0, -1.5); if (ex === 6 && s < 0) add(a, new Vox().fill(0, 0, 0, 4, 2, 4, '#ffd046'), -2, -1.6, -2); return { a, b, s }; });
       const legs = [-1, 1].map(s => { const [a, b] = limb(hips, s * 0.145, -0.05, new Vox().fill(0, 0, 0, 3, 5, 3, (x, y) => y > 1 ? c.b : sk), -4.4, 0.33, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => y === 4 ? c.b : c.a).fill(0, -6, 0, 3, 2, 5, (x, y, z) => z > 2 && y ? null : bt)); return { a, b, s }; });
+      let cape = null;
+      if (ex === 1) { cape = grp(torso, 0, 0.6, -0.2); add(cape, new Vox().fill(0, -13, 0, 8, 13, 1, (x, y) => y === 0 && x % 3 === 1 ? null : y > 11 ? '#ffd046' : bt), -4, 0, -1); }
+      if (ex === 3) add(torso, new Vox().fill(0, 0, 0, 6, 7, 3, (x, y, z) => z === 0 && y === 3 ? K : bt).fill(1, 0, -1, 4, 3, 1, '#ffd046'), -3, 0.6, -5);
+      if (ex === 4) add(torso, new Vox().fill(-9, 0, 0, 18, 8, 1, (x, y) => { const e = Math.abs(x - 8.5) - 0.5; return e < 1 || y > 3 + e * 0.7 || y < e * 0.8 - 1.2 ? null : (Math.floor(e) + y) % 3 ? '#ffffff' : '#d9e6ff'; }), 0, 2, -3.2);
+      if (ex === 5) add(hips, new Vox().fill(1, 0, 4, 3, 3, 2, '#45c95a').fill(1, 0, 2, 3, 2, 2, '#45c95a').fill(2, 0, 0, 1, 1, 2, '#45c95a').set(2, 3, 4, '#ffd046').set(2, 2, 2, '#ffd046'), -2.5, -1.4, -8);
       // Le même corps en gros cubes, pour l'explosion : [x, y, z, couleur]
       const B = BIT, home = [], blk = (x0, y0, z0, w, h, d, f) => { for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) home.push([(x0 + x) * B, (y0 + y + 0.5) * B, (z0 + z) * B, typeof f === 'function' ? f(x, y, z) : f]); };
       for (const s of [-1, 1]) { blk(s > 0 ? 0.5 : -1.5, 0, -0.5, 2, 5, 2, (x, y) => y < 1 ? bt : y < 3 ? c.a : y === 3 ? sk : c.b); blk(s > 0 ? 2.1 : -3.1, 5, -0.3, 1, 5, 1, (x, y) => y > 2 ? c.a : sk); }
@@ -203,7 +224,7 @@ const Voxel = (() => {
       bm.castShadow = true; bm.receiveShadow = true; bm.frustumCulled = false; bm.visible = false; g0.parent.add(bm);
       // Rang de chaque cube selon l'ordre où il touche le sol
       const rank = []; home.map((q, j) => [q[5] + q[1], j]).sort((a, b) => a[0] - b[0]).forEach((e, i) => { rank[e[1]] = i; });
-      return { g: g0, body, hips, torso, head, arms, legs, bm, home, rank, left: new Set(), t0: 1 };
+      return { cape, g: g0, body, hips, torso, head, arms, legs, bm, home, rank, left: new Set(), t0: 1 };
     };
     // Traces au sol, gardées jusqu'à la fin du match : sillons des tacles et cubes des joueurs désintégrés. Une fois la réserve pleine, les plus anciennes laissent la place
     const MARKS = lite ? 3000 : 9000, markM = cubes(Array.from({ length: MARKS }, () => [0, -5, 0, '#ffffff']), 1, false), cells = new Map(), owner = []; let nm = 0; markM.count = 0;
@@ -252,7 +273,7 @@ const Voxel = (() => {
     const clamp01 = v => Math.max(0, Math.min(1, v));
     const pose = (r, v, time, keep) => {
       const b = v.a === 'boom', c = v.a === 'cele' && v.d === 5; r.g.visible = !b && !c; r.bm.visible = b || c;
-      if (b) burst(r, v, v.t, 2.2, true, keep); else if (c) burst(r, { ...v, d: 0 }, (v.t % 1.9) / 1.9, 0); else poseRig(r, v, time);
+      if (b) burst(r, v, v.t, 2.2, true, keep); else if (c) burst(r, { ...v, d: 0 }, (v.t % 1.9) / 1.9, 0); else { poseRig(r, v, time); if (r.cape) r.cape.rotation.x = 0.12 + Math.min(1, v.v / 8) * 0.95 + Math.sin(time * 9 + v.x) * 0.06; }
     };
     // Balayeurs : gilet orange, casquette et balai ; un point d'exclamation quand ils paniquent
     const crew = i => {

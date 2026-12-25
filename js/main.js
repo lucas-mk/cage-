@@ -105,16 +105,16 @@
     syncs.push(() => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === get())));
   }
   // Réglage sur une ligne : gauche et droite changent la valeur
-  function stepper(id, label, list, key, after, allowed = () => true) {
+  function stepper(id, label, list, key, after, allowed = () => true, src = () => opt) {
     const el = $(id); el.className = 'brick step'; el.tabIndex = 0; el.setAttribute('role', 'spinbutton'); el.setAttribute('aria-label', label);
     el.innerHTML = `<span>${label}</span><button tabindex="-1" data-d="-1" aria-label="${label}, choix précédent"></button><output></output><button tabindex="-1" data-d="1" aria-label="${label}, choix suivant"></button>`;
     const turn = d => {
-      const l = list.filter(q => allowed(q[0])), i = l.findIndex(q => q[0] === opt[key]); opt[key] = l[(Math.max(i, 0) + d + l.length) % l.length][0];
+      const l = list.filter(q => allowed(q[0])), i = l.findIndex(q => q[0] === src()[key]); src()[key] = l[(Math.max(i, 0) + d + l.length) % l.length][0];
       sync(); save(); Audio2.play({ k: 'ui' }); after();
       if (!calm) el.querySelector(`[data-d="${d}"]`).animate([{ transform: `translateX(${d * 6}px)` }, { transform: 'none' }], 140);
     };
     el.addEventListener('click', e => { const b = e.target.closest('button'); el.focus({ preventScroll: true }); turn(b ? +b.dataset.d : 1); }); steps[id] = turn;
-    syncs.push(() => { const i = Math.max(0, list.findIndex(q => q[0] === opt[key])); el.querySelector('output').textContent = list[i][1]; el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuemin', 1); el.setAttribute('aria-valuemax', list.length); el.setAttribute('aria-valuetext', list[i][1]); });
+    syncs.push(() => { const i = Math.max(0, list.findIndex(q => q[0] === src()[key])); el.querySelector('output').textContent = list[i][1]; el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuemin', 1); el.setAttribute('aria-valuemax', list.length); el.setAttribute('aria-valuetext', list[i][1]); });
   }
   const NS = [[3, '3 contre 3'], [4, '4 contre 4'], [5, '5 contre 5']], MINS = [[2, '2 min'], [3, '3 min'], [5, '5 min']], LV = [[0, 'Facile'], [1, 'Normal'], [2, 'Difficile']];
   stepper('o-n', 'Joueurs', NS, 'n', soon); choices('l-n', NS, 'n', () => lobby());
@@ -211,11 +211,13 @@
   /* ---------- mon personnage ---------- */
   const setName = v => { opt.name = Net.cleanName(v); if (!v.trim()) opt.name = ''; save(); };
   const redo = () => { dirty = true; save(); };
-  let dirty = true, stage = null, posing = 0;
-  for (const k in Kit.LOOK) {
+  let dirty = true, stage = null, posing = 0, turning = 0;
+  const ROWS = { hs: 'Coiffure', ac: 'Tête', fa: 'Visage', ex: 'Équipement', bd: 'Silhouette', ce: 'Célébration' };
+  for (const k in ROWS) stepper('c-' + k, ROWS[k], Kit.LOOK[k].map((t, i) => [i, t]), k, () => { posing = k === 'ce' ? 3.2 : 0; if (k === 'ex' || k === 'hs') turning = 2.4; redo(); }, undefined, () => opt.look);
+  for (const k in Kit.LOOK) if (!ROWS[k]) {
     const el = $('c-' + k), color = /^#/.test(Kit.LOOK[k][0]);
     el.innerHTML = Kit.LOOK[k].map((t, i) => `<button data-v="${i}"${color ? ` aria-label="Couleur ${i + 1}"><i style="background:${t}"></i>` : '>' + t}</button>`).join('');
-    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; opt.look[k] = +b.dataset.v; if (k === 'ce') posing = 3.2; Audio2.play({ k: 'ui' }); sync(); redo(); });
+    el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; opt.look[k] = +b.dataset.v; Audio2.play({ k: 'ui' }); sync(); redo(); });
     syncs.push(() => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === opt.look[k])));
   }
   syncs.push(() => { if (Net.role !== 'guest') body.classList.toggle('solo', !!opt.solo); body.classList.toggle('fill', !!opt.fill); $('nbVal').textContent = opt.look.nb; }); sync();
@@ -232,11 +234,11 @@
     stage = { s, a: list.map((q, i) => ({ r: st.player(q.team, q.kit, q.i, q.gk, q.num, q.look, s), x: (i - (list.length - 1) / 2) * 1.1, ce: q.ce || 1 })), cam: new T.PerspectiveCamera(28, 1, 0.1, 100), w, cup: cup ? { o: st.trophy(s), rain: st.confetti(s) } : null };
   }
   function drawStage(dt, wins) {
-    const c = stage.cam, asp = vw / vh, tall = asp < 1, sideways = screen === 'perso'; posing -= dt;
+    const c = stage.cam, asp = vw / vh, tall = asp < 1, sideways = screen === 'perso'; posing -= dt; turning = Math.max(0, turning - dt);
     const n = stage.a.length, who = Math.floor(time / 2.6), hold = (who + (n >> 1)) % n; // la coupe passe de main en main
     if (wins) { const q = stage.cup, a = stage.a[(hold + n - 1) % n].x, b = stage.a[hold].x, k = Math.min(1, (time / 2.6 - who) * 5); q.o.position.set(mix(a, b, k), 2.02 + Math.sin(k * Math.PI) * 0.5 + (k < 1 ? 0 : Math.abs(Math.sin(time * 7 + hold)) * 0.28), 0.05); q.o.rotation.y = Math.sin(time * 2) * 0.5; q.rain(time); }
-    stage.a.forEach((q, i) => st.pose(q.r, { x: q.x, y: 0, z: 0, h: Math.PI / 2 + (wins ? 0 : Math.sin(time * 0.7) * 0.7), v: 0, ph: i, a: wins || posing > 0 ? 'cele' : null, t: wins ? time + i * 0.4 : 3.2 - posing, d: wins && i === hold ? 1 : q.ce }, time));
-    const D = wins ? Math.max(11, (stage.w * 2 + 1.2) / (0.498 * asp)) : Math.max(6.6, 3 / asp); c.aspect = asp; c.fov = 28; c.position.set(0, wins ? 2.4 : 1.9, D); c.lookAt(0, wins ? 1.5 : 1.05, 0);
+    stage.a.forEach((q, i) => st.pose(q.r, { x: q.x, y: 0, z: 0, h: Math.PI / 2 + (wins ? 0 : Math.sin(time * 0.7) * 0.7 + (calm ? turning > 0 ? Math.PI : 0 : Kit.ease(1 - turning / 2.4) * Math.PI * 2)), v: 0, ph: i, a: wins || posing > 0 ? 'cele' : null, t: wins ? time + i * 0.4 : 3.2 - posing, d: wins && i === hold ? 1 : q.ce }, time));
+    const D = wins ? Math.max(11, (stage.w * 2 + 1.2) / (0.498 * asp)) : tall && sideways ? 15.5 : Math.max(7.6, 3.4 / asp); c.aspect = asp; c.fov = 28; c.position.set(0, wins ? 2.4 : 1.9, D); c.lookAt(0, wins ? 1.5 : 1.2, 0);
     if (sideways) { if (tall) c.setViewOffset(vw, vh, 0, vh * 0.32, vw, vh); else c.setViewOffset(vw, vh, -$('perso').offsetWidth / 2, 0, vw, vh); } else if (wins) c.setViewOffset(vw, vh, 0, vh * 0.12, vw, vh); else c.clearViewOffset();
     c.updateProjectionMatrix(); st.post(renderer, stage.s, c);
   }
