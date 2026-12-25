@@ -181,14 +181,15 @@ const Voxel = (() => {
     // Joueurs : cubes de 7,5 cm, articulés
     const S = 0.075, BIT = 0.15;
     const player = (team, kit, i, gk, num, look, to = scene) => {
-      const c = kits(team, kit, gk), sk = look ? SKIN[look.sk] : SKIN[(i * 2 + team) % 6], hr = look ? LOOK.hc[look.hc] : HAIR[(i + team * 3) % 6], bt = look ? LOOK.bt[look.bt] : ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff'][(i + team) % 5], K = '#1a1a22', shirt = q => kit.r && !gk && q % 2 ? kit.r : c.a, add = (p, v, ox, oy, oz) => p.add(mesh(v.geo(S, ox * S, oy * S, oz * S, R, 0.035), V, 0, 0, 0, true, true));
+      const c = kits(team, kit, gk), sk = look ? SKIN[look.sk] : SKIN[(i * 2 + team) % 6], hr = look ? LOOK.hc[look.hc] : HAIR[(i + team * 3) % 6], bt = look ? LOOK.bt[look.bt] : ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff'][(i + team) % 5], K = '#1a1a22', shirt = (q, y = 0) => kit.r && !gk && (kit.pat === 'check' ? (q >> 1) + (y >> 1) : q) % 2 ? kit.r : c.a, add = (p, v, ox, oy, oz) => p.add(mesh(v.geo(S, ox * S, oy * S, oz * S, R, 0.035), V, 0, 0, 0, true, true));
       const g0 = grp(to), body = grp(g0), hips = grp(body, 0, 0.86, 0), torso = grp(hips, 0, 0.1, 0), head = grp(torso, 0, 0.62, 0);
-      add(hips, new Vox().fill(0, 0, 0, 7, 3, 4, c.b), -3.5, -1.6, -2);
-      const tv = new Vox().fill(0, 0, 0, 7, 8, 4, shirt); tv.fill(0, 7, 0, 7, 1, 4, (x) => x > 1 && x < 5 ? c.b : shirt(x)); tv.fill(0, 0, 0, 7, 1, 4, c.b);
-      const ds = String(num), w = ds.length * 4 - 1; [...ds].forEach((d, k) => DIG[d].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row & (4 >> x)) { const X = 3 + Math.floor(w / 2) - (k * 4 + x); if (X >= 0 && X < 7) tv.set(X, 6 - y, 0, c.b); } })); tv.set(4, 5, 3, c.b).set(5, 5, 3, c.b);
+      add(hips, new Vox().fill(0, 0, 0, 7, 3, 4, c.sh), -3.5, -1.6, -2);
+      const tv = new Vox().fill(0, 0, 0, 7, 8, 4, shirt); tv.fill(0, 7, 0, 7, 1, 4, (x) => x > 1 && x < 5 ? c.b : shirt(x, 7)); tv.fill(0, 0, 0, 7, 1, 4, c.b);
+      const ds = String(num), w = ds.length * 4 - 1; [...ds].forEach((d, k) => DIG[d].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row & (4 >> x)) { const X = 3 + Math.floor(w / 2) - (k * 4 + x); if (X >= 0 && X < 7) tv.set(X, 6 - y, 0, c.nu); } })); tv.set(4, 5, 3, c.b).set(5, 5, 3, c.b);
       add(torso, tv, -3.5, 0.2, -2);
       const h = new Vox().fill(1, 0, 1, 3, 1, 3, sk).fill(-1, 1, -1, 7, 6, 7, sk); h.set(1, 4, 5, K).set(3, 4, 5, K).set(1, 3, 5, K).set(3, 3, 5, K).set(2, 1, 5, '#b5655a').set(2, 3, 6, sk).set(-2, 3, 2, sk).set(6, 3, 2, sk);
-      const fa = look ? look.fa | 0 : 0, ex = look ? look.ex | 0 : 0, bd = look ? look.bd | 0 : 0, k = look ? [-1, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11][look.hs] : (i + team) % 5, ac = look ? look.ac : 0; if (k !== 6) h.fill(-1, 6, -1, 7, 2, 7, hr).fill(-1, 2, -1, 7, 4, 2, hr);
+      const fa = look ? look.fa | 0 : 0, ex = look ? look.ex | 0 : 0, bd = look ? look.bd | 0 : 0, k = look ? [-1, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13][look.hs] : (i + team) % 5, ac = look ? look.ac : 0; if (k === 12) h.fill(-1, 6, -1, 7, 1, 2, hr).fill(-2, 3, -1, 1, 3, 4, hr).fill(6, 3, -1, 1, 3, 4, hr).fill(1, 6, 1, 3, 1, 3, hr); else if (k === 13) h.fill(-1, 6, -1, 7, 1, 7, hr); else if (k !== 6) h.fill(-1, 6, -1, 7, 2, 7, hr);
+      if (k !== 6) h.fill(-1, 2, -1, 7, 4, 2, hr);
       if (k === 0) h.fill(-2, 5, -2, 9, 5, 7, (x, y, z) => (x === 0 || x === 8) && (y === 4 || z === 0) ? null : hr); if (k === 1) h.fill(-1, 8, -1, 7, 2, 7, hr); if (k === 2) h.fill(1, 8, 0, 3, 3, 3, hr); if (k === 3) h.fill(-1, 6, -1, 7, 2, 7, bt).fill(-1, 6, 6, 7, 1, 2, bt); if (k === 4) h.fill(2, 8, -1, 1, 2, 7, hr);
       if (k === 5) h.fill(-2, -1, -2, 9, 8, 3, hr).fill(-2, 3, 1, 1, 4, 3, hr).fill(6, 3, 1, 1, 4, 3, hr);
       if (ac === 1) h.fill(-2, 6, -2, 9, 3, 8, bt).fill(-1, 6, 6, 7, 1, 3, bt); if (ac === 2) h.fill(-2, 5, -2, 9, 1, 9, (x, y, z) => x % 8 && z % 8 ? null : bt);
@@ -214,8 +215,8 @@ const Voxel = (() => {
       if (ac === 6) { h.fill(-2, 6, -2, 9, 3, 9, (x, y, z) => y === 0 ? '#c8892f' : y === 2 && (x % 8 === 0 || z % 8 === 0) ? null : '#aab4c6'); for (const q of [-1, 1]) { const e = q < 0 ? -3 : 7; h.set(e, 7, 2, '#fff6e0').set(e + q, 8, 2, '#fff6e0').set(e + q, 9, 2, '#fff6e0').set(e + q, 10, 2, '#fff6e0'); } }
       add(head, h, -2.5, 0, -2.5); head.scale.setScalar(bd === 4 ? 1.35 : bd === 2 ? 1.08 : 0.95); if (bd) g0.scale.set(...[[1, 1, 1], [1.04, 1.16, 1.04], [0.9, 0.78, 0.9], [1.28, 1.02, 1.22], [1, 1, 1]][bd]);
       const limb = (p, x, y, v1, y1, l, v2, ox) => { const a = grp(p, x, y, 0); add(a, v1, -1.5, y1, -1.5); const b = grp(a, 0, -l, 0); add(b, v2, ox === undefined ? -1.5 : ox, 0, -1.5); return [a, b]; };
-      const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? shirt(y) : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => ex === 2 && y < 3 ? bt : sk)); if (ex === 2) add(b, new Vox().fill(0, -6, -1, 4, 3, 4, bt), -2, 0, -1.5); if (ex === 6 && s < 0) add(a, new Vox().fill(0, 0, 0, 4, 2, 4, '#ffd046'), -2, -1.6, -2); return { a, b, s }; });
-      const legs = [-1, 1].map(s => { const [a, b] = limb(hips, s * 0.145, -0.05, new Vox().fill(0, 0, 0, 3, 5, 3, (x, y) => y > 1 ? c.b : sk), -4.4, 0.33, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => y === 4 ? c.b : c.a).fill(0, -6, 0, 3, 2, 5, (x, y, z) => z > 2 && y ? null : bt)); return { a, b, s }; });
+      const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? kit.pat ? shirt(x, y) : shirt(y) : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => ex === 2 && y < 3 ? bt : sk)); if (ex === 2) add(b, new Vox().fill(0, -6, -1, 4, 3, 4, bt), -2, 0, -1.5); if (ex === 6 && s < 0) add(a, new Vox().fill(0, 0, 0, 4, 2, 4, '#ffd046'), -2, -1.6, -2); return { a, b, s }; });
+      const legs = [-1, 1].map(s => { const [a, b] = limb(hips, s * 0.145, -0.05, new Vox().fill(0, 0, 0, 3, 5, 3, (x, y) => y > 1 ? c.sh : sk), -4.4, 0.33, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => y === 4 ? c.b : c.so).fill(0, -6, 0, 3, 2, 5, (x, y, z) => z > 2 && y ? null : bt)); return { a, b, s }; });
       let cape = null;
       if (ex === 1) { cape = grp(torso, 0, 0.6, -0.2); add(cape, new Vox().fill(0, -13, 0, 8, 13, 1, (x, y) => y === 0 && x % 3 === 1 ? null : y > 11 ? '#ffd046' : bt), -4, 0, -1); }
       if (ex === 3) add(torso, new Vox().fill(0, 0, 0, 6, 7, 3, (x, y, z) => z === 0 && y === 3 ? K : bt).fill(1, 0, -1, 4, 3, 1, '#ffd046'), -3, 0.6, -5);
@@ -223,8 +224,8 @@ const Voxel = (() => {
       if (ex === 5) add(hips, new Vox().fill(1, 0, 4, 3, 3, 2, '#45c95a').fill(1, 0, 2, 3, 2, 2, '#45c95a').fill(2, 0, 0, 1, 1, 2, '#45c95a').set(2, 3, 4, '#ffd046').set(2, 2, 2, '#ffd046'), -2.5, -1.4, -8);
       // Le même corps en gros cubes, pour l'explosion : [x, y, z, couleur]
       const B = BIT, home = [], blk = (x0, y0, z0, w, h, d, f) => { for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) home.push([(x0 + x) * B, (y0 + y + 0.5) * B, (z0 + z) * B, typeof f === 'function' ? f(x, y, z) : f]); };
-      for (const s of [-1, 1]) { blk(s > 0 ? 0.5 : -1.5, 0, -0.5, 2, 5, 2, (x, y) => y < 1 ? bt : y < 3 ? c.a : y === 3 ? sk : c.b); blk(s > 0 ? 2.1 : -3.1, 5, -0.3, 1, 5, 1, (x, y) => y > 2 ? c.a : sk); }
-      blk(-1.5, 5, -0.5, 4, 5, 2, (x, y) => y ? shirt(x) : c.b); blk(-1, 10, -1, 3, 3, 3, (x, y, z) => y > 1 || !z ? hr : sk);
+      for (const s of [-1, 1]) { blk(s > 0 ? 0.5 : -1.5, 0, -0.5, 2, 5, 2, (x, y) => y < 1 ? bt : y < 3 ? c.so : y === 3 ? sk : c.sh); blk(s > 0 ? 2.1 : -3.1, 5, -0.3, 1, 5, 1, (x, y) => y > 2 ? c.a : sk); }
+      blk(-1.5, 5, -0.5, 4, 5, 2, (x, y) => y ? shirt(x, y) : c.b); blk(-1, 10, -1, 3, 3, 3, (x, y, z) => y > 1 || !z ? hr : sk);
       const bm = new T.InstancedMesh(box(B * 0.96, B * 0.96, B * 0.96), new T.MeshLambertMaterial({ color: '#fff' }), home.length), r1 = seeded(77 + i * 13 + team * 5);
       home.forEach((q, j) => { bm.setColorAt(j, col.set(q[3])); const a = r1() * PI * 2, v = 0.6 + r1() * 3.4; q.push(Math.cos(a) * v, 1.5 + r1() * 5.5, Math.sin(a) * v, r1() * 9 - 4.5, r1() * 0.25); });
       bm.castShadow = true; bm.receiveShadow = true; bm.frustumCulled = false; bm.visible = false; g0.parent.add(bm);
