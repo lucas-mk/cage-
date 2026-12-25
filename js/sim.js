@@ -57,7 +57,7 @@ const Sim = (() => {
      joueur du début à la fin, l'attaque d'abord et le gardien en dernier ; l'ordinateur joue les autres.
      own : chacun garde son joueur, même seul dans son équipe ; l'ordinateur joue les autres.
      solo : un joueur par humain et personne d'autre, les équipes peuvent être inégales. Toujours en petites cages. */
-  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false, solo = false, own = false, drill = false } = {}) {
+  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false, solo = false, own = false, drill = false, entry = false } = {}) {
     const size = [0, 1].map(t => solo ? humans.filter(h => h === t).length : n); if (solo) { mini = own = true; n = Math.max(...size); }
     const m = {
       n, solo, own, size, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...(drill ? DRILL : SIZES[n]), gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
@@ -84,7 +84,7 @@ const Sim = (() => {
         });
       }
     }
-    kickoff(m, Math.random() < 0.5 ? 0 : 1);
+    kickoff(m, Math.random() < 0.5 ? 0 : 1); m.entry = entry ? enter(m) : null;
     return m;
   }
 
@@ -124,6 +124,44 @@ const Sim = (() => {
       c.charge = c.buf = null; c.dead = {};
       if (!c.fixed) c.pid = c.t === team ? taker.id : near(field(m, c.t), 0, 0).p.id;
     }
+  }
+
+  /* ---------- entrée des équipes ---------- */
+  // Les deux files sortent du tunnel derrière l'arbitre, s'alignent face à la caméra et saluent, puis chacun court à sa place.
+  // Les temps ne dépendent que du format : l'hôte et les invités ont les mêmes sans se les envoyer
+  function enter(m) {
+    const hz = m.W / 2, z0 = -hz - OUT - 4, z = -hz * 0.45, line = 0.9 + Math.max(...m.size) * 0.28 + (z - z0) / 8, r = m.ref;
+    for (const p of m.players) {
+      const s = -dirOf(p.team), i = p.id - p.team * m.size[0];
+      p.way = { t: 0.55 + i * 0.28, x: s * (1.5 + i * 1.15), hx: p.x, hz: p.z }; Object.assign(p, { x: s * 0.7, y: -50, z: z0, h: Math.PI / 2 });
+    }
+    Object.assign(r, { x: 0, z: z0, h: Math.PI / 2, hold: true }); m.phase = 'entry';
+    return { z, line, go: line + 1.3, end: line + 3.3 };
+  }
+  function walk(o, x, z, v, dt, face) {
+    const dx = x - o.x, dz = z - o.z, d = hyp(dx, dz), k = Math.min(v, d * 6) / (d || 1), a = Math.min(1, dt * 12);
+    o.vx += (dx * k - o.vx) * a; o.vz += (dz * k - o.vz) * a; o.x += o.vx * dt; o.z += o.vz * dt;
+    const s = hyp(o.vx, o.vz), want = s > 1.2 ? Math.atan2(o.vz, o.vx) : face; o.h = wrap(o.h + clamp(wrap(want - o.h), -10 * dt, 10 * dt)); o.ph += s * dt * 2.1; return d;
+  }
+  function entering(m, dt) {
+    const E = m.entry, r = m.ref, b = m.ball, t = m.pt, gate = -m.W / 2 + 0.8, go = t > E.go, down = Math.PI / 2;
+    for (const p of m.players) {
+      const w = p.way; if (p.out || t < w.t) continue; p.y = 0;
+      if (go) { if (!w.v) w.v = clamp(hyp(w.hx - p.x, w.hz - p.z) / 1.6, 3, 13.5); walk(p, w.hx, w.hz, w.v, dt, p.team ? Math.PI : 0); }
+      else walk(p, p.z < gate ? p.x : w.x, p.z < gate ? gate + 1 : E.z, 8, dt, down);
+      const hi = !go && t > E.line; p.cele = hi && m.ctrl.some(c => c && c.star === p.id); p.since = E.line; p.wave = hi && !p.cele; // le joueur d'un humain fait sa célébration, les autres lèvent le bras
+    }
+    if (!go) walk(r, 0, t > 0.2 ? E.z : r.z, 8, dt, down);
+    else if (r.hold) { if (walk(r, 0, -0.5, 9, dt, down) < 0.4) { r.hold = false; Object.assign(b, { x: 0, y: R, z: 0 }); } } // il pose le ballon au centre
+    else walk(r, 2.2, -4.6, 6, dt, down);
+    if (r.hold) Object.assign(b, { x: r.x + Math.cos(r.h) * 0.35, y: 1.05, z: r.z + Math.sin(r.h) * 0.35 });
+    if (t > E.end) skip(m);
+  }
+  // Fin de l'entrée, à son terme ou parce qu'un joueur la passe : tout le monde est à sa place pour le coup d'envoi
+  function skip(m) {
+    if (m.phase !== 'entry') return;
+    for (const p of m.players) { p.cele = p.wave = false; p.since = 0; } m.ref.hold = false; kickoff(m, m.kickTeam);
+    for (const c of m.ctrl) if (c) c.dead = Object.fromEntries(BTN.map(k => [k, true])); // le bouton qui a passé l'entrée ne joue pas le ballon
   }
 
   // Un humain qui s'en va emmène son joueur (partie « un joueur chacun ») ; s'il revient, son joueur rentre dans son camp
@@ -1266,13 +1304,14 @@ const Sim = (() => {
 
   function step(m, inputs = []) {
     const dt = DT, b = m.ball;
-    if (!m.clock) for (const t of [0, 1]) litter(m, t, 2);
+    if (!m.open) { m.open = true; for (const t of [0, 1]) litter(m, t, 2); if (m.entry) m.ev.push({ k: 'entry' }); }
+    if (m.phase === 'entry') { m.pt += dt; entering(m, dt); return; }
     m.clock += dt; m.pt += dt; crew(m, dt); referee(m, dt);
     if (m.phase === 'over') { for (const p of m.players) { p.wx = p.wz = 0; moveP(m, p, dt); } if (!b.owner) stepBall(m, b, dt, true); else carry(m, dt); return; }
     if (m.phase === 'kickoff') {
       for (const p of m.players) { p.wx = p.wz = 0; }
       carry(m, dt);
-      if (m.pt > (m.fair && m.clock < 3 ? 2.2 : 0.9)) { m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' }); }
+      if (m.pt > (m.fair && !m.entry && m.clock < 3 ? 2.2 : 0.9)) { m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' }); }
       return;
     }
     if (m.phase === 'goal') {
@@ -1337,11 +1376,11 @@ const Sim = (() => {
       b: { x: b.x, y: b.y, z: b.z, f: b.shot && b.shot.sup ? 1 : !b.owner && hyp(b.vx, b.vz) > 19 ? 2 : 0 },
       p: m.players.map(p => ({
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
-        a: p.out ? null : p.act ? p.act.k : p.run > 0 && m.phase === 'play' && b.owner && b.owner !== p && b.owner.team === p.team && !p.gk ? 'call' : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
+        a: p.out ? null : p.act ? p.act.k : p.run > 0 && m.phase === 'play' && b.owner && b.owner !== p && b.owner.team === p.team && !p.gk || p.wave ? 'call' : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
         t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - (p.since || 0.5)) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : p.dance || m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
       })),
       s: m.crew.map(w => ({ x: w.x, y: w.y, z: w.z, h: w.h, v: hyp(w.vx, w.vz), ph: w.ph, a: w.act ? w.act.k : w.st === 'flee' ? 'panic' : w.st === 'work' && w.sweep ? 'sweep' : null, t: w.act ? w.act.t / w.act.dur : 0, d: w.act ? w.act.d || 1 : 1 })),
-      r: m.ref && { x: m.ref.x, y: 0, z: m.ref.z, h: m.ref.h, v: hyp(m.ref.vx, m.ref.vz), ph: m.ref.ph, a: m.ref.act ? 'boom' : signal(m), t: m.ref.act ? m.ref.act.t / m.ref.act.dur : 0, d: m.ref.act ? m.ref.act.d : 1 }
+      r: m.ref && { x: m.ref.x, y: 0, z: m.ref.z, h: m.ref.h, v: hyp(m.ref.vx, m.ref.vz), ph: m.ref.ph, a: m.ref.act ? 'boom' : m.ref.hold ? 'hold' : signal(m), t: m.ref.act ? m.ref.act.t / m.ref.act.dur : 0, d: m.ref.act ? m.ref.act.d : 1 }
     };
   }
 
@@ -1351,6 +1390,6 @@ const Sim = (() => {
     q.wx = inp.mx * v; q.wz = inp.mz * v; drive(q, dt, q.ball ? 0.93 : 1); q.x += q.vx * dt; q.z += q.vz * dt;
   }
 
-  return { DT, R, CHARGE, RED, NET, SIZES, glide, create, bench, stage, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
+  return { DT, R, CHARGE, RED, NET, SIZES, glide, create, bench, stage, skip, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
