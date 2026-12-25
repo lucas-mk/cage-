@@ -204,7 +204,7 @@ body[data-screen=menu] #menu,body[data-screen=setup] #setup{display:flex}
 .step button{align-self:stretch;width:48px;min-height:44px;padding:0;border:0;color:inherit;display:grid;place-items:center;outline:none!important}
 .step button::before{content:"";width:12px;height:20px;background:currentColor;clip-path:polygon(100% 0,100% 100%,67% 100%,67% 80%,33% 80%,33% 60%,0 60%,0 40%,33% 40%,33% 20%,67% 20%,67% 0)}
 .step button[data-d="1"]::before{transform:scaleX(-1)}
-#o-team output::before{content:"";width:34px;height:24px;background:var(--kit);border:3px solid #16264a}
+#o-team output::before,#o-rival output::before,#l-team output::before,#l-rival output::before{content:"";width:34px;height:24px;background:var(--kit);border:3px solid #16264a}
 .pair{display:grid;grid-template-columns:2fr 1fr;gap:var(--gap);margin-top:6px}.pair .brick{justify-content:center;min-height:calc(var(--h) + 8px)}.pair .brick:focus{transform:translateY(-6px)}
 @media(max-height:700px) and (min-width:701px){#menu,#setup{--h:50px;--gap:8px}}
 @media(max-height:480px){
@@ -289,6 +289,7 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 @media(orientation:portrait){body.touch #radar{right:12px;top:62px}}
 body.touch.entry #touch,body.entry #emoBtn,body.entry #radar,body.entry #pad,body.entry #emoKeys,body.entry #sup,body.entry #score{display:none!important}
 body.entry #banner{top:auto;bottom:7%}body.entry #banner strong{font-size:min(96px,13vw,20vh);-webkit-text-stroke-width:14px}
+.settings .step{min-width:0;width:auto;min-height:46px;margin:0}.settings .step:focus{transform:none}.settings .step>span{white-space:nowrap}.settings .step output{width:176px;min-width:0;font-size:18px}.settings .step button{width:36px;padding:0;border:0}
 </style>
 </head>
 <body data-screen="menu">
@@ -338,6 +339,7 @@ body.entry #banner{top:auto;bottom:7%}body.entry #banner strong{font-size:min(96
   <div id="o-min"></div>
   <div id="o-place"></div>
   <div id="o-team"></div>
+  <div id="o-rival"></div>
   <button class="brick" id="addOne" aria-expanded="false" aria-controls="party"><span>Ajouter un joueur<small></small></span></button>
   <div id="party" hidden>
     <h2>Qui joue ?</h2>
@@ -404,7 +406,7 @@ body.entry #banner{top:auto;bottom:7%}body.entry #banner strong{font-size:min(96
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 21:06</p>
+  <p id="version">Version du 25 décembre à 22:05</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -425,6 +427,8 @@ body.entry #banner{top:auto;bottom:7%}body.entry #banner strong{font-size:min(96
   <div id="scan" class="hostonly"><canvas id="qr" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><div><h2>Scanne avec ton téléphone</h2><p>Il devient ta manette, le match reste sur cet écran. Rien à installer, jusqu’à 9 téléphones.</p><p>Si ça bloque en Wi-Fi, passe le téléphone en 4G ou 5G.</p></div></div>
   <p id="lobbyHint"></p>
   <div class="settings hostonly">
+  <div id="l-team"></div>
+  <div id="l-rival"></div>
   <div class="row"><h2>Mode</h2><div class="opts" id="l-solo"></div></div>
   <div class="row each"><h2>Places vides</h2><div class="opts" id="l-fill"></div></div>
   <div class="row duel"><h2>Joueurs</h2><div class="opts" id="l-n"></div></div>
@@ -1865,6 +1869,60 @@ const Sim = (() => {
 if (typeof module !== 'undefined') module.exports = Sim;
 </script>
 <script>
+/* Équipes du jeu : six clubs inventés, puis huit sélections de la Coupe du monde 1998. Aucun rendu ici, ce fichier tourne aussi sous Node.
+   Les matchs en ligne n'envoient que le rang d'une équipe dans LIST : ajouter les nouvelles à la fin et changer V dans js/net.js.
+   c : maillot, s : seconde couleur (col, bas du maillot), r : couleur alternée du motif pat, sh : short, so : chaussettes, nu : numéro, alt : tenue de rechange. */
+const Teams = (() => {
+  // Un joueur : nom, numéro de 1998, peau, coiffure, cheveux, visage (rangs de Kit.LOOK ; coiffure 12 : dégarni, 13 : rasé court)
+  const J = (nick, num, sk, hs, hc, fa = 0) => ({ nick, num, look: { sk, hs, hc, fa, ac: 0, ex: 0, bd: 0, bt: 5, ce: 0, nb: num } });
+  /* squad : gardien, défenseur, milieu, milieu, attaquant, puis le défenseur de plus des matchs sans gardien */
+  const LIST = [
+    { n: 'Belleville', c: '#e5342f', s: '#ffffff' }, { n: 'Les Docks', c: '#1f4fd8', s: '#ffffff' },
+    { n: 'La Plaine', c: '#f7f5ee', s: '#1b1b2a' }, { n: 'La Gare', c: '#23212e', s: '#ff5a36' },
+    { n: 'Mistral', c: '#7b35d6', s: '#ffe14d' }, { n: 'Vieux-Port', c: '#5fc8f2', s: '#14234f' },
+    { n: 'France', c: '#2344b8', s: '#ffffff', sh: '#ffffff', so: '#e1262d', alt: { c: '#f7f7f4', s: '#2344b8', sh: '#2344b8' },
+      squad: [J('Barthez', 16, 0, 6, 0), J('Desailly', 8, 3, 13, 0), J('Zidane', 10, 4, 12, 0), J('Djorkaeff', 6, 4, 0, 0), J('Henry', 12, 1, 13, 0), J('Thuram', 15, 3, 13, 0)] },
+    { n: 'Brésil', c: '#ffd91a', s: '#149a4a', sh: '#2450c0', so: '#ffffff', alt: { c: '#2450c0', s: '#ffffff', sh: '#ffffff' },
+      squad: [J('Taffarel', 1, 0, 0, 1), J('Cafu', 2, 1, 13, 0), J('Rivaldo', 10, 5, 0, 0), J('R. Carlos', 6, 1, 6, 0), J('Ronaldo', 9, 5, 13, 0), J('Dunga', 8, 0, 2, 1)] },
+    { n: 'Pays-Bas', c: '#ff7a14', s: '#1b1b2a', sh: '#ffffff', alt: { c: '#f7f7f4', s: '#ff7a14' },
+      squad: [J('Van der Sar', 1, 0, 0, 1), J('De Boer', 4, 0, 0, 0), J('Bergkamp', 8, 0, 0, 2), J('Davids', 16, 1, 10, 0), J('Kluivert', 9, 1, 13, 0), J('Stam', 3, 0, 6, 0)] },
+    { n: 'Croatie', c: '#e0222c', s: '#1f3f9e', r: '#ffffff', pat: 'check', sh: '#ffffff', so: '#1f3f9e', alt: { c: '#1f3f9e', s: '#ffffff' },
+      squad: [J('Ladić', 1, 0, 0, 0), J('Bilić', 6, 0, 0, 1), J('Boban', 10, 0, 0, 0), J('Prosinečki', 8, 0, 0, 3), J('Šuker', 9, 0, 0, 1), J('Jarni', 17, 4, 5, 0)] },
+    { n: 'Italie', c: '#2f7be0', s: '#ffffff', sh: '#ffffff', alt: { c: '#f7f7f4', s: '#2f7be0' },
+      squad: [J('Pagliuca', 12, 4, 0, 1), J('Maldini', 3, 4, 5, 0), J('R. Baggio', 18, 4, 0, 0, 1), J('Del Piero', 10, 4, 0, 0), J('Vieri', 21, 4, 0, 0), J('Cannavaro', 4, 4, 0, 1)] },
+    { n: 'Argentine', c: '#7cc4ee', s: '#17171f', r: '#ffffff', pat: 'stripes', so: '#ffffff', alt: { c: '#1c2a5e', s: '#ffffff', sh: '#17171f' },
+      squad: [J('Roa', 1, 4, 0, 0), J('Ayala', 2, 4, 0, 0), J('Ortega', 10, 4, 0, 0), J('Verón', 11, 4, 6, 0, 1), J('Batistuta', 9, 4, 5, 2), J('Zanetti', 22, 4, 0, 0)] },
+    { n: 'Angleterre', c: '#f7f7f4', s: '#1b2a5c', alt: { c: '#d8232f', s: '#ffffff' },
+      squad: [J('Seaman', 1, 0, 0, 1, 2), J('Adams', 5, 0, 0, 1), J('Beckham', 7, 0, 0, 3), J('Owen', 20, 0, 0, 1), J('Shearer', 9, 0, 12, 2), J('Campbell', 2, 3, 13, 0)] },
+    { n: 'Allemagne', c: '#f7f7f4', s: '#17171f', alt: { c: '#1f8a4c', s: '#ffffff' },
+      squad: [J('Köpke', 1, 0, 0, 2), J('Matthäus', 8, 0, 0, 1), J('Häßler', 10, 0, 0, 0), J('Bierhoff', 20, 0, 0, 1), J('Klinsmann', 18, 0, 0, 3), J('Kohler', 4, 0, 0, 1)] }
+  ];
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const gap = (a, b) => { const p = rgb(a), q = rgb(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
+  const FAR = 150, GK = [['#ffd21f', '#1b1b1b'], ['#19c37d', '#0c3b2a'], ['#8b4fe0', '#241040'], ['#ff5fa8', '#4a1030']];
+  // La tenue de rechange garde le nom et les joueurs ; un club inverse ses deux couleurs
+  const away = t => ({ n: t.n, squad: t.squad, ...(t.alt || { c: t.s, s: t.c }) });
+  /* Les deux équipes d'un match, habillées pour ne pas se confondre : la seconde se change d'abord, la première s'il le faut.
+     Même résultat chez l'hôte et chez les invités. */
+  function dress(ids) {
+    const [a, b] = ids.map(i => LIST[i] || LIST[0]);
+    let two = [a, b], best = 0;
+    for (const q of [[a, b], [a, away(b)], [away(a), b], [away(a), away(b)]]) { const d = gap(q[0].c, q[1].c); if (d > best) { best = d; two = q; } if (d > FAR) break; }
+    if (!a.squad && !b.squad) return two;
+    const used = two.map(t => t.c);
+    return two.map(t => { const g = GK.find(k => used.every(c => gap(c, k[0]) > 110)) || GK[2]; used.push(g[0]); return { ...t, gk: g }; });
+  }
+  // Les joueurs d'une sélection dans l'ordre du terrain, attaquant en dernier ; n joueurs, gardien compris s'il y en a un
+  const RANKS = { 1: [4], 2: [2, 4], 3: [1, 2, 4], 4: [1, 2, 3, 4], 5: [1, 5, 2, 3, 4] };
+  const lineup = (t, n, mini) => t.squad ? [...(mini ? [] : [0]), ...RANKS[mini ? n : n - 1]].map(i => t.squad[i]) : null;
+  // Un adversaire au hasard, de la même famille : une sélection contre une sélection, un club contre un club
+  const family = i => LIST.map((_, k) => k).filter(k => k !== i && !LIST[k].squad === !LIST[i].squad);
+  function rival(i) { const l = family(i), ok = l.filter(k => LIST[i].squad || gap(LIST[k].c, LIST[i].c) > 170), q = ok.length ? ok : l; return q[Math.floor(Math.random() * q.length)]; }
+  return { LIST, dress, lineup, family, rival, gap };
+})();
+if (typeof module !== 'undefined') module.exports = Teams;
+</script>
+<script>
 /* Entraînement : une suite d'exercices courts sur un terrain de 3 contre 3. Aucun rendu ici, ce fichier tourne aussi sous Node.
    Joueurs : 0 gardien, 1 partenaire, 2 le joueur ; 3 gardien, 4 et 5 adversaires. Ceux qu'un exercice ne place pas sont hors du terrain. */
 const Drills = (() => {
@@ -2030,7 +2088,10 @@ const Kit = (() => {
   }
   const yaw = h => Math.atan2(Math.cos(h), Math.sin(h));
   const ease = t => t * t * (3 - 2 * t);
-  const kits = (team, kit, gk) => gk ? { a: GKC[team][0], b: GKC[team][1] } : { a: kit.c, b: kit.s };
+  const kits = (team, kit, gk) => {
+    if (gk) { const [a, b] = kit.gk || GKC[team]; return { a, b, sh: b, so: a, nu: b }; }
+    return { a: kit.c, b: kit.s, sh: kit.sh || kit.s, so: kit.so || kit.c, nu: kit.nu || kit.s };
+  };
 
   function poseRig(r, v, time) {
     const run = clamp(v.v / 8.3, 0, 1), ph = v.ph, a = v.a, t = v.t;
@@ -2395,14 +2456,15 @@ const Voxel = (() => {
     // Joueurs : cubes de 7,5 cm, articulés
     const S = 0.075, BIT = 0.15;
     const player = (team, kit, i, gk, num, look, to = scene) => {
-      const c = kits(team, kit, gk), sk = look ? SKIN[look.sk] : SKIN[(i * 2 + team) % 6], hr = look ? LOOK.hc[look.hc] : HAIR[(i + team * 3) % 6], bt = look ? LOOK.bt[look.bt] : ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff'][(i + team) % 5], K = '#1a1a22', shirt = q => kit.r && !gk && q % 2 ? kit.r : c.a, add = (p, v, ox, oy, oz) => p.add(mesh(v.geo(S, ox * S, oy * S, oz * S, R, 0.035), V, 0, 0, 0, true, true));
+      const c = kits(team, kit, gk), sk = look ? SKIN[look.sk] : SKIN[(i * 2 + team) % 6], hr = look ? LOOK.hc[look.hc] : HAIR[(i + team * 3) % 6], bt = look ? LOOK.bt[look.bt] : ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff'][(i + team) % 5], K = '#1a1a22', shirt = (q, y = 0) => kit.r && !gk && (kit.pat === 'check' ? (q >> 1) + (y >> 1) : q) % 2 ? kit.r : c.a, add = (p, v, ox, oy, oz) => p.add(mesh(v.geo(S, ox * S, oy * S, oz * S, R, 0.035), V, 0, 0, 0, true, true));
       const g0 = grp(to), body = grp(g0), hips = grp(body, 0, 0.86, 0), torso = grp(hips, 0, 0.1, 0), head = grp(torso, 0, 0.62, 0);
-      add(hips, new Vox().fill(0, 0, 0, 7, 3, 4, c.b), -3.5, -1.6, -2);
-      const tv = new Vox().fill(0, 0, 0, 7, 8, 4, shirt); tv.fill(0, 7, 0, 7, 1, 4, (x) => x > 1 && x < 5 ? c.b : shirt(x)); tv.fill(0, 0, 0, 7, 1, 4, c.b);
-      const ds = String(num), w = ds.length * 4 - 1; [...ds].forEach((d, k) => DIG[d].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row & (4 >> x)) { const X = 3 + Math.floor(w / 2) - (k * 4 + x); if (X >= 0 && X < 7) tv.set(X, 6 - y, 0, c.b); } })); tv.set(4, 5, 3, c.b).set(5, 5, 3, c.b);
+      add(hips, new Vox().fill(0, 0, 0, 7, 3, 4, c.sh), -3.5, -1.6, -2);
+      const tv = new Vox().fill(0, 0, 0, 7, 8, 4, shirt); tv.fill(0, 7, 0, 7, 1, 4, (x) => x > 1 && x < 5 ? c.b : shirt(x, 7)); tv.fill(0, 0, 0, 7, 1, 4, c.b);
+      const ds = String(num), w = ds.length * 4 - 1; [...ds].forEach((d, k) => DIG[d].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row & (4 >> x)) { const X = 3 + Math.floor(w / 2) - (k * 4 + x); if (X >= 0 && X < 7) tv.set(X, 6 - y, 0, c.nu); } })); tv.set(4, 5, 3, c.b).set(5, 5, 3, c.b);
       add(torso, tv, -3.5, 0.2, -2);
       const h = new Vox().fill(1, 0, 1, 3, 1, 3, sk).fill(-1, 1, -1, 7, 6, 7, sk); h.set(1, 4, 5, K).set(3, 4, 5, K).set(1, 3, 5, K).set(3, 3, 5, K).set(2, 1, 5, '#b5655a').set(2, 3, 6, sk).set(-2, 3, 2, sk).set(6, 3, 2, sk);
-      const fa = look ? look.fa | 0 : 0, ex = look ? look.ex | 0 : 0, bd = look ? look.bd | 0 : 0, k = look ? [-1, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11][look.hs] : (i + team) % 5, ac = look ? look.ac : 0; if (k !== 6) h.fill(-1, 6, -1, 7, 2, 7, hr).fill(-1, 2, -1, 7, 4, 2, hr);
+      const fa = look ? look.fa | 0 : 0, ex = look ? look.ex | 0 : 0, bd = look ? look.bd | 0 : 0, k = look ? [-1, 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13][look.hs] : (i + team) % 5, ac = look ? look.ac : 0; if (k === 12) h.fill(-1, 6, -1, 7, 1, 2, hr).fill(-2, 3, -1, 1, 3, 4, hr).fill(6, 3, -1, 1, 3, 4, hr).fill(1, 6, 1, 3, 1, 3, hr); else if (k === 13) h.fill(-1, 6, -1, 7, 1, 7, hr); else if (k !== 6) h.fill(-1, 6, -1, 7, 2, 7, hr);
+      if (k !== 6) h.fill(-1, 2, -1, 7, 4, 2, hr);
       if (k === 0) h.fill(-2, 5, -2, 9, 5, 7, (x, y, z) => (x === 0 || x === 8) && (y === 4 || z === 0) ? null : hr); if (k === 1) h.fill(-1, 8, -1, 7, 2, 7, hr); if (k === 2) h.fill(1, 8, 0, 3, 3, 3, hr); if (k === 3) h.fill(-1, 6, -1, 7, 2, 7, bt).fill(-1, 6, 6, 7, 1, 2, bt); if (k === 4) h.fill(2, 8, -1, 1, 2, 7, hr);
       if (k === 5) h.fill(-2, -1, -2, 9, 8, 3, hr).fill(-2, 3, 1, 1, 4, 3, hr).fill(6, 3, 1, 1, 4, 3, hr);
       if (ac === 1) h.fill(-2, 6, -2, 9, 3, 8, bt).fill(-1, 6, 6, 7, 1, 3, bt); if (ac === 2) h.fill(-2, 5, -2, 9, 1, 9, (x, y, z) => x % 8 && z % 8 ? null : bt);
@@ -2428,8 +2490,8 @@ const Voxel = (() => {
       if (ac === 6) { h.fill(-2, 6, -2, 9, 3, 9, (x, y, z) => y === 0 ? '#c8892f' : y === 2 && (x % 8 === 0 || z % 8 === 0) ? null : '#aab4c6'); for (const q of [-1, 1]) { const e = q < 0 ? -3 : 7; h.set(e, 7, 2, '#fff6e0').set(e + q, 8, 2, '#fff6e0').set(e + q, 9, 2, '#fff6e0').set(e + q, 10, 2, '#fff6e0'); } }
       add(head, h, -2.5, 0, -2.5); head.scale.setScalar(bd === 4 ? 1.35 : bd === 2 ? 1.08 : 0.95); if (bd) g0.scale.set(...[[1, 1, 1], [1.04, 1.16, 1.04], [0.9, 0.78, 0.9], [1.28, 1.02, 1.22], [1, 1, 1]][bd]);
       const limb = (p, x, y, v1, y1, l, v2, ox) => { const a = grp(p, x, y, 0); add(a, v1, -1.5, y1, -1.5); const b = grp(a, 0, -l, 0); add(b, v2, ox === undefined ? -1.5 : ox, 0, -1.5); return [a, b]; };
-      const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? shirt(y) : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => ex === 2 && y < 3 ? bt : sk)); if (ex === 2) add(b, new Vox().fill(0, -6, -1, 4, 3, 4, bt), -2, 0, -1.5); if (ex === 6 && s < 0) add(a, new Vox().fill(0, 0, 0, 4, 2, 4, '#ffd046'), -2, -1.6, -2); return { a, b, s }; });
-      const legs = [-1, 1].map(s => { const [a, b] = limb(hips, s * 0.145, -0.05, new Vox().fill(0, 0, 0, 3, 5, 3, (x, y) => y > 1 ? c.b : sk), -4.4, 0.33, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => y === 4 ? c.b : c.a).fill(0, -6, 0, 3, 2, 5, (x, y, z) => z > 2 && y ? null : bt)); return { a, b, s }; });
+      const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? kit.pat ? shirt(x, y) : shirt(y) : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => ex === 2 && y < 3 ? bt : sk)); if (ex === 2) add(b, new Vox().fill(0, -6, -1, 4, 3, 4, bt), -2, 0, -1.5); if (ex === 6 && s < 0) add(a, new Vox().fill(0, 0, 0, 4, 2, 4, '#ffd046'), -2, -1.6, -2); return { a, b, s }; });
+      const legs = [-1, 1].map(s => { const [a, b] = limb(hips, s * 0.145, -0.05, new Vox().fill(0, 0, 0, 3, 5, 3, (x, y) => y > 1 ? c.sh : sk), -4.4, 0.33, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => y === 4 ? c.b : c.so).fill(0, -6, 0, 3, 2, 5, (x, y, z) => z > 2 && y ? null : bt)); return { a, b, s }; });
       let cape = null;
       if (ex === 1) { cape = grp(torso, 0, 0.6, -0.2); add(cape, new Vox().fill(0, -13, 0, 8, 13, 1, (x, y) => y === 0 && x % 3 === 1 ? null : y > 11 ? '#ffd046' : bt), -4, 0, -1); }
       if (ex === 3) add(torso, new Vox().fill(0, 0, 0, 6, 7, 3, (x, y, z) => z === 0 && y === 3 ? K : bt).fill(1, 0, -1, 4, 3, 1, '#ffd046'), -3, 0.6, -5);
@@ -2437,8 +2499,8 @@ const Voxel = (() => {
       if (ex === 5) add(hips, new Vox().fill(1, 0, 4, 3, 3, 2, '#45c95a').fill(1, 0, 2, 3, 2, 2, '#45c95a').fill(2, 0, 0, 1, 1, 2, '#45c95a').set(2, 3, 4, '#ffd046').set(2, 2, 2, '#ffd046'), -2.5, -1.4, -8);
       // Le même corps en gros cubes, pour l'explosion : [x, y, z, couleur]
       const B = BIT, home = [], blk = (x0, y0, z0, w, h, d, f) => { for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) home.push([(x0 + x) * B, (y0 + y + 0.5) * B, (z0 + z) * B, typeof f === 'function' ? f(x, y, z) : f]); };
-      for (const s of [-1, 1]) { blk(s > 0 ? 0.5 : -1.5, 0, -0.5, 2, 5, 2, (x, y) => y < 1 ? bt : y < 3 ? c.a : y === 3 ? sk : c.b); blk(s > 0 ? 2.1 : -3.1, 5, -0.3, 1, 5, 1, (x, y) => y > 2 ? c.a : sk); }
-      blk(-1.5, 5, -0.5, 4, 5, 2, (x, y) => y ? shirt(x) : c.b); blk(-1, 10, -1, 3, 3, 3, (x, y, z) => y > 1 || !z ? hr : sk);
+      for (const s of [-1, 1]) { blk(s > 0 ? 0.5 : -1.5, 0, -0.5, 2, 5, 2, (x, y) => y < 1 ? bt : y < 3 ? c.so : y === 3 ? sk : c.sh); blk(s > 0 ? 2.1 : -3.1, 5, -0.3, 1, 5, 1, (x, y) => y > 2 ? c.a : sk); }
+      blk(-1.5, 5, -0.5, 4, 5, 2, (x, y) => y ? shirt(x, y) : c.b); blk(-1, 10, -1, 3, 3, 3, (x, y, z) => y > 1 || !z ? hr : sk);
       const bm = new T.InstancedMesh(box(B * 0.96, B * 0.96, B * 0.96), new T.MeshLambertMaterial({ color: '#fff' }), home.length), r1 = seeded(77 + i * 13 + team * 5);
       home.forEach((q, j) => { bm.setColorAt(j, col.set(q[3])); const a = r1() * PI * 2, v = 0.6 + r1() * 3.4; q.push(Math.cos(a) * v, 1.5 + r1() * 5.5, Math.sin(a) * v, r1() * 9 - 4.5, r1() * 0.25); });
       bm.castShadow = true; bm.receiveShadow = true; bm.frustumCulled = false; bm.visible = false; g0.parent.add(bm);
@@ -2926,7 +2988,7 @@ const Emotes = (() => {
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 28, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 29, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
@@ -3037,15 +3099,12 @@ const Net = (() => {
 <script>
 (() => {
   const $ = id => document.getElementById(id), clamp = Sim.clamp, body = document.body;
-  const TEAMS = [
-    { n: 'Belleville', c: '#e5342f', s: '#ffffff' }, { n: 'Les Docks', c: '#1f4fd8', s: '#ffffff' },
-    { n: 'La Plaine', c: '#f7f5ee', s: '#1b1b2a' }, { n: 'La Gare', c: '#23212e', s: '#ff5a36' },
-    { n: 'Mistral', c: '#7b35d6', s: '#ffe14d' }, { n: 'Vieux-Port', c: '#5fc8f2', s: '#14234f' }
-  ];
+  const TEAMS = Teams.LIST;
   // Couleur au sol de chaque joueur de cet écran, reprise sur son téléphone
   const HUES = ['#ffd046', '#39e0ff', '#ff7ad9', '#8df0a0', '#ffa24d', '#b79bff', '#ffffff', '#ff6257', '#5b8cff'];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, aid: true, mute: false, name: '', place: 0, mini: 0, cup: 0, solo: 0, fill: 0, look: null, drills: {} }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
+  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, rival: -1, aid: true, mute: false, name: '', place: 0, mini: 0, cup: 0, solo: 0, fill: 0, look: null, drills: {} }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
+  if (!TEAMS[opt.team]) opt.team = 0; if (!TEAMS[opt.rival]) opt.rival = -1;
   if (opt.vs === 3) opt.vs = 1; // ancien réglage « 2 joueurs »
   const save = () => { try { localStorage.setItem('cage-options', JSON.stringify(opt)); } catch (e) { /* stockage indisponible */ } };
 
@@ -3066,18 +3125,17 @@ const Net = (() => {
   const look = new THREE.Vector3(), eye = new THREE.Vector3(0, 9, 30), v3 = new THREE.Vector3();
   const online = () => mode === 'host' || mode === 'guest';
 
-  function pickRival() {
-    const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), a = rgb(TEAMS[opt.team].c);
-    const ok = TEAMS.map((_, i) => i).filter(i => i !== opt.team && Math.hypot(...rgb(TEAMS[i].c).map((v, k) => v - a[k])) > 170);
-    return ok[Math.floor(Math.random() * ok.length)];
-  }
+  // L'adversaire choisi au réglage, sinon un tirage au sort
+  const pickRival = () => opt.rival >= 0 && opt.rival !== opt.team ? opt.rival : Teams.rival(opt.team);
   // o : humains (équipe de chacun), noms, couleurs, « mine », les joueurs de cet écran, et « hands », ceux tenus par cet ordinateur (les autres jouent au téléphone)
   function newMatch(o) {
-    clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = o.kits.map(i => TEAMS[i]); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
+    clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = Teams.dress(o.kits); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
     m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined, entry: o.mode !== 'demo' && o.drill === undefined }); for (const g of Net.guests) g.hit = 0;
     drill = o.drill === undefined ? null : Drills.create(m, o.drill); body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match';
     // Le personnage de chaque humain prend la place d'un joueur ; seul dans son équipe, tous fêtent les buts à sa façon
-    looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; looks[c.star] = l = Kit.cleanLook(l); m.players[c.star].num = l.nb; for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
+    looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; l = Kit.cleanLook(l); if (c.fixed || !kit[c.t].squad) { looks[c.star] = l; m.players[c.star].num = l.nb; m.players[c.star].own = true; } for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
+    // Sélections : les joueurs de 1998, sauf à la place d'un personnage. Celui qui dirige toute l'équipe les garde tous
+    kit.forEach((k, t) => { const l = Teams.lineup(k, m.n, m.mini); if (l) m.players.filter(p => p.team === t).forEach((p, i) => { if (p.own) return; p.nick = l[i].nick; p.num = l[i].num; looks[p.id] = l[i].look; }); });
     $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; walkIn = false; body.classList.remove('entry'); says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
   }
   const demo = () => { dirty = true; newMatch({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()], place: opt.place, mini: opt.mini, looks: [] }); };
@@ -3164,11 +3222,16 @@ const Net = (() => {
   choices('l-cup', [[0, 'Match simple'], [1, 'Tournoi à 4 équipes']], 'cup', () => lobby());
   choices('l-solo', [[0, '1 contre 1'], [1, 'Un joueur chacun']], 'solo', () => { for (const p of [me0, ...Net.guests]) p.team = -1; lobby(); });
   choices('l-fill', [[0, 'Personne'], [1, 'L’ordinateur']], 'fill', () => lobby());
-  stepper('o-team', 'Ton équipe', TEAMS.map((t, i) => [i, t.n]), 'team', soon);
+  const TL = TEAMS.map((t, i) => [i, t.squad ? t.n + ' 98' : t.n]), RL = [[-1, 'Au hasard'], ...TL], notMine = v => v !== opt.team;
+  const mates98 = after => () => { if (opt.rival === opt.team) { opt.rival = -1; sync(); save(); } after(); }; // on ne joue pas contre sa propre équipe
+  const relobby = () => { rivalKit = pickRival(); cupKits = draw4(); lobby(); };
+  stepper('o-team', 'Ton équipe', TL, 'team', mates98(soon)); stepper('l-team', 'Ton équipe', TL, 'team', mates98(relobby));
+  stepper('o-rival', 'Adversaire', RL, 'rival', soon, notMine); stepper('l-rival', 'Adversaire', RL, 'rival', relobby, notMine);
   const nameOf = (list, v) => (list.find(q => q[0] === v) || list[0])[1];
   syncs.push(() => {
-    const t = TEAMS[opt.team]; $('o-team').querySelector('output').style.setProperty('--kit', `linear-gradient(115deg,${t.c} 62%,${t.s} 62%)`);
-    $('recap').textContent = [nameOf(NS, opt.n), nameOf(LV, opt.vs).toLowerCase(), nameOf(MINS, opt.min), ...(opt.mini ? ['sans gardien'] : []), nameOf(PL, opt.place).toLowerCase()].join(', ');
+    const flag = (id, t) => $(id).querySelector('output').style.setProperty('--kit', t ? `linear-gradient(115deg,${t.c} 62%,${t.r || t.s} 62%)` : 'repeating-linear-gradient(115deg,#fff 0 6px,#9db4dc 6px 12px)');
+    for (const q of ['o-', 'l-']) { flag(q + 'team', TEAMS[opt.team]); flag(q + 'rival', TEAMS[opt.rival]); }
+    $('recap').textContent = [...(TEAMS[opt.team].squad ? [nameOf(TL, opt.team)] : []), nameOf(NS, opt.n), nameOf(LV, opt.vs).toLowerCase(), nameOf(MINS, opt.min), ...(opt.mini ? ['sans gardien'] : []), nameOf(PL, opt.place).toLowerCase()].join(', ');
   }); sync();
 
   const CMD = [
@@ -3344,7 +3407,7 @@ const Net = (() => {
   // Dit à chaque téléphone s'il joue, et ce que font ses boutons ; rien n'est renvoyé tant que rien ne change
   function tellPads() {
     for (const g of Net.guests) {
-      if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = TEAMS[room.kits[g.team]], pick = screen === 'sides';
+      if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = dressed()[g.team], pick = screen === 'sides';
       const s = { play: on, name: g.name, team: on ? kit[c.t].n : T ? T.n : pick ? 'Au milieu, tu regardes' : opt.solo || couchRoom() ? '' : 'Spectateur', kit: on ? kit[c.t].c : T ? T.c : '#bcd3f5', lobby: ['lobby', 'setup'].includes(screen), duel: !opt.solo && !!T && !couchRoom(), pick, back: ['help', 'pause', 'mode', 'sides'].includes(screen) };
       if (on) { const w = words(c); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay || m.phase === 'entry' }); }
       else s.wait = playing && screen === 'play';
@@ -3426,8 +3489,9 @@ const Net = (() => {
     const d = col - (me.team === 0 ? 0 : me.team === 1 ? 2 : 1), one = Math.sign(d); if (!d) return;
     if (Net.role === 'guest') Net.side(d); else shift(me, d);
   }; });
+  const dressed = () => room.kits.length === 2 ? Teams.dress(room.kits) : room.kits.map(i => TEAMS[i] || TEAMS[0]); // en tournoi, chaque équipe garde sa tenue principale
   function drawSides() {
-    const n = [0, 1].map(t => room.list.filter((p, i) => i && p.team === t).length), kits = room.kits.map(i => TEAMS[i] || TEAMS[0]);
+    const n = [0, 1].map(t => room.list.filter((p, i) => i && p.team === t).length), kits = dressed();
     [0, 1].forEach(t => { $('camp' + t).textContent = kits[t].n; $('sides').style.setProperty('--k' + t, kits[t].c); });
     const fill = !!(room.solo && room.fill), N = fill ? [room.n, room.n] : n, go = fill ? n[0] + n[1] > 0 : n[0] && n[1];
     $('sidesN').textContent = `${N[0]} contre ${N[1]}`; $('sidesGo').textContent = go ? `Lancer le ${N[0]} contre ${N[1]}` : 'Lancer le match'; $('sidesGo').classList.toggle('off', !go);
@@ -3471,7 +3535,7 @@ const Net = (() => {
   }
   function backToSetup() {
     cup = null; playing = false; stage2 = 'lobby'; if (mode !== 'demo') demo();
-    $('setupTitle').textContent = setupCup ? 'Tournoi' : 'Régler le match'; show('setup'); lobby();
+    $('o-rival').hidden = setupCup; $('setupTitle').textContent = setupCup ? 'Tournoi' : 'Régler le match'; show('setup'); lobby();
   }
   // Une manette appuie pendant le réglage. Vrai : c'est celle du premier joueur, elle commande le menu
   function padKey2(k, i) {
@@ -3522,14 +3586,14 @@ const Net = (() => {
     you0 = you; if (Net.role === 'host') pings = [0, ...Net.guests.map(g => g.ping)];
     $('lobbyCode').textContent = Net.code; const pads = Net.guests.filter(g => g.pad).length;
     const solo = !!room.solo; body.classList.toggle('solo', solo); body.classList.toggle('fill', !!room.fill); if (Net.role === 'host') $('launch').textContent = solo ? 'Choisir les côtés' : 'Lancer le match';
-    $('swap').hidden = solo || !room.list[you] || room.list[you].off || room.list[you].team < 0; $('join2').hidden = solo || Net.role !== 'host' || !(pads || !me0.on);
+    $('l-rival').hidden = room.kits.length > 2; $('swap').hidden = solo || !room.list[you] || room.list[you].off || room.list[you].team < 0; $('join2').hidden = solo || Net.role !== 'host' || !(pads || !me0.on);
     $('join2').textContent = me0.on ? 'Ne pas jouer sur l’ordinateur' : 'Jouer aussi sur l’ordinateur';
     const cups = room.kits.length > 2, rule = solo ? `Un joueur chacun : chaque personne garde son joueur, ${room.fill ? 'l’ordinateur complète les équipes' : 'l’ordinateur n’en dirige aucun'}. On choisit les côtés juste après.` : cups ? 'Tournoi : chacun dirige toute une équipe, l’ordinateur prend les autres.' : '1 contre 1 : chacun dirige toute son équipe. S’il manque quelqu’un, l’ordinateur prend sa place ; les autres regardent.';
     $('lobbyHint').textContent = Net.role === 'host' ? 'Donne ce code à tes amis. ' + rule
       : `${rule} ${solo && !room.fill ? '' : `${room.n} contre ${room.n}, ${room.mini ? 'petites cages sans gardien' : 'avec gardien'}. `}${room.min} minutes, terrain ${(PL[room.place] || PL[0])[1]}. ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte lance la suite quand tout le monde est là.'}`;
     for (const t of [0, 1, 2, 3]) {
       const last = solo ? 1 : room.kits.length; $('side' + t).parentNode.hidden = t >= last; if (t >= last) continue; // un joueur chacun : une seule liste, sans équipes
-      const T = TEAMS[room.kits[t]] || TEAMS[t]; $('side' + t).textContent = solo ? 'Dans le salon' : T.n; $('side' + t).style.setProperty('--k', solo ? '#5b7dc0' : T.c); const u = $('roster' + t); u.textContent = '';
+      const T = dressed()[t]; $('side' + t).textContent = solo ? 'Dans le salon' : T.n; $('side' + t).style.setProperty('--k', solo ? '#5b7dc0' : T.c); const u = $('roster' + t); u.textContent = '';
       room.list.forEach((p, i) => { if ((!solo && p.team !== t) || p.off) return; const l = document.createElement('li'); l.textContent = p.name; if (i === you) l.className = 'me'; const s = document.createElement('small'); if (i) { s.className = 'ping'; s.dataset.i = i; if (p.pad) s.dataset.pad = 1; } else s.textContent = 'hôte'; l.append(s); u.append(l); });
       if (!solo && !u.children.length) { const l = document.createElement('li'); l.className = 'ai'; l.textContent = 'Ordinateur'; u.append(l); }
     }
@@ -3566,7 +3630,7 @@ const Net = (() => {
   }
 
   /* ---------- tournoi : deux demi-finales, une finale, une coupe ---------- */
-  const draw4 = () => { const l = TEAMS.map((_, i) => i).filter(i => i !== opt.team).sort(() => Math.random() - 0.5); return [opt.team, ...l.slice(0, 3)]; };
+  const draw4 = () => { const l = Teams.family(opt.team).sort(() => Math.random() - 0.5); return [opt.team, ...l.slice(0, 3)]; };
   const ROUND = ['Demi-finale 1', 'Demi-finale 2', 'Finale'];
   const pair = i => i < 2 ? [i * 2, i * 2 + 1] : [0, 1].map(k => { const q = cup.res[k]; return q ? k * 2 + (q[0] > q[1] ? 0 : 1) : -1; });
   function startCup(list, kits) { cup = { kits, people: list, res: [null, null, null], step: 0, n: opt.n }; playing = Net.role === 'host'; cupNext(); }
@@ -3599,7 +3663,8 @@ const Net = (() => {
     $('cupMsg').textContent = won ? (v.who[v.win].length ? 'Bravo ' + v.who[v.win].join(', ') + ' !' : 'L’ordinateur soulève la coupe, cette fois.') : host ? '' : 'L’hôte lance le prochain match.';
     if (won) {
       const looks = v.looks.map(Kit.cleanLook), n = v.n, order = Array.from({ length: n }, (_, i) => i).sort((a, b) => Math.abs(a - (n - 1) / 2) - Math.abs(b - (n - 1) / 2)), list = [];
-      order.forEach((slot, i) => { const l = looks[i]; list[slot] = { team: 0, kit: T(v.win), i: i + 1, gk: false, num: l ? l.nb : [10, 7, 9, 5, 1][i], look: l, ce: l ? l.ce + 1 : 1 + i % 4 }; });
+      const squad = Teams.lineup(T(v.win), n, false); if (squad) list.push(...squad.map((p, i) => ({ team: 0, kit: T(v.win), i, gk: !i, num: p.num, look: p.look, ce: 1 + i % 4 })));
+      else order.forEach((slot, i) => { const l = looks[i]; list[slot] = { team: 0, kit: T(v.win), i: i + 1, gk: false, num: l ? l.nb : [10, 7, 9, 5, 1][i], look: l, ce: l ? l.ce + 1 : 1 + i % 4 }; });
       makeStage(list, true); Audio2.start(); Audio2.play({ k: 'cup' });
     }
     show('cup');
@@ -3806,7 +3871,7 @@ const Net = (() => {
       if (e.k === 'gold') banner('But en or', 'Le prochain but gagne', 2);
       if (e.k === 'goal' && drill) { hype = 1; shake = 0.5; shook(1, 1, 500); continue; } // l'exercice annonce lui-même le résultat
       if (e.k === 'goal') {
-        hype = 1; shake = 0.5; hud(); shook(1, 1, 500); const L = m.lastScorer || { num: 0 }, c = m.ctrl.findIndex(q => q && q.pid === L.id), who = names[c] ? names[c] : looks[L.id] && opt.name && !online() ? opt.name : `Numéro ${L.num}`;
+        hype = 1; shake = 0.5; hud(); shook(1, 1, 500); const L = m.lastScorer || { num: 0 }, c = m.ctrl.findIndex(q => q && q.pid === L.id), who = m.players[L.id] && m.players[L.id].nick ? m.players[L.id].nick : names[c] ? names[c] : looks[L.id] && opt.name && !online() ? opt.name : `Numéro ${L.num}`;
         banner('But !', L.own ? `Contre son camp, pour ${kit[e.team ? 1 : 0].n}` : `${who}, ${kit[e.team ? 1 : 0].n}`, 1.9);
       }
       if (e.k === 'goal' && mode !== 'guest') { // l'ordinateur chambre ou se lamente
@@ -3940,7 +4005,7 @@ const Net = (() => {
       const c = m.ctrl[i], on = c && marks[i].visible; el.style.display = on ? 'block' : 'none'; if (!on) return;
       const p = v.p[c.pid], q = m.players[c.pid], s = says[c.pid]; v3.set(p.x, p.y + 2.6, p.z).project(cam);
       el.style.transform = `translate(${clamp((v3.x + 1) / 2 * vw, 46, vw - 46)}px,${clamp((1 - v3.y) / 2 * vh, 60, vh - 10)}px) translateY(-100%)`;
-      const t = s ? String(s.s).slice(0, 24) : names[i] || (looks[c.pid] && opt.name) || 'Numéro ' + q.num; if (el.children[0].textContent !== t) el.children[0].textContent = t;
+      const t = s ? String(s.s).slice(0, 24) : q.nick || names[i] || (looks[c.pid] && opt.name) || 'Numéro ' + q.num; if (el.children[0].textContent !== t) el.children[0].textContent = t;
       if (!mine.includes(i)) return;
       const pw = el.children[1]; pw.style.visibility = c.charge ? 'visible' : 'hidden'; if (c.charge) {
         const x = c.charge.t / (Sim.CHARGE[c.charge.k] || 1), full = c.charge.k === 'shoot' && m.sup[c.t] >= 1; // super frappe prête : pas de zone rouge

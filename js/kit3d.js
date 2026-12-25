@@ -59,7 +59,10 @@ const Kit = (() => {
   }
   const yaw = h => Math.atan2(Math.cos(h), Math.sin(h));
   const ease = t => t * t * (3 - 2 * t);
-  const kits = (team, kit, gk) => gk ? { a: GKC[team][0], b: GKC[team][1] } : { a: kit.c, b: kit.s };
+  const kits = (team, kit, gk) => {
+    if (gk) { const [a, b] = kit.gk || GKC[team]; return { a, b, sh: b, so: a, nu: b }; }
+    return { a: kit.c, b: kit.s, sh: kit.sh || kit.s, so: kit.so || kit.c, nu: kit.nu || kit.s };
+  };
 
   function poseRig(r, v, time) {
     const run = clamp(v.v / 8.3, 0, 1), ph = v.ph, a = v.a, t = v.t;

@@ -194,7 +194,7 @@ body[data-screen=menu] #menu,body[data-screen=setup] #setup{display:flex}
 .step button{align-self:stretch;width:48px;min-height:44px;padding:0;border:0;color:inherit;display:grid;place-items:center;outline:none!important}
 .step button::before{content:"";width:12px;height:20px;background:currentColor;clip-path:polygon(100% 0,100% 100%,67% 100%,67% 80%,33% 80%,33% 60%,0 60%,0 40%,33% 40%,33% 20%,67% 20%,67% 0)}
 .step button[data-d="1"]::before{transform:scaleX(-1)}
-#o-team output::before{content:"";width:34px;height:24px;background:var(--kit);border:3px solid #16264a}
+#o-team output::before,#o-rival output::before,#l-team output::before,#l-rival output::before{content:"";width:34px;height:24px;background:var(--kit);border:3px solid #16264a}
 .pair{display:grid;grid-template-columns:2fr 1fr;gap:var(--gap);margin-top:6px}.pair .brick{justify-content:center;min-height:calc(var(--h) + 8px)}.pair .brick:focus{transform:translateY(-6px)}
 @media(max-height:700px) and (min-width:701px){#menu,#setup{--h:50px;--gap:8px}}
 @media(max-height:480px){
@@ -279,3 +279,4 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 @media(orientation:portrait){body.touch #radar{right:12px;top:62px}}
 body.touch.entry #touch,body.entry #emoBtn,body.entry #radar,body.entry #pad,body.entry #emoKeys,body.entry #sup,body.entry #score{display:none!important}
 body.entry #banner{top:auto;bottom:7%}body.entry #banner strong{font-size:min(96px,13vw,20vh);-webkit-text-stroke-width:14px}
+.settings .step{min-width:0;width:auto;min-height:46px;margin:0}.settings .step:focus{transform:none}.settings .step>span{white-space:nowrap}.settings .step output{width:176px;min-width:0;font-size:18px}.settings .step button{width:36px;padding:0;border:0}
