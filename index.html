@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=2db8de5d">
+<link rel="stylesheet" href="style.css?v=5c19fd9b">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -58,7 +58,7 @@
   <div id="o-team"></div>
   <div id="o-rival"></div>
   <button class="brick" id="addOne" aria-expanded="false" aria-controls="party"><span>Ajouter un joueur<small></small></span></button>
-  <div id="party" hidden>
+  <div id="party" class="bricks" hidden>
     <h2>Qui joue ?</h2>
     <ul id="partyList"></ul>
     <p id="partyMsg" role="status"></p>
@@ -94,17 +94,24 @@
 
 <section id="perso" class="panel">
   <h1>Mon personnage</h1>
-  <div class="row"><h2><label for="cname">Nom</label></h2><input id="cname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Joueur"></div>
-  <div class="row"><h2>Numéro</h2><div class="opts num"><button id="nbLess" aria-label="Numéro précédent">−</button><strong id="nbVal"></strong><button id="nbMore" aria-label="Numéro suivant">+</button></div></div>
-  <div class="row"><h2>Peau</h2><div class="opts dots" id="c-sk"></div></div>
-  <div id="c-hs"></div>
-  <div class="row"><h2>Cheveux</h2><div class="opts dots" id="c-hc"></div></div>
-  <div id="c-ac"></div>
-  <div id="c-fa"></div>
-  <div id="c-ex"></div>
-  <div id="c-bd"></div>
-  <div class="row"><h2>Chaussures</h2><div class="opts dots" id="c-bt"></div></div>
-  <div id="c-ce"></div>
+  <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="t-0" aria-controls="tab-0">Tête</button><button role="tab" id="t-1" aria-controls="tab-1">Tenue</button><button role="tab" id="t-2" aria-controls="tab-2">Style</button></div>
+  <div class="tab" id="tab-0" role="tabpanel" aria-labelledby="t-0">
+    <div class="row"><h2>Peau</h2><div class="opts dots" id="c-sk"></div></div>
+    <div id="c-hs"></div>
+    <div class="row"><h2>Cheveux</h2><div class="opts dots" id="c-hc"></div></div>
+    <div id="c-fa"></div>
+    <div id="c-ac"></div>
+  </div>
+  <div class="tab" id="tab-1" role="tabpanel" aria-labelledby="t-1">
+    <div class="row"><h2>Numéro</h2><div class="opts num"><button id="nbLess" aria-label="Numéro précédent">−</button><strong id="nbVal"></strong><button id="nbMore" aria-label="Numéro suivant">+</button></div></div>
+    <div id="c-ex"></div>
+    <div id="c-bd"></div>
+    <div class="row"><h2>Chaussures</h2><div class="opts dots" id="c-bt"></div></div>
+  </div>
+  <div class="tab" id="tab-2" role="tabpanel" aria-labelledby="t-2">
+    <div class="row"><h2><label for="cname">Nom</label></h2><input id="cname" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Joueur"></div>
+    <div id="c-ce"></div>
+  </div>
   <div class="go"><button class="play" id="closePerso">C’est moi</button><button id="dice">Au hasard</button></div>
 </section>
 
@@ -122,8 +129,10 @@
 
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
-  <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 22:23</p>
+  <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
+  <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
+  <p id="cmdHint"></p>
+  <p id="version">Version du 25 décembre à 22:35</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -179,6 +188,16 @@
   <button id="toMenu">Retour au menu</button>
 </section>
 
+<div id="hints" aria-hidden="true"></div>
+<div id="sure" class="bricks" role="alertdialog" aria-labelledby="sureTitle" aria-describedby="sureText" hidden>
+  <div class="mid">
+    <h1 id="sureTitle"></h1>
+    <p id="sureText"></p>
+    <button class="play" id="sureNo">Rester</button>
+    <button id="sureYes">Quitter</button>
+  </div>
+</div>
+
 <script src="js/three.min.js?v=ccabb6c3"></script>
 <script src="js/sim.js?v=91ebf512"></script>
 <script src="js/teams.js?v=d3551e7c"></script>
@@ -193,6 +212,6 @@
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
 <script src="js/net.js?v=6b50e49a"></script>
-<script src="js/main.js?v=a76ec3ed"></script>
+<script src="js/main.js?v=82aa4090"></script>
 </body>
 </html>

@@ -89,10 +89,41 @@
   }
 
   /* ---------- interface ---------- */
+  // Rubriques d'un écran ; L1 et R1 passent de l'une à l'autre
+  const tabs = { perso: { at: 0, id: 't-' }, help: { at: 0, id: 'h-' } };
+  function openTab(s, i, focus = true) {
+    const q = tabs[s]; q.at = (i + 3) % 3; $(s).scrollTop = 0;
+    for (let t = 0; t < 3; t++) { const b = $(q.id + t), on = t === q.at; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (s === 'perso') $('tab-' + t).hidden = !on; }
+    if (s === 'help') { drawCmds(); $('help').querySelector('.scroll').scrollTop = 0; $('cmdBox').setAttribute('aria-labelledby', q.id + q.at); }
+    if (focus) $(q.id + q.at).focus({ preventScroll: true });
+  }
+  for (const s in tabs) for (let t = 0; t < 3; t++) $(tabs[s].id + t).onclick = () => openTab(s, t);
+  // Aide en bas des menus : ce que font les boutons de l'appareil utilisé, sur cet écran
+  let hintKey = '';
+  function hints() {
+    const l = Input.labels(), a = document.activeElement, on = screen !== 'play' && !Touch.on, out = [];
+    if (on) {
+      const back = sure ? 'Rester' : { menu: '', pause: 'Reprendre', lobby: 'Quitter', cup: 'Quitter', sides: Net.role === 'guest' ? '' : 'Retour' }[screen];
+      if (!sure && (steps[a.id] || screen === 'sides')) out.push([['◀', '▶'], screen === 'sides' ? 'Changer de côté' : 'Changer']);
+      if (!sure && tabs[screen]) out.push([l.pad ? [l.l1, l.r1] : ['◀', '▶'], 'Rubrique']);
+      if (screen === 'help' && !sure) out.push([['▲', '▼'], 'Défiler']); else if (screen !== 'sides' || Net.role !== 'guest') out.push([[l.pad ? l.pass : 'Entrée'], 'Valider']);
+      if (back !== '') out.push([[l.pad ? l.shoot : 'Échap'], back || 'Retour']);
+    }
+    const key = JSON.stringify(out); if (key === hintKey) return; hintKey = key; const box = $('hints'); box.textContent = '';
+    for (const [keys, t] of out) { const e = document.createElement('span'); for (const k of keys) { const b = document.createElement('kbd'); b.textContent = k; e.append(b); } e.append(t); box.append(e); }
+  }
+  // Question avant de quitter ce qui serait perdu. Elle se pose par-dessus l'écran, qui reste en place dessous
+  let sure = null, shownAt = 0;
+  function ask(title, text, yes) {
+    if (sure) return; sure = { yes, from: document.activeElement }; $('sureTitle').textContent = title; $('sureText').textContent = text;
+    $('sure').hidden = false; $(screen).inert = true; $('sureNo').focus({ preventScroll: true });
+  }
+  function unask() { if (!sure) return; const f = sure.from; sure = null; $('sure').hidden = true; $(screen).inert = false; if (f && f.focus) f.focus({ preventScroll: true }); }
+  $('sureNo').onclick = () => unask(); $('sureYes').onclick = () => { const f = sure.yes; unask(); f(); };
   function show(s) {
     if (screen === 'menu' && $('menu').contains(document.activeElement)) homeSel = document.activeElement.id;
-    screen = s; body.dataset.screen = s; size(); Touch.reset();
-    const f = { menu: homeSel, setup: 'go', mode: opt.solo ? 'modeSolo' : 'modeDuel', sides: Net.role === 'guest' ? '' : 'sidesGo', perso: 'closePerso', train: 'dr' + (drill ? drill.i : Math.max(0, Drills.LIST.findIndex(x => !opt.drills[x.id]))), pause: 'resume', help: 'closeHelp', end: Net.role === 'guest' ? 'toMenu' : 'again', online: 'create', cup: Net.role === 'guest' ? 'cupQuit' : 'cupGo', lobby: Net.role === 'guest' ? ($('swap').hidden ? 'leave' : 'swap') : 'launch' }[s];
+    unask(); shownAt = performance.now(); screen = s; body.dataset.screen = s; size(); Touch.reset(); if (tabs[s]) openTab(s, tabs[s].at, false);
+    const f = { menu: homeSel, setup: 'go', mode: opt.solo ? 'modeSolo' : 'modeDuel', sides: Net.role === 'guest' ? '' : 'sidesGo', perso: 't-' + tabs.perso.at, train: 'dr' + (drill ? drill.i : Math.max(0, Drills.LIST.findIndex(x => !opt.drills[x.id]))), pause: 'resume', help: 'h-' + tabs.help.at, end: Net.role === 'guest' ? 'toMenu' : 'again', online: 'create', cup: Net.role === 'guest' ? 'cupQuit' : 'cupGo', lobby: Net.role === 'guest' ? ($('swap').hidden ? 'leave' : 'swap') : 'launch' }[s];
     if (f) $(f).focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
   }
   const steps = {}, syncs = [], sync = () => syncs.forEach(f => f());
@@ -137,16 +168,26 @@
     $('recap').textContent = [nameOf(TL, opt.team), nameOf(NS, opt.n), nameOf(LV, opt.vs).toLowerCase(), nameOf(MINS, opt.min), ...(opt.mini ? ['sans gardien'] : []), nameOf(PL, opt.place).toLowerCase()].join(', ');
   }); sync();
 
+  // [action, manette (PlayStation / Xbox), clavier, tactile], par rubrique
   const CMD = [
-    ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Stick gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick gauche à fond'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage'], ['Pause', 'Options / Menu', 'Échap', 'Bouton pause'],
-    ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', '✕'], ['Tir, dans la direction du stick (maintenir pour la puissance ; dans le rouge, il passe au-dessus)', '○ / B', 'K', '○'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', '○ maintenu'], ['Centre, transversale (maintenir pour aller plus loin ; dans le rouge, il dépasse le partenaire)', '□ / X', 'L', '□'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', '△'], ['Passe en profondeur lobée', 'L1 / LB + profondeur', 'Espace + I', 'L1 + △'],
-    ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'R1 + ○'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'R1 + ✕'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'L1 + ○'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'L1 + ✕'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'L1'],
-    ['Protéger le ballon', 'L2 / LT', 'O', 'R1 seul'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Stick droit'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', '○ puis ✕'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', '○ avant de recevoir'],
-    ['Après un but de ton équipe'], ['Sauter, ou salto en courant', '○ / B', 'K', '○'], ['Glisser (casse la clôture)', '□ / X', 'L', '□'], ['Danser, puis changer de danse', '△ / Y', 'I', '△'], ['Passer au ralenti', '✕ / A', 'J', '✕'],
-    ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'L1 ou stick droit'], ['Presser le porteur (maintenir)', '✕ / A', 'J', '✕'], ['Tacle debout', '○ / B', 'K', '○'], ['Tacle glissé', '□ / X', 'L', '□'], ['Faire sortir le gardien, ou appeler un renfort sans gardien (maintenir)', '△ / Y', 'I', '△'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'R1'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Sur une vraie manette'],
-    ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L', '✕, □'], ['Demander le ballon en profondeur', '△ / Y', 'I', '△']
+    [['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', '✕'], ['Tir, dans la direction du stick (maintenir pour la puissance ; dans le rouge, il passe au-dessus)', '○ / B', 'K', '○'], ['Super frappe, jauge pleine (part toute seule à fond)', '○ / B maintenu', 'K maintenu', '○ maintenu'], ['Centre, transversale (maintenir pour aller plus loin ; dans le rouge, il dépasse le partenaire)', '□ / X', 'L', '□'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', '△'], ['Passe en profondeur lobée', 'L1 / LB + △ / Y', 'Espace + I', 'L1 + △'],
+      ['Une-deux', 'L1 / LB + ✕ / A', 'Espace + J', 'L1 + ✕'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'L1'], ['Protéger le ballon', 'L2 / LT', 'O', 'R1 seul'],
+      ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Stick gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick gauche à fond'], ['Pause', 'Options / Menu', 'Échap', 'Bouton pause'],
+      ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L', '✕, □'], ['Demander le ballon en profondeur', '△ / Y', 'I', '△']],
+    [['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'L1 ou stick droit'], ['Presser le porteur (maintenir)', '✕ / A', 'J', '✕'], ['Tacle debout', '○ / B', 'K', '○'], ['Tacle glissé', '□ / X', 'L', '□'], ['Faire sortir le gardien, ou appeler un renfort sans gardien (maintenir)', '△ / Y', 'I', '△'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'R1'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Sur une vraie manette']],
+    [['Avec le ballon'], ['Frappe enroulée', 'R1 / RB + ○ / B', 'U + K', 'R1 + ○'], ['Passe appuyée', 'R1 / RB + ✕ / A', 'U + J', 'R1 + ✕'], ['Balle piquée', 'L1 / LB + ○ / B', 'Espace + K', 'L1 + ○'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Stick droit'], ['Feinte de frappe', '○ / B puis ✕ / A', 'K puis J', '○ puis ✕'], ['Reprise de volée, tête', '○ / B avant de recevoir', 'K avant de recevoir', '○ avant de recevoir'],
+      ['Après un but de ton équipe'], ['Sauter, ou salto en courant', '○ / B', 'K', '○'], ['Glisser (casse la clôture)', '□ / X', 'L', '□'], ['Danser, puis changer de danse', '△ / Y', 'I', '△'], ['Passer au ralenti', '✕ / A', 'J', '✕'],
+      ['Partout'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage']]
   ];
-  $('cmds').innerHTML = CMD.map(r => r.length === 1 ? `<tr class="sec"><td colspan="4">${r[0]}</td></tr>` : `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
+  // Seulement les boutons de l'appareil utilisé : sa manette, le clavier ou l'écran tactile
+  let cmdKey = '';
+  function drawCmds() {
+    const l = Input.labels(), by = Touch.on ? 3 : l.pad ? 1 : 2, key = [by, l.pass, tabs.help.at].join(); if (key === cmdKey) return; cmdKey = key;
+    const own = t => by === 1 ? t.replace(/(\S+) \/ ([^\s,]+)/g, l.pass === 'A' ? '$2' : '$1') : t;
+    $('cmds').innerHTML = CMD[tabs.help.at].map(r => r.length === 1 ? `<tr class="sec"><td colspan="2">${r[0]}</td></tr>` : `<tr><td>${r[0]}</td><td>${own(r[by])}</td></tr>`).join('');
+    $('cmdHint').textContent = by === 2 ? 'Appuie sur un bouton de ta manette pour voir ses boutons ici.' : '';
+  }
+
 
   // Sur téléphone : plein écran à l'horizontale quand le navigateur le permet
   const wide = () => {
@@ -156,6 +197,10 @@
   const screenLock = () => { const o = window.screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); };
   const toMenu = () => { if (mode !== 'demo') homeSel = 'play'; cup = null; stage2 = 'lobby'; locals = []; lastInn = null; Net.leave(); body.classList.remove('guest', 'couch', 'scan'); demo(); show('menu'); };
   // Quitter un match joué à plusieurs ici ramène au réglage : personne n'a à se reconnecter
+  const leaveCup = f => cup && cup.step < 3 ? ask('Quitter le tournoi ?', 'Les résultats seront perdus.', f) : f();
+  const leaveLobby = () => Net.role === 'guest' ? ask('Quitter le salon ?', 'Il te faudra le code pour revenir.', toMenu) : ask('Fermer le salon ?', Net.guests.length ? 'Tes invités seront déconnectés.' : 'Son code ne marchera plus.', toMenu);
+  // Après un match : retour au salon ou au réglage s'il y en a un, sinon au menu
+  const leaveEnd = () => { if (cup) leaveCup(quit); else if (!$('toLobby').hidden) $('toLobby').click(); else if (Net.role === 'guest') leaveLobby(); else toMenu(); };
   const quit = () => party() && persons().length > 1 ? backToSetup() : toMenu();
   const aids = () => { body.classList.toggle('noaid', !opt.aid); $('aid').textContent = opt.aid ? 'Masquer l’aide des boutons' : 'Afficher l’aide des boutons'; Audio2.mute(opt.mute); $('mute').textContent = opt.mute ? 'Remettre le son' : 'Couper le son'; };
   aids();
@@ -169,7 +214,7 @@
   $('again').onclick = () => cup ? cupNext() : party() ? rematch() : launch();
   $('resides').onclick = () => openSides();
   $('resume').onclick = () => show('play');
-  $('quit').onclick = quit; $('toMenu').onclick = toMenu;
+  $('quit').onclick = () => leaveCup(quit); $('toMenu').onclick = () => leaveCup(toMenu);
   $('aid').onclick = () => { opt.aid = !opt.aid; save(); aids(); };
   $('mute').onclick = () => { opt.mute = !opt.mute; save(); aids(); };
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { back = screen; show(b.dataset.open); });
@@ -215,7 +260,7 @@
   const setName = v => { opt.name = Net.cleanName(v); if (!v.trim()) opt.name = ''; save(); };
   const redo = () => { dirty = true; save(); };
   let dirty = true, stage = null, posing = 0, turning = 0;
-  const ROWS = { hs: 'Coiffure', ac: 'Tête', fa: 'Visage', ex: 'Équipement', bd: 'Silhouette', ce: 'Célébration' };
+  const ROWS = { hs: 'Coiffure', ac: 'Accessoire', fa: 'Visage', ex: 'Équipement', bd: 'Silhouette', ce: 'Célébration' };
   for (const k in ROWS) stepper('c-' + k, ROWS[k], Kit.LOOK[k].map((t, i) => [i, t]), k, () => { posing = k === 'ce' ? 3.2 : 0; if (k === 'ex' || k === 'hs') turning = 2.4; redo(); }, undefined, () => opt.look);
   for (const k in Kit.LOOK) if (!ROWS[k]) {
     const el = $('c-' + k), color = /^#/.test(Kit.LOOK[k][0]);
@@ -259,7 +304,7 @@
     show('online'); say('');
     if (embedded) { say('Le jeu en ligne est bloqué dans cette page. Ouvre le fichier cage.html dans ton navigateur.'); $('create').disabled = $('join').disabled = true; $('netBack').focus(); }
   };
-  $('netBack').onclick = toMenu; $('leave').onclick = toMenu;
+  $('netBack').onclick = toMenu; $('leave').onclick = leaveLobby;
   const busy = v => { $('create').disabled = $('join').disabled = v; };
   const failed = t => { busy(false); body.classList.remove('guest'); if (mode !== 'demo') demo(); show('online'); say(t); };
   $('create').onclick = () => {
@@ -549,7 +594,7 @@
     if (cup.step === 3) { const [a, b] = cup.res[2]; v.win = v.pairs[2][a > b ? 0 : 1]; }
     if (Net.role === 'host') { Net.all(v); if (cup.step === 3) { playing = false; lobby(); } } showCup(v);
   }
-  $('cupQuit').onclick = quit;
+  $('cupQuit').onclick = () => leaveCup(quit);
   $('cupGo').onclick = () => {
     if (cup.step === 3) { cupKits = draw4(); startCup(party() ? people() : cup.people, cupKits); return; }
     const p = pair(cup.step); kick(cup.people.filter(q => p.includes(q.team)).map(q => ({ ...q, team: p.indexOf(q.team) })), p.map(t => cup.kits[t]));
@@ -636,19 +681,34 @@
   }
 
   function navigate(k, who = 'kb') {
-    if (screen === 'sides') return sideKey(k, who);
+    if (sure) { // une question est posée : elle seule répond, et pas depuis un téléphone
+      if (typeof who === 'object') return;
+      if (k === 'back') { Audio2.play({ k: 'back' }); return unask(); } if (k === 'start') return;
+    }
+    if (!sure && screen === 'sides') return sideKey(k, who);
     if (typeof who === 'number') { if (screen === 'menu') lastPad = who; if (screen === 'setup' && !padKey2(k, who)) return; }
     if (screen === 'setup' && k === 'back' && typeof who === 'object') return; // un téléphone ne ferme pas la partie des autres
     if (k === 'start') { if (screen === 'play') return pause(); if (screen === 'pause') return show('play'); if (screen === 'menu') return openSetup(false); if (screen === 'setup') return playParty(); }
     if (screen === 'play') return;
+    if (!sure && tabs[screen] && (k === 'lb' || k === 'rb')) { Audio2.play({ k: 'move' }); return openTab(screen, tabs[screen].at + (k === 'lb' ? -1 : 1)); }
+    if (k === 'back' && ['lobby', 'cup', 'end'].includes(screen)) {
+      // Le téléphone d'un invité ne ferme rien ; et un tir pressé au coup de sifflet ne doit pas quitter l'écran de fin
+      if (typeof who === 'object' || (screen === 'end' && performance.now() - shownAt < 1000)) return;
+      Audio2.play({ k: 'back' }); if (screen === 'lobby') leaveLobby(); else if (screen === 'cup') leaveCup(quit); else leaveEnd(); return;
+    }
     if (k === 'back') { Audio2.play({ k: 'back' }); if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') toMenu(); else if (screen === 'pause') show('play'); else if (screen === 'online') toMenu(); else if (screen === 'mode') modeBack(); else if (screen === 'train') leaveTrain(); return; }
-    const root = $(screen), list = [...root.querySelectorAll('button,input,[role=spinbutton]')].filter(b => b.offsetParent && !b.disabled && b.tabIndex >= 0), a = document.activeElement;
+    const root = $(sure ? 'sure' : screen), list = [...root.querySelectorAll('button,input,[role=spinbutton]')].filter(b => b.offsetParent && !b.disabled && b.tabIndex >= 0), a = document.activeElement;
     if (k === 'ok') { Audio2.start(); if (list.includes(a)) a.click(); return; }
-    if (screen === 'help') { root.querySelector('.scroll').scrollBy(0, k === 'down' ? 90 : k === 'up' ? -90 : 0); return; }
+    if (screen === 'help' && !sure) { // haut et bas font défiler ; tout en bas, on arrive sur « Fermer »
+      const box = root.querySelector('.scroll'), end = box.scrollTop + box.clientHeight >= box.scrollHeight - 2, on = a.id === 'closeHelp';
+      if (k === 'left' || k === 'right') { Audio2.play({ k: 'move' }); openTab('help', tabs.help.at + (k === 'left' ? -1 : 1)); }
+      else if (k === 'down' && end) $('closeHelp').focus(); else if (k === 'up' && on) $('h-' + tabs.help.at).focus(); else box.scrollBy(0, k === 'down' ? 90 : -90); return;
+    }
     if (!list.includes(a)) { if (list[0]) list[0].focus(); return; }
     // Le panneau des joueurs, à droite des réglages
     if (a.id === 'addOne' && k === 'right' && $('party').offsetParent && $('party').querySelector('button')) return $('party').querySelector('button').focus();
     if ($('party').contains(a) && k === 'left' && !a.previousElementSibling.matches('button')) return $('addOne').focus();
+    if (a.role === 'tab' && (k === 'left' || k === 'right')) { Audio2.play({ k: 'move' }); return openTab(screen, tabs[screen].at + (k === 'left' ? -1 : 1)); }
     if (steps[a.id] && (k === 'left' || k === 'right')) return steps[a.id](k === 'left' ? -1 : 1);
     const r = a.getBoundingClientRect(), dx = k === 'left' ? -1 : k === 'right' ? 1 : 0, dy = k === 'up' ? -1 : k === 'down' ? 1 : 0;
     if (!dx && !dy) return;
@@ -663,7 +723,7 @@
   }
   addEventListener('keydown', e => {
     Audio2.start();
-    if (e.code === 'Escape') { Audio2.play({ k: 'back' }); if (screen === 'play') pause(); else if (screen === 'pause') show('play'); else if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') toMenu(); else if (screen === 'online') toMenu(); else if (screen === 'mode') modeBack(); else if (screen === 'train') leaveTrain(); else if (screen === 'sides' && Net.role !== 'guest') leaveSides(); return; }
+    if (e.code === 'Escape') { if (screen === 'play') { Audio2.play({ k: 'back' }); pause(); } else navigate('back'); return; }
     if (screen === 'play') { if (!e.repeat && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) { if (replay) endReplay(); else if (m.phase === 'entry') endIntro(); } if (e.code === 'Tab') e.preventDefault(); return; }
     const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code];
     if (e.target.getAttribute && e.target.getAttribute('role') === 'spinbutton' && ['Enter', 'Space'].includes(e.code)) { e.preventDefault(); navigate('ok'); return; }
@@ -943,6 +1003,7 @@
     for (const [k, who] of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
     if (Net.role === 'host') tellPads();
     if (screen === 'menu') { const n = Input.pads().length, d = !n && Touch.on ? 'Au doigt : stick à gauche, boutons à droite.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
+    hints(); if (screen === 'help') drawCmds();
     if (screen === 'perso') { time += dt; if (dirty || !stage || stage.cup) { dirty = false; makeStage([{ team: 0, kit: TEAMS[opt.team], i: 0, gk: false, num: opt.look.nb, look: opt.look }]); } stage.a[0].ce = opt.look.ce + 1; drawStage(dt); return; }
     if (screen === 'cup' && $('cup').classList.contains('final') && stage && stage.cup) { time += dt; Audio2.crowd(0.2); drawStage(dt, true); return; }
     if ((mode === 'local' || couch()) && (screen === 'pause' || screen === 'help' || (drill && screen === 'train'))) { if (!blind) paint(); return; }
