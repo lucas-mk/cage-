@@ -58,13 +58,16 @@ const Voxel = (() => {
     const soil = mesh(new T.PlaneGeometry(260, 200), new T.MeshLambertMaterial({ color: W.soil }), 0, place === 1 ? -22 : -0.05, 0, false, true); soil.rotation.x = -PI / 2; root.add(soil);
     // Couloir autour du terrain, fermé par un muret bas
     const OUT = Sim.OUT, lane = mesh(new T.PlaneGeometry(m.L + 2 * OUT, m.W + 2 * OUT), new T.MeshLambertMaterial({ color: ['#d8b183', '#6d6590', '#e6c98a', '#959ab0'][place] || '#d8b183' }), 0, -0.02, 0, false, true); lane.rotation.x = -PI / 2; root.add(lane);
-    const rim = []; for (let x = -hx - OUT - 0.25; x <= hx + OUT + 0.3; x += 0.5) rim.push([x, 0.3, -hz - OUT - 0.25, '#e9edf2'], [x, 0.02, hz + OUT + 0.25, '#e9edf2']); for (let z = -hz - OUT + 0.25; z < hz + OUT; z += 0.5) for (const s of [-1, 1]) rim.push([s * (hx + OUT + 0.25), 0.3, z, '#e9edf2']);
+    const rim = []; for (let x = -hx - OUT - 0.25; x <= hx + OUT + 0.3; x += 0.5) { if (Math.abs(x) > 2.7) rim.push([x, 0.3, -hz - OUT - 0.25, '#e9edf2']); rim.push([x, 0.02, hz + OUT + 0.25, '#e9edf2']); } for (let z = -hz - OUT + 0.25; z < hz + OUT; z += 0.5) for (const s of [-1, 1]) rim.push([s * (hx + OUT + 0.25), 0.3, z, '#e9edf2']);
     cubes(rim, [0.5, 0.6, 0.5]);
     // Clôture de briques colorées, par panneaux destructibles : le cinquième champ relie chaque brique à son panneau
     const wall = [], BR = ['#ff6257', '#ffd046', '#3fb0ff', '#ffffff'], put = (x, z, h, k, id) => { for (let j = 0; j < h; j++) wall.push(Object.assign([x, 0.25 + j * 0.5, z, h > 1 && j === h - 1 ? '#ffffff' : BR[(k >> 2) % 4]], { id })); };
     for (let i = 0; i < m.L * 2; i++) { const x = -hx + 0.25 + i * 0.5; put(x, -hz - 0.25, 2, i, Sim.panel(m, 0, x)); put(x, hz + 0.25, 1, i, Sim.panel(m, 1, x)); }
     for (const s of [-1, 1]) for (let i = 0; i < m.W * 2; i++) { const z = -hz + 0.25 + i * 0.5; if (Math.abs(z) > m.gw / 2 + 0.1) put(s * (hx + 0.25), z, 2, i, Sim.panel(m, s > 0 ? 3 : 2, z)); }
     const wallM = cubes(wall, 0.5);
+    // Portillon : devant le tunnel, la clôture s'enfonce dans le sol pendant l'entrée des équipes. k : 0 fermé, 1 ouvert
+    const door = wall.map((q, i) => i).filter(i => wall[i][2] < -hz && Math.abs(wall[i][0]) < 2); let ajar = 0;
+    const gate = k => { if (k === ajar) return; ajar = k; for (const i of door) { const q = wall[i]; wallM.setMatrixAt(i, M4.makeScale(0.5, 0.5, 0.5).setPosition(q[0], q[1] - 1.1 * k, q[2])); } wallM.instanceMatrix.needsUpdate = true; };
     // Zone interdite, avec les petites cages
     if (m.zone) for (const s of [-1, 1]) { const z = mesh(new T.CircleGeometry(m.zone, 28, s > 0 ? PI / 2 : -PI / 2, PI), new T.MeshBasicMaterial({ color: '#ff6257', transparent: true, opacity: 0.34, depthWrite: false }), s * hx, 0.03, 0, false); z.rotation.x = -PI / 2; root.add(z); }
     // Buts
@@ -135,6 +138,9 @@ const Voxel = (() => {
     };
     // Tribunes, et le public (js/crowd.js)
     const st = [], seats = []; for (let r = 0; r < (place ? 2 : 6); r++) { for (let i = 0; i < m.L + 8; i++) { st.push([-hx - 3.5 + i, 0.45 + r * 0.8, -hz - OUT - 1.1 - r, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([-hx - 3.5 + i, 1.0 + r * 0.8, -hz - OUT - 1.25 - r, 0]); } for (let i = 0; i < m.W; i++) for (const s of [-1, 1]) { st.push([s * (hx + OUT + 1.1 + r), 0.45 + r * 0.8, -hz + 0.5 + i, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([s * (hx + OUT + 1.25 + r), 1.0 + r * 0.8, -hz + 0.5 + i, -s * PI / 2]); } }
+    // Tunnel des joueurs au milieu de la tribune du fond, un montant aux couleurs de chaque équipe
+    const free = q => q[2] > -hz - OUT - 5.6 && q[2] < -hz - OUT && Math.abs(q[0]) < 3; for (const l of [st, seats]) l.splice(0, l.length, ...l.filter(q => !free(q)));
+    { const v = new Vox().fill(-5, 0, 0, 10, 7, 10, (x, y, z) => { const a = x < 5 ? 0 : 1, inn = x > 1 && x < 8 && y < 5; if (inn) return z ? null : '#0d1120'; if (z < 9) return (x > 0 && x < 9 && y < 6) ? '#1b2136' : '#aeb9c7'; return y === 6 ? '#ffffff' : kit ? (y + x) % 2 ? kit[a].c : kit[a].s : '#3fb0ff'; }); root.add(mesh(v.geo(0.5, 0, 0, -hz - OUT - 5, R), V, 0, 0, 0, true, true)); }
     cubes(st, [1, 0.8, 1]); cubes(st.filter(q => q[1] > 0.5).map(q => [q[0], q[1] / 2 - 0.2, q[2], '#aeb9c7']), [1, 2.4, 1], false);
     const crowd = Crowd.build(root, m, { V, Vox, R, seats, SKIN, HAIR, kit, place, lite, calm, land: (mat, c) => mark(mat, c) });
     // Paysage en gros cubes, propre à chaque terrain
@@ -296,7 +302,7 @@ const Voxel = (() => {
     };
     const judge = (r, v, time, keep) => {
       r.g.visible = !!v; if (!v) { r.bm.visible = false; return; }
-      pose(r, { ...v, a: v.a === 'boom' ? v.a : null }, time, keep); const f = 1 - Math.exp(-clamp01(time - r.at) * 14); r.at = time; r.pipe.visible = v.a === 'blow' || v.a === 'end';
+      pose(r, { ...v, a: v.a === 'boom' || v.a === 'hold' ? v.a : null }, time, keep); const f = 1 - Math.exp(-clamp01(time - r.at) * 14); r.at = time; r.pipe.visible = v.a === 'blow' || v.a === 'end';
       ['blow', 'point', 'end'].forEach((k, i) => { r.q[i] += ((v.a === k) - r.q[i]) * f; });
       const [up, to, end] = r.q, turn = (l, x, z, k) => { l.a.rotation.x += (x - l.a.rotation.x) * k; l.a.rotation.z += (z - l.a.rotation.z) * k; l.b.rotation.x *= 1 - k; };
       turn(r.arms[1], 0, r.arms[1].s * 2.95, up); turn(r.arms[1], -1.5, 0, to); r.arms.forEach(l => turn(l, 0, l.s * 2.6, end));
@@ -355,7 +361,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, crowd, player, crew, sweeper, referee, judge, title, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
+    let last = 0; return { ball, crowd, player, crew, sweeper, referee, judge, title, trophy, confetti, pose, smash, fence, gate, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
   }
   return { build };
 })();

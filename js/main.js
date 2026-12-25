@@ -37,11 +37,11 @@
   // o : humains (équipe de chacun), noms, couleurs, « mine », les joueurs de cet écran, et « hands », ceux tenus par cet ordinateur (les autres jouent au téléphone)
   function newMatch(o) {
     clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = o.kits.map(i => TEAMS[i]); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
-    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined });
+    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined, entry: o.mode !== 'demo' && o.drill === undefined }); for (const g of Net.guests) g.hit = 0;
     drill = o.drill === undefined ? null : Drills.create(m, o.drill); body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match';
     // Le personnage de chaque humain prend la place d'un joueur ; seul dans son équipe, tous fêtent les buts à sa façon
     looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; looks[c.star] = l = Kit.cleanLook(l); m.players[c.star].num = l.nb; for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
-    $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
+    $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; walkIn = false; body.classList.remove('entry'); says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
   }
   const demo = () => { dirty = true; newMatch({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()], place: opt.place, mini: opt.mini, looks: [] }); };
   // Le décor du menu est refait un instant après le dernier réglage, pour que les lignes défilent sans attendre
@@ -157,7 +157,7 @@
   const aids = () => { body.classList.toggle('noaid', !opt.aid); $('aid').textContent = opt.aid ? 'Masquer l’aide des boutons' : 'Afficher l’aide des boutons'; Audio2.mute(opt.mute); $('mute').textContent = opt.mute ? 'Remettre le son' : 'Couper le son'; };
   aids();
   $('pauseBtn').onclick = () => pause();
-  $('hud').parentNode.addEventListener('pointerup', e => { if (replay && mode !== 'guest' && screen === 'play' && e.pointerType === 'touch' && !e.target.closest('#pauseBtn,#emoBtn,#emoPanel')) endReplay(); });
+  $('hud').parentNode.addEventListener('pointerup', e => { if ((replay || m.phase === 'entry') && mode !== 'guest' && screen === 'play' && e.pointerType === 'touch' && !e.target.closest('#pauseBtn,#emoBtn,#emoPanel')) { if (replay) endReplay(); else endIntro(); } });
   const pause = () => { if (screen === 'play') { $('pauseMsg').textContent = ''; show('pause'); } };
   $('play').onclick = () => openSetup(false); $('toCup').onclick = () => openSetup(true); $('go').onclick = () => playParty();
   $('closeSetup').onclick = toMenu;
@@ -309,7 +309,7 @@
     for (const g of Net.guests) {
       if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = TEAMS[room.kits[g.team]], pick = screen === 'sides';
       const s = { play: on, name: g.name, team: on ? kit[c.t].n : T ? T.n : pick ? 'Au milieu, tu regardes' : opt.solo || couchRoom() ? '' : 'Spectateur', kit: on ? kit[c.t].c : T ? T.c : '#bcd3f5', lobby: ['lobby', 'setup'].includes(screen), duel: !opt.solo && !!T && !couchRoom(), pick, back: ['help', 'pause', 'mode', 'sides'].includes(screen) };
-      if (on) { const w = words(c); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay }); }
+      if (on) { const w = words(c); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay || m.phase === 'entry' }); }
       else s.wait = playing && screen === 'play';
       const j = JSON.stringify(s); if (j === g.sent) continue; g.sent = j;
       if (on && !g.on) { g.taps = {}; g.skill = null; g.hit = 0; } g.on = on; g.n = (g.n || 0) + 1; Net.to(g, { k: 'b', n: g.n, ...s });
@@ -661,7 +661,7 @@
   addEventListener('keydown', e => {
     Audio2.start();
     if (e.code === 'Escape') { Audio2.play({ k: 'back' }); if (screen === 'play') pause(); else if (screen === 'pause') show('play'); else if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') toMenu(); else if (screen === 'online') toMenu(); else if (screen === 'mode') modeBack(); else if (screen === 'train') leaveTrain(); else if (screen === 'sides' && Net.role !== 'guest') leaveSides(); return; }
-    if (screen === 'play') { if (replay && !e.repeat && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) endReplay(); if (e.code === 'Tab') e.preventDefault(); return; }
+    if (screen === 'play') { if (!e.repeat && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) { if (replay) endReplay(); else if (m.phase === 'entry') endIntro(); } if (e.code === 'Tab') e.preventDefault(); return; }
     const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code];
     if (e.target.getAttribute && e.target.getAttribute('role') === 'spinbutton' && ['Enter', 'Space'].includes(e.code)) { e.preventDefault(); navigate('ok'); return; }
     if (k && !(e.target.tagName === 'INPUT' && (k === 'left' || k === 'right'))) navigate(k);
@@ -761,6 +761,7 @@
       if (e.k === 'super') { hype = 1; shake = 0.35; shook(1, 1, 350); banner('Super !', '', 0.8); }
       if (e.k === 'break') { shake = e.s ? 0.12 : 0.45; if (!e.s) shook(0.8, 0.8, 250); }
       if (e.k === 'ready' && mine.some(i => m.ctrl[i] && m.ctrl[i].t === e.team)) banner('', 'Super frappe prête : maintiens Tir à fond', 2.2);
+      if (e.k === 'entry') { hype = 0.8; banner(kit[0].n, `contre ${kit[1].n}`, m.entry ? m.entry.line - 0.6 : 2); }
       if (e.k === 'skill') says[e.id] = { t: 0.9, s: e.name };
       if (e.k === 'ask') says[e.id] = { t: 1, s: e.s };
       if (e.k === 'whistle' && !m.score[0] && !m.score[1] && m.clock < 4 && mode !== 'guest') banner('Jouez !', '', 0.7);
@@ -793,7 +794,7 @@
       acts[i] = p.a;
     });
     // Le public tape des mains en rythme pendant la danse
-    const h = m.phase === 'goal' && m.party && m.pt > 1.6 && m.ctrl.some(c => c && c.t === m.goalTeam && v.p[c.pid] && v.p[c.pid].a === 'cele'), b = Math.floor(time / 0.42);
+    const h = m.phase === 'entry' || (m.phase === 'goal' && m.party && m.pt > 1.6 && m.ctrl.some(c => c && c.t === m.goalTeam && v.p[c.pid] && v.p[c.pid].a === 'cele')), b = Math.floor(time / 0.42);
     if (h && b !== beat) Audio2.play({ k: 'beat', up: b % 2 }); beat = b;
   }
   function ending(of) {
@@ -808,9 +809,18 @@
     playing = !!cup && Net.role === 'host'; if (Net.role === 'host') lobby(); show('end');
   }
   $('toLobby').onclick = () => { if (party()) return backToSetup(); cup = null; playing = false; demo(); show('lobby'); lobby(); };
-  function startReplay(rate) { for (const g of Net.guests) g.hit = 0; replay = { v: ring, t: 0, rate }; body.classList.add('replay'); Touch.reset(); $('skip').children[0].textContent = mode === 'guest' ? '' : Touch.on ? 'Touche pour passer' : `${keysOf().pass} pour passer`; $('skip').style.display = 'block'; $('banner').classList.remove('on'); }
+  function startReplay(rate) { for (const g of Net.guests) g.hit = 0; replay = { v: ring, t: 0, rate }; body.classList.add('replay'); Touch.reset(); $('skip').firstChild.data = 'Ralenti'; $('skip').children[0].textContent = mode === 'guest' ? '' : Touch.on ? 'Touche pour passer' : `${keysOf().pass} pour passer`; $('skip').style.display = 'block'; $('banner').classList.remove('on'); }
   function stopReplay() { replay = null; ring = []; body.classList.remove('replay'); $('skip').style.display = 'none'; }
   function endReplay() { stopReplay(); acc = 0; Sim.resume(m); prev = cur = Sim.view(m); events(); if (mode === 'host') { snapN += snapN % 2; broadcast(); } }
+
+  // Entrée des équipes : l'affichage du match attend le coup d'envoi
+  let walkIn = false;
+  function intro() {
+    const v = m.phase === 'entry'; if (v === walkIn) return; walkIn = v; body.classList.toggle('entry', v); $('skip').style.display = v && mode !== 'guest' ? 'block' : 'none';
+    if (v) $('skip').firstChild.data = 'Entrée des équipes';
+    if (v) $('skip').children[0].textContent = Touch.on ? 'Touche pour passer' : `${keysOf().pass} pour passer`; else $('banner').classList.remove('on');
+  }
+  function endIntro() { Sim.skip(m); acc = 0; prev = cur = Sim.view(m); intro(); if (mode === 'host') { snapN += snapN % 2; broadcast(); } }
 
   /* ---------- rendu ---------- */
   const mix = (a, b, k) => a + (b - a) * k;
@@ -829,7 +839,7 @@
   }
   addEventListener('resize', size);
   let base = 30;
-  const lastB = { x: 0, z: 0 };
+  const lastB = { x: 0, z: 0 }; let glide = false;
   function draw(v, dt) {
     const keep = !replay && mode !== 'demo'; // au ralenti, les traces sont déjà au sol
     v.p.forEach((p, i) => st.pose(actors[i], p, time, keep));
@@ -837,8 +847,8 @@
     const b = v.b; st.ball.position.set(b.x, b.y, b.z);
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);
-    st.tick(time); st.crowd.tick(time, dt, m, b, keep, !!drill); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
-    marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over'; if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
+    st.tick(time); st.crowd.tick(time, dt, m, b, keep, !!drill); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.gate(m.phase === 'entry' ? clamp(m.pt * 3, 0, 1) * clamp((m.entry.go + 0.6 - m.pt) * 3, 0, 1) : 0); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
+    marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over' && !(m.phase === 'entry' && m.pt < m.entry.line); if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
     { const c = m.ctrl[mine[0]], q = c && !replay && m.phase === 'play' && c.tgt >= 0 && v.p[c.tgt]; aimRing.visible = !!q; if (q) { aimRing.position.set(q.x, 0, q.z); aimRing.scale.setScalar(1 + Math.sin(time * 9) * 0.12); } }
     // Caméra
     let tx, ty, tz, lx, ly, lz, fov = 30, k = 1 - Math.exp(-dt * 5);
@@ -850,13 +860,18 @@
       const a = calm ? 0.4 : time * 0.12; tx = Math.sin(a) * 9 + b.x * 0.3; ty = 8; tz = m.W / 2 + 14; lx = b.x * 0.55; ly = 0.6; lz = b.z * 0.4 - 2; k = 1 - Math.exp(-dt * 1.5);
     } else if (replay) {
       const s = m.goalTeam ? -1 : 1; tx = mix(b.x, s * m.L / 2, 0.4); ty = 5.5; tz = m.W / 2 + 7; lx = mix(b.x, s * m.L / 2, 0.1); ly = 1; lz = b.z * 0.6; fov = 24; k = replay.t < 3 ? 1 : 1 - Math.exp(-dt * 6);
+    } else if (m.phase === 'entry' && m.pt < m.entry.go) { // face au tunnel, puis recul devant les équipes qui s'alignent
+      const E = m.entry, a = Kit.ease(clamp((m.pt - 0.5) / (E.line - 0.5), 0, 1)), wide = 2.6 + Math.max(...m.size) * 1.15, D = Math.max(9.5, wide / (0.268 * (vw / vh))), slide = clamp((m.pt - E.line) / 1.3, 0, 1);
+      lx = calm ? 0 : mix(0, mix(-0.5, 0.5, slide), a); lz = mix(-m.W / 2 - Sim.OUT, E.z, a); ly = mix(1.7, 1.75, a); tx = calm ? 0 : mix(2.6, mix(-1.8, 1.8, slide), a); ty = mix(1.7, 2.5, a); tz = calm ? E.z + D : mix(-m.W / 2 + 6.5, E.z + D, a);
+      k = calm || m.pt < 0.1 ? 1 : 1 - Math.exp(-dt * 9);
     } else {
       const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh; let D = Math.max({ 1: 23, 2: 24.5, 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : m.own && mine.length > 1 ? 1.2 : 1), 14 / (0.536 * asp));
       const us = m.own && mine.length > 1 ? mine.filter(i => m.ctrl[i]).map(i => v.p[m.ctrl[i].pid]) : [];
       const hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
       let fx = b.x, hug = null; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
       if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { hug = v.p[feting(c) ? c.pid : m.lastScorer.id]; fx = hug.x; fov = feting(c) ? 25 : 22; }
-      const o = hug || b, far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 1.5 + 4 * clamp(fx / (m.L / 2), -1, 1) : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
+      if (m.phase === 'entry') { fx = 0; k = calm ? 1 : 1 - Math.exp(-dt * 3.4); }
+      const o = hug || (m.phase === 'entry' ? { x: 0, z: 0 } : b), far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 1.5 + 4 * clamp(fx / (m.L / 2), -1, 1) : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
       if (drill && !hug) { if (!drill.ex.free) lx = clamp(lx + 5, -lim, lim); if (b.z > -6) lz -= Touch.on && !tallView ? 3.8 : 1; } // la cible à l'écran, et le joueur sous la consigne
       if (us.length && !hug) { // plusieurs personnes sur cet écran, chacune avec son joueur : tout le monde et le ballon restent dans l'image
         const all = [b, ...us], X = all.map(p => p.x), z0 = Math.min(...all.map(p => p.z)), z1 = Math.max(...all.map(p => p.z)), most = D * 1.9;
@@ -866,12 +881,13 @@
       const up = Math.max(0, Math.min(hug ? 0 : b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
       tx = lx * 0.94; ty = Z * 0.6; tz = lz + Z * 0.8;
       // Entrée des équipes, célébration, fin du match : la caméra descend pour montrer la tribune
-      const open = !drill && m.phase === 'kickoff' && !m.score[0] && !m.score[1] && m.clock < 1.7, over = m.phase === 'over' && m.pt > 0.6;
+      const open = !drill && !m.entry && m.phase === 'kickoff' && !m.score[0] && !m.score[1] && m.clock < 1.7, over = m.phase === 'over' && m.pt > 0.6;
       if (open || over || hug) {
         if (!hug) { lx = over ? (m.score[0] > m.score[1] ? 1 : -1) * m.L * 0.22 : 0; lz = -m.W * 0.3; fov = 27; }
         tx = lx * 0.94; ly = hug ? 2 : 2.6; ty = Z * 0.24; tz = lz + Z * 0.96; if (!hug) k = 1 - Math.exp(-dt * 2.5);
       }
-      if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
+      // La caméra finit son mouvement après l'entrée, sauf si on l'a passée
+      if (m.phase === 'entry') glide = m.pt > m.entry.end - 0.3; else if (m.phase === 'kickoff') { if (m.pt < 0.05 && !glide) k = 1; } else glide = false;
     }
     eye.lerp(v3.set(tx, ty, tz), k); look.lerp(v3.set(lx, ly, lz), k);
     cam.position.copy(eye);
@@ -921,7 +937,7 @@
   }
   function tick(dt, blind) {
     if (screen === 'sides' && Net.role !== 'guest' && devices()) lobby();
-    for (const [k, who] of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
+    for (const [k, who] of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
     if (Net.role === 'host') tellPads();
     if (screen === 'menu') { const n = Input.pads().length, d = !n && Touch.on ? 'Au doigt : stick à gauche, boutons à droite.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
     if (screen === 'perso') { time += dt; if (dirty || !stage || stage.cup) { dirty = false; makeStage([{ team: 0, kit: TEAMS[opt.team], i: 0, gk: false, num: opt.look.nb, look: opt.look }]); } stage.a[0].ce = opt.look.ce + 1; drawStage(dt); return; }
@@ -937,7 +953,9 @@
       if (mode !== 'guest') { endReplay(); return; }
       if (!blind) draw(replay.v[replay.v.length - 1], dt); return;
     }
+    intro();
     const inp = mode === 'demo' ? [] : local();
+    if (m.phase === 'entry' && mode !== 'guest' && screen === 'play') for (const g of Net.guests) if (g.pad && g.hit & 1) { endIntro(); break; }
     if (mode === 'guest') {
       gacc = Math.min(gacc + dt, 0.1);
       while (gacc >= Sim.DT) { gacc -= Sim.DT; if (inp[0]) { const i = { ...inp[0] }; sent.push({ n: Net.input(i), i }); if (sent.length > 40) sent.shift(); inp[0].skill = null; } wait[0] = null; }

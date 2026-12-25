@@ -287,6 +287,8 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 /* Entre L1 et R1 : le score sans les noms d'équipe, puis le radar */
 @media(max-width:950px){body.touch #score b{display:none}}
 @media(orientation:portrait){body.touch #radar{right:12px;top:62px}}
+body.touch.entry #touch,body.entry #emoBtn,body.entry #radar,body.entry #pad,body.entry #emoKeys,body.entry #sup,body.entry #score{display:none!important}
+body.entry #banner{top:auto;bottom:7%}body.entry #banner strong{font-size:min(96px,13vw,20vh);-webkit-text-stroke-width:14px}
 </style>
 </head>
 <body data-screen="menu">
@@ -402,7 +404,7 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 20:54</p>
+  <p id="version">Version du 25 décembre à 21:06</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -525,7 +527,7 @@ const Sim = (() => {
      joueur du début à la fin, l'attaque d'abord et le gardien en dernier ; l'ordinateur joue les autres.
      own : chacun garde son joueur, même seul dans son équipe ; l'ordinateur joue les autres.
      solo : un joueur par humain et personne d'autre, les équipes peuvent être inégales. Toujours en petites cages. */
-  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false, solo = false, own = false, drill = false } = {}) {
+  function create({ n = 5, minutes = 3, level = 1, humans = [0], place = 0, mini = false, solo = false, own = false, drill = false, entry = false } = {}) {
     const size = [0, 1].map(t => solo ? humans.filter(h => h === t).length : n); if (solo) { mini = own = true; n = Math.max(...size); }
     const m = {
       n, solo, own, size, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...(drill ? DRILL : SIZES[n]), gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
@@ -552,7 +554,7 @@ const Sim = (() => {
         });
       }
     }
-    kickoff(m, Math.random() < 0.5 ? 0 : 1);
+    kickoff(m, Math.random() < 0.5 ? 0 : 1); m.entry = entry ? enter(m) : null;
     return m;
   }
 
@@ -592,6 +594,44 @@ const Sim = (() => {
       c.charge = c.buf = null; c.dead = {};
       if (!c.fixed) c.pid = c.t === team ? taker.id : near(field(m, c.t), 0, 0).p.id;
     }
+  }
+
+  /* ---------- entrée des équipes ---------- */
+  // Les deux files sortent du tunnel derrière l'arbitre, s'alignent face à la caméra et saluent, puis chacun court à sa place.
+  // Les temps ne dépendent que du format : l'hôte et les invités ont les mêmes sans se les envoyer
+  function enter(m) {
+    const hz = m.W / 2, z0 = -hz - OUT - 4, z = -hz * 0.45, line = 0.9 + Math.max(...m.size) * 0.28 + (z - z0) / 8, r = m.ref;
+    for (const p of m.players) {
+      const s = -dirOf(p.team), i = p.id - p.team * m.size[0];
+      p.way = { t: 0.55 + i * 0.28, x: s * (1.5 + i * 1.15), hx: p.x, hz: p.z }; Object.assign(p, { x: s * 0.7, y: -50, z: z0, h: Math.PI / 2 });
+    }
+    Object.assign(r, { x: 0, z: z0, h: Math.PI / 2, hold: true }); m.phase = 'entry';
+    return { z, line, go: line + 1.3, end: line + 3.3 };
+  }
+  function walk(o, x, z, v, dt, face) {
+    const dx = x - o.x, dz = z - o.z, d = hyp(dx, dz), k = Math.min(v, d * 6) / (d || 1), a = Math.min(1, dt * 12);
+    o.vx += (dx * k - o.vx) * a; o.vz += (dz * k - o.vz) * a; o.x += o.vx * dt; o.z += o.vz * dt;
+    const s = hyp(o.vx, o.vz), want = s > 1.2 ? Math.atan2(o.vz, o.vx) : face; o.h = wrap(o.h + clamp(wrap(want - o.h), -10 * dt, 10 * dt)); o.ph += s * dt * 2.1; return d;
+  }
+  function entering(m, dt) {
+    const E = m.entry, r = m.ref, b = m.ball, t = m.pt, gate = -m.W / 2 + 0.8, go = t > E.go, down = Math.PI / 2;
+    for (const p of m.players) {
+      const w = p.way; if (p.out || t < w.t) continue; p.y = 0;
+      if (go) { if (!w.v) w.v = clamp(hyp(w.hx - p.x, w.hz - p.z) / 1.6, 3, 13.5); walk(p, w.hx, w.hz, w.v, dt, p.team ? Math.PI : 0); }
+      else walk(p, p.z < gate ? p.x : w.x, p.z < gate ? gate + 1 : E.z, 8, dt, down);
+      const hi = !go && t > E.line; p.cele = hi && m.ctrl.some(c => c && c.star === p.id); p.since = E.line; p.wave = hi && !p.cele; // le joueur d'un humain fait sa célébration, les autres lèvent le bras
+    }
+    if (!go) walk(r, 0, t > 0.2 ? E.z : r.z, 8, dt, down);
+    else if (r.hold) { if (walk(r, 0, -0.5, 9, dt, down) < 0.4) { r.hold = false; Object.assign(b, { x: 0, y: R, z: 0 }); } } // il pose le ballon au centre
+    else walk(r, 2.2, -4.6, 6, dt, down);
+    if (r.hold) Object.assign(b, { x: r.x + Math.cos(r.h) * 0.35, y: 1.05, z: r.z + Math.sin(r.h) * 0.35 });
+    if (t > E.end) skip(m);
+  }
+  // Fin de l'entrée, à son terme ou parce qu'un joueur la passe : tout le monde est à sa place pour le coup d'envoi
+  function skip(m) {
+    if (m.phase !== 'entry') return;
+    for (const p of m.players) { p.cele = p.wave = false; p.since = 0; } m.ref.hold = false; kickoff(m, m.kickTeam);
+    for (const c of m.ctrl) if (c) c.dead = Object.fromEntries(BTN.map(k => [k, true])); // le bouton qui a passé l'entrée ne joue pas le ballon
   }
 
   // Un humain qui s'en va emmène son joueur (partie « un joueur chacun ») ; s'il revient, son joueur rentre dans son camp
@@ -1734,13 +1774,14 @@ const Sim = (() => {
 
   function step(m, inputs = []) {
     const dt = DT, b = m.ball;
-    if (!m.clock) for (const t of [0, 1]) litter(m, t, 2);
+    if (!m.open) { m.open = true; for (const t of [0, 1]) litter(m, t, 2); if (m.entry) m.ev.push({ k: 'entry' }); }
+    if (m.phase === 'entry') { m.pt += dt; entering(m, dt); return; }
     m.clock += dt; m.pt += dt; crew(m, dt); referee(m, dt);
     if (m.phase === 'over') { for (const p of m.players) { p.wx = p.wz = 0; moveP(m, p, dt); } if (!b.owner) stepBall(m, b, dt, true); else carry(m, dt); return; }
     if (m.phase === 'kickoff') {
       for (const p of m.players) { p.wx = p.wz = 0; }
       carry(m, dt);
-      if (m.pt > (m.fair && m.clock < 3 ? 2.2 : 0.9)) { m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' }); }
+      if (m.pt > (m.fair && !m.entry && m.clock < 3 ? 2.2 : 0.9)) { m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' }); }
       return;
     }
     if (m.phase === 'goal') {
@@ -1805,11 +1846,11 @@ const Sim = (() => {
       b: { x: b.x, y: b.y, z: b.z, f: b.shot && b.shot.sup ? 1 : !b.owner && hyp(b.vx, b.vz) > 19 ? 2 : 0 },
       p: m.players.map(p => ({
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
-        a: p.out ? null : p.act ? p.act.k : p.run > 0 && m.phase === 'play' && b.owner && b.owner !== p && b.owner.team === p.team && !p.gk ? 'call' : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
+        a: p.out ? null : p.act ? p.act.k : p.run > 0 && m.phase === 'play' && b.owner && b.owner !== p && b.owner.team === p.team && !p.gk || p.wave ? 'call' : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
         t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - (p.since || 0.5)) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : p.dance || m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
       })),
       s: m.crew.map(w => ({ x: w.x, y: w.y, z: w.z, h: w.h, v: hyp(w.vx, w.vz), ph: w.ph, a: w.act ? w.act.k : w.st === 'flee' ? 'panic' : w.st === 'work' && w.sweep ? 'sweep' : null, t: w.act ? w.act.t / w.act.dur : 0, d: w.act ? w.act.d || 1 : 1 })),
-      r: m.ref && { x: m.ref.x, y: 0, z: m.ref.z, h: m.ref.h, v: hyp(m.ref.vx, m.ref.vz), ph: m.ref.ph, a: m.ref.act ? 'boom' : signal(m), t: m.ref.act ? m.ref.act.t / m.ref.act.dur : 0, d: m.ref.act ? m.ref.act.d : 1 }
+      r: m.ref && { x: m.ref.x, y: 0, z: m.ref.z, h: m.ref.h, v: hyp(m.ref.vx, m.ref.vz), ph: m.ref.ph, a: m.ref.act ? 'boom' : m.ref.hold ? 'hold' : signal(m), t: m.ref.act ? m.ref.act.t / m.ref.act.dur : 0, d: m.ref.act ? m.ref.act.d : 1 }
     };
   }
 
@@ -1819,7 +1860,7 @@ const Sim = (() => {
     q.wx = inp.mx * v; q.wz = inp.mz * v; drive(q, dt, q.ball ? 0.93 : 1); q.x += q.vx * dt; q.z += q.vz * dt;
   }
 
-  return { DT, R, CHARGE, RED, NET, SIZES, glide, create, bench, stage, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
+  return { DT, R, CHARGE, RED, NET, SIZES, glide, create, bench, stage, skip, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
 </script>
@@ -2231,13 +2272,16 @@ const Voxel = (() => {
     const soil = mesh(new T.PlaneGeometry(260, 200), new T.MeshLambertMaterial({ color: W.soil }), 0, place === 1 ? -22 : -0.05, 0, false, true); soil.rotation.x = -PI / 2; root.add(soil);
     // Couloir autour du terrain, fermé par un muret bas
     const OUT = Sim.OUT, lane = mesh(new T.PlaneGeometry(m.L + 2 * OUT, m.W + 2 * OUT), new T.MeshLambertMaterial({ color: ['#d8b183', '#6d6590', '#e6c98a', '#959ab0'][place] || '#d8b183' }), 0, -0.02, 0, false, true); lane.rotation.x = -PI / 2; root.add(lane);
-    const rim = []; for (let x = -hx - OUT - 0.25; x <= hx + OUT + 0.3; x += 0.5) rim.push([x, 0.3, -hz - OUT - 0.25, '#e9edf2'], [x, 0.02, hz + OUT + 0.25, '#e9edf2']); for (let z = -hz - OUT + 0.25; z < hz + OUT; z += 0.5) for (const s of [-1, 1]) rim.push([s * (hx + OUT + 0.25), 0.3, z, '#e9edf2']);
+    const rim = []; for (let x = -hx - OUT - 0.25; x <= hx + OUT + 0.3; x += 0.5) { if (Math.abs(x) > 2.7) rim.push([x, 0.3, -hz - OUT - 0.25, '#e9edf2']); rim.push([x, 0.02, hz + OUT + 0.25, '#e9edf2']); } for (let z = -hz - OUT + 0.25; z < hz + OUT; z += 0.5) for (const s of [-1, 1]) rim.push([s * (hx + OUT + 0.25), 0.3, z, '#e9edf2']);
     cubes(rim, [0.5, 0.6, 0.5]);
     // Clôture de briques colorées, par panneaux destructibles : le cinquième champ relie chaque brique à son panneau
     const wall = [], BR = ['#ff6257', '#ffd046', '#3fb0ff', '#ffffff'], put = (x, z, h, k, id) => { for (let j = 0; j < h; j++) wall.push(Object.assign([x, 0.25 + j * 0.5, z, h > 1 && j === h - 1 ? '#ffffff' : BR[(k >> 2) % 4]], { id })); };
     for (let i = 0; i < m.L * 2; i++) { const x = -hx + 0.25 + i * 0.5; put(x, -hz - 0.25, 2, i, Sim.panel(m, 0, x)); put(x, hz + 0.25, 1, i, Sim.panel(m, 1, x)); }
     for (const s of [-1, 1]) for (let i = 0; i < m.W * 2; i++) { const z = -hz + 0.25 + i * 0.5; if (Math.abs(z) > m.gw / 2 + 0.1) put(s * (hx + 0.25), z, 2, i, Sim.panel(m, s > 0 ? 3 : 2, z)); }
     const wallM = cubes(wall, 0.5);
+    // Portillon : devant le tunnel, la clôture s'enfonce dans le sol pendant l'entrée des équipes. k : 0 fermé, 1 ouvert
+    const door = wall.map((q, i) => i).filter(i => wall[i][2] < -hz && Math.abs(wall[i][0]) < 2); let ajar = 0;
+    const gate = k => { if (k === ajar) return; ajar = k; for (const i of door) { const q = wall[i]; wallM.setMatrixAt(i, M4.makeScale(0.5, 0.5, 0.5).setPosition(q[0], q[1] - 1.1 * k, q[2])); } wallM.instanceMatrix.needsUpdate = true; };
     // Zone interdite, avec les petites cages
     if (m.zone) for (const s of [-1, 1]) { const z = mesh(new T.CircleGeometry(m.zone, 28, s > 0 ? PI / 2 : -PI / 2, PI), new T.MeshBasicMaterial({ color: '#ff6257', transparent: true, opacity: 0.34, depthWrite: false }), s * hx, 0.03, 0, false); z.rotation.x = -PI / 2; root.add(z); }
     // Buts
@@ -2308,6 +2352,9 @@ const Voxel = (() => {
     };
     // Tribunes, et le public (js/crowd.js)
     const st = [], seats = []; for (let r = 0; r < (place ? 2 : 6); r++) { for (let i = 0; i < m.L + 8; i++) { st.push([-hx - 3.5 + i, 0.45 + r * 0.8, -hz - OUT - 1.1 - r, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([-hx - 3.5 + i, 1.0 + r * 0.8, -hz - OUT - 1.25 - r, 0]); } for (let i = 0; i < m.W; i++) for (const s of [-1, 1]) { st.push([s * (hx + OUT + 1.1 + r), 0.45 + r * 0.8, -hz + 0.5 + i, r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([s * (hx + OUT + 1.25 + r), 1.0 + r * 0.8, -hz + 0.5 + i, -s * PI / 2]); } }
+    // Tunnel des joueurs au milieu de la tribune du fond, un montant aux couleurs de chaque équipe
+    const free = q => q[2] > -hz - OUT - 5.6 && q[2] < -hz - OUT && Math.abs(q[0]) < 3; for (const l of [st, seats]) l.splice(0, l.length, ...l.filter(q => !free(q)));
+    { const v = new Vox().fill(-5, 0, 0, 10, 7, 10, (x, y, z) => { const a = x < 5 ? 0 : 1, inn = x > 1 && x < 8 && y < 5; if (inn) return z ? null : '#0d1120'; if (z < 9) return (x > 0 && x < 9 && y < 6) ? '#1b2136' : '#aeb9c7'; return y === 6 ? '#ffffff' : kit ? (y + x) % 2 ? kit[a].c : kit[a].s : '#3fb0ff'; }); root.add(mesh(v.geo(0.5, 0, 0, -hz - OUT - 5, R), V, 0, 0, 0, true, true)); }
     cubes(st, [1, 0.8, 1]); cubes(st.filter(q => q[1] > 0.5).map(q => [q[0], q[1] / 2 - 0.2, q[2], '#aeb9c7']), [1, 2.4, 1], false);
     const crowd = Crowd.build(root, m, { V, Vox, R, seats, SKIN, HAIR, kit, place, lite, calm, land: (mat, c) => mark(mat, c) });
     // Paysage en gros cubes, propre à chaque terrain
@@ -2469,7 +2516,7 @@ const Voxel = (() => {
     };
     const judge = (r, v, time, keep) => {
       r.g.visible = !!v; if (!v) { r.bm.visible = false; return; }
-      pose(r, { ...v, a: v.a === 'boom' ? v.a : null }, time, keep); const f = 1 - Math.exp(-clamp01(time - r.at) * 14); r.at = time; r.pipe.visible = v.a === 'blow' || v.a === 'end';
+      pose(r, { ...v, a: v.a === 'boom' || v.a === 'hold' ? v.a : null }, time, keep); const f = 1 - Math.exp(-clamp01(time - r.at) * 14); r.at = time; r.pipe.visible = v.a === 'blow' || v.a === 'end';
       ['blow', 'point', 'end'].forEach((k, i) => { r.q[i] += ((v.a === k) - r.q[i]) * f; });
       const [up, to, end] = r.q, turn = (l, x, z, k) => { l.a.rotation.x += (x - l.a.rotation.x) * k; l.a.rotation.z += (z - l.a.rotation.z) * k; l.b.rotation.x *= 1 - k; };
       turn(r.arms[1], 0, r.arms[1].s * 2.95, up); turn(r.arms[1], -1.5, 0, to); r.arms.forEach(l => turn(l, 0, l.s * 2.6, end));
@@ -2528,7 +2575,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, crowd, player, crew, sweeper, referee, judge, title, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
+    let last = 0; return { ball, crowd, player, crew, sweeper, referee, judge, title, trophy, confetti, pose, smash, fence, gate, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
   }
   return { build };
 })();
@@ -2647,6 +2694,7 @@ const Audio2 = (() => {
     break: e => { const s = e.s ? 0.6 : 1; tone('sine', 120 / s, 34, 0.9 * s, 0.32); hiss(900, 0.4, 0.8 * s, 0.35, 0, 260); modes(WOOD, 1, 0.5 * s, 0.25); planks(e.s ? 6 : 12, 0.3, 0.05, 0.75); },
     fans: () => { tone('sine', 175, 70, 0.45, 0.1); hiss(1500, 0.8, 0.3, 0.04); roarOr(0.45, 0.02, 1.15); },
     flare: () => { hiss(2600, 0.8, 0.2, 0.09); hiss(3600, 0.6, 0.075, 1.5, 0.05, 1900, 0.08); }, // fumigène : un craquement, puis un souffle qui s'éteint
+    entry: () => { roarOr(0.45, 0.1); sample(buf.applause, 0.7, 0.3); },
     save: () => { tone('sine', 180, 55, 0.7, 0.14); hiss(1100, 0.7, 0.45, 0.06); sigh(0.55, 0.1); sample(buf.applause, 0.35, 0.5); },
     skill: () => { hiss(900, 1.2, 0.4, 0.17, 0, 3400, 0.03); tone('sine', 520, 980, 0.05, 0.12); },
     panic: () => [0, 90].forEach((t, i) => setTimeout(() => tone('triangle', 520 + i * 160, 980 + i * 160, 0.12, 0.08), t)),
@@ -2878,7 +2926,7 @@ const Emotes = (() => {
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 27, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 28, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
@@ -3026,11 +3074,11 @@ const Net = (() => {
   // o : humains (équipe de chacun), noms, couleurs, « mine », les joueurs de cet écran, et « hands », ceux tenus par cet ordinateur (les autres jouent au téléphone)
   function newMatch(o) {
     clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = o.kits.map(i => TEAMS[i]); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
-    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined });
+    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined, entry: o.mode !== 'demo' && o.drill === undefined }); for (const g of Net.guests) g.hit = 0;
     drill = o.drill === undefined ? null : Drills.create(m, o.drill); body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match';
     // Le personnage de chaque humain prend la place d'un joueur ; seul dans son équipe, tous fêtent les buts à sa façon
     looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; looks[c.star] = l = Kit.cleanLook(l); m.players[c.star].num = l.nb; for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
-    $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
+    $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; walkIn = false; body.classList.remove('entry'); says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
   }
   const demo = () => { dirty = true; newMatch({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()], place: opt.place, mini: opt.mini, looks: [] }); };
   // Le décor du menu est refait un instant après le dernier réglage, pour que les lignes défilent sans attendre
@@ -3146,7 +3194,7 @@ const Net = (() => {
   const aids = () => { body.classList.toggle('noaid', !opt.aid); $('aid').textContent = opt.aid ? 'Masquer l’aide des boutons' : 'Afficher l’aide des boutons'; Audio2.mute(opt.mute); $('mute').textContent = opt.mute ? 'Remettre le son' : 'Couper le son'; };
   aids();
   $('pauseBtn').onclick = () => pause();
-  $('hud').parentNode.addEventListener('pointerup', e => { if (replay && mode !== 'guest' && screen === 'play' && e.pointerType === 'touch' && !e.target.closest('#pauseBtn,#emoBtn,#emoPanel')) endReplay(); });
+  $('hud').parentNode.addEventListener('pointerup', e => { if ((replay || m.phase === 'entry') && mode !== 'guest' && screen === 'play' && e.pointerType === 'touch' && !e.target.closest('#pauseBtn,#emoBtn,#emoPanel')) { if (replay) endReplay(); else endIntro(); } });
   const pause = () => { if (screen === 'play') { $('pauseMsg').textContent = ''; show('pause'); } };
   $('play').onclick = () => openSetup(false); $('toCup').onclick = () => openSetup(true); $('go').onclick = () => playParty();
   $('closeSetup').onclick = toMenu;
@@ -3298,7 +3346,7 @@ const Net = (() => {
     for (const g of Net.guests) {
       if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = TEAMS[room.kits[g.team]], pick = screen === 'sides';
       const s = { play: on, name: g.name, team: on ? kit[c.t].n : T ? T.n : pick ? 'Au milieu, tu regardes' : opt.solo || couchRoom() ? '' : 'Spectateur', kit: on ? kit[c.t].c : T ? T.c : '#bcd3f5', lobby: ['lobby', 'setup'].includes(screen), duel: !opt.solo && !!T && !couchRoom(), pick, back: ['help', 'pause', 'mode', 'sides'].includes(screen) };
-      if (on) { const w = words(c); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay }); }
+      if (on) { const w = words(c); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay || m.phase === 'entry' }); }
       else s.wait = playing && screen === 'play';
       const j = JSON.stringify(s); if (j === g.sent) continue; g.sent = j;
       if (on && !g.on) { g.taps = {}; g.skill = null; g.hit = 0; } g.on = on; g.n = (g.n || 0) + 1; Net.to(g, { k: 'b', n: g.n, ...s });
@@ -3650,7 +3698,7 @@ const Net = (() => {
   addEventListener('keydown', e => {
     Audio2.start();
     if (e.code === 'Escape') { Audio2.play({ k: 'back' }); if (screen === 'play') pause(); else if (screen === 'pause') show('play'); else if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') toMenu(); else if (screen === 'online') toMenu(); else if (screen === 'mode') modeBack(); else if (screen === 'train') leaveTrain(); else if (screen === 'sides' && Net.role !== 'guest') leaveSides(); return; }
-    if (screen === 'play') { if (replay && !e.repeat && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) endReplay(); if (e.code === 'Tab') e.preventDefault(); return; }
+    if (screen === 'play') { if (!e.repeat && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) { if (replay) endReplay(); else if (m.phase === 'entry') endIntro(); } if (e.code === 'Tab') e.preventDefault(); return; }
     const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code];
     if (e.target.getAttribute && e.target.getAttribute('role') === 'spinbutton' && ['Enter', 'Space'].includes(e.code)) { e.preventDefault(); navigate('ok'); return; }
     if (k && !(e.target.tagName === 'INPUT' && (k === 'left' || k === 'right'))) navigate(k);
@@ -3750,6 +3798,7 @@ const Net = (() => {
       if (e.k === 'super') { hype = 1; shake = 0.35; shook(1, 1, 350); banner('Super !', '', 0.8); }
       if (e.k === 'break') { shake = e.s ? 0.12 : 0.45; if (!e.s) shook(0.8, 0.8, 250); }
       if (e.k === 'ready' && mine.some(i => m.ctrl[i] && m.ctrl[i].t === e.team)) banner('', 'Super frappe prête : maintiens Tir à fond', 2.2);
+      if (e.k === 'entry') { hype = 0.8; banner(kit[0].n, `contre ${kit[1].n}`, m.entry ? m.entry.line - 0.6 : 2); }
       if (e.k === 'skill') says[e.id] = { t: 0.9, s: e.name };
       if (e.k === 'ask') says[e.id] = { t: 1, s: e.s };
       if (e.k === 'whistle' && !m.score[0] && !m.score[1] && m.clock < 4 && mode !== 'guest') banner('Jouez !', '', 0.7);
@@ -3782,7 +3831,7 @@ const Net = (() => {
       acts[i] = p.a;
     });
     // Le public tape des mains en rythme pendant la danse
-    const h = m.phase === 'goal' && m.party && m.pt > 1.6 && m.ctrl.some(c => c && c.t === m.goalTeam && v.p[c.pid] && v.p[c.pid].a === 'cele'), b = Math.floor(time / 0.42);
+    const h = m.phase === 'entry' || (m.phase === 'goal' && m.party && m.pt > 1.6 && m.ctrl.some(c => c && c.t === m.goalTeam && v.p[c.pid] && v.p[c.pid].a === 'cele')), b = Math.floor(time / 0.42);
     if (h && b !== beat) Audio2.play({ k: 'beat', up: b % 2 }); beat = b;
   }
   function ending(of) {
@@ -3797,9 +3846,18 @@ const Net = (() => {
     playing = !!cup && Net.role === 'host'; if (Net.role === 'host') lobby(); show('end');
   }
   $('toLobby').onclick = () => { if (party()) return backToSetup(); cup = null; playing = false; demo(); show('lobby'); lobby(); };
-  function startReplay(rate) { for (const g of Net.guests) g.hit = 0; replay = { v: ring, t: 0, rate }; body.classList.add('replay'); Touch.reset(); $('skip').children[0].textContent = mode === 'guest' ? '' : Touch.on ? 'Touche pour passer' : `${keysOf().pass} pour passer`; $('skip').style.display = 'block'; $('banner').classList.remove('on'); }
+  function startReplay(rate) { for (const g of Net.guests) g.hit = 0; replay = { v: ring, t: 0, rate }; body.classList.add('replay'); Touch.reset(); $('skip').firstChild.data = 'Ralenti'; $('skip').children[0].textContent = mode === 'guest' ? '' : Touch.on ? 'Touche pour passer' : `${keysOf().pass} pour passer`; $('skip').style.display = 'block'; $('banner').classList.remove('on'); }
   function stopReplay() { replay = null; ring = []; body.classList.remove('replay'); $('skip').style.display = 'none'; }
   function endReplay() { stopReplay(); acc = 0; Sim.resume(m); prev = cur = Sim.view(m); events(); if (mode === 'host') { snapN += snapN % 2; broadcast(); } }
+
+  // Entrée des équipes : l'affichage du match attend le coup d'envoi
+  let walkIn = false;
+  function intro() {
+    const v = m.phase === 'entry'; if (v === walkIn) return; walkIn = v; body.classList.toggle('entry', v); $('skip').style.display = v && mode !== 'guest' ? 'block' : 'none';
+    if (v) $('skip').firstChild.data = 'Entrée des équipes';
+    if (v) $('skip').children[0].textContent = Touch.on ? 'Touche pour passer' : `${keysOf().pass} pour passer`; else $('banner').classList.remove('on');
+  }
+  function endIntro() { Sim.skip(m); acc = 0; prev = cur = Sim.view(m); intro(); if (mode === 'host') { snapN += snapN % 2; broadcast(); } }
 
   /* ---------- rendu ---------- */
   const mix = (a, b, k) => a + (b - a) * k;
@@ -3818,7 +3876,7 @@ const Net = (() => {
   }
   addEventListener('resize', size);
   let base = 30;
-  const lastB = { x: 0, z: 0 };
+  const lastB = { x: 0, z: 0 }; let glide = false;
   function draw(v, dt) {
     const keep = !replay && mode !== 'demo'; // au ralenti, les traces sont déjà au sol
     v.p.forEach((p, i) => st.pose(actors[i], p, time, keep));
@@ -3826,8 +3884,8 @@ const Net = (() => {
     const b = v.b; st.ball.position.set(b.x, b.y, b.z);
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);
-    st.tick(time); st.crowd.tick(time, dt, m, b, keep, !!drill); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
-    marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over'; if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
+    st.tick(time); st.crowd.tick(time, dt, m, b, keep, !!drill); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.gate(m.phase === 'entry' ? clamp(m.pt * 3, 0, 1) * clamp((m.entry.go + 0.6 - m.pt) * 3, 0, 1) : 0); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
+    marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over' && !(m.phase === 'entry' && m.pt < m.entry.line); if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
     { const c = m.ctrl[mine[0]], q = c && !replay && m.phase === 'play' && c.tgt >= 0 && v.p[c.tgt]; aimRing.visible = !!q; if (q) { aimRing.position.set(q.x, 0, q.z); aimRing.scale.setScalar(1 + Math.sin(time * 9) * 0.12); } }
     // Caméra
     let tx, ty, tz, lx, ly, lz, fov = 30, k = 1 - Math.exp(-dt * 5);
@@ -3839,13 +3897,18 @@ const Net = (() => {
       const a = calm ? 0.4 : time * 0.12; tx = Math.sin(a) * 9 + b.x * 0.3; ty = 8; tz = m.W / 2 + 14; lx = b.x * 0.55; ly = 0.6; lz = b.z * 0.4 - 2; k = 1 - Math.exp(-dt * 1.5);
     } else if (replay) {
       const s = m.goalTeam ? -1 : 1; tx = mix(b.x, s * m.L / 2, 0.4); ty = 5.5; tz = m.W / 2 + 7; lx = mix(b.x, s * m.L / 2, 0.1); ly = 1; lz = b.z * 0.6; fov = 24; k = replay.t < 3 ? 1 : 1 - Math.exp(-dt * 6);
+    } else if (m.phase === 'entry' && m.pt < m.entry.go) { // face au tunnel, puis recul devant les équipes qui s'alignent
+      const E = m.entry, a = Kit.ease(clamp((m.pt - 0.5) / (E.line - 0.5), 0, 1)), wide = 2.6 + Math.max(...m.size) * 1.15, D = Math.max(9.5, wide / (0.268 * (vw / vh))), slide = clamp((m.pt - E.line) / 1.3, 0, 1);
+      lx = calm ? 0 : mix(0, mix(-0.5, 0.5, slide), a); lz = mix(-m.W / 2 - Sim.OUT, E.z, a); ly = mix(1.7, 1.75, a); tx = calm ? 0 : mix(2.6, mix(-1.8, 1.8, slide), a); ty = mix(1.7, 2.5, a); tz = calm ? E.z + D : mix(-m.W / 2 + 6.5, E.z + D, a);
+      k = calm || m.pt < 0.1 ? 1 : 1 - Math.exp(-dt * 9);
     } else {
       const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh; let D = Math.max({ 1: 23, 2: 24.5, 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : m.own && mine.length > 1 ? 1.2 : 1), 14 / (0.536 * asp));
       const us = m.own && mine.length > 1 ? mine.filter(i => m.ctrl[i]).map(i => v.p[m.ctrl[i].pid]) : [];
       const hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
       let fx = b.x, hug = null; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
       if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { hug = v.p[feting(c) ? c.pid : m.lastScorer.id]; fx = hug.x; fov = feting(c) ? 25 : 22; }
-      const o = hug || b, far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 1.5 + 4 * clamp(fx / (m.L / 2), -1, 1) : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
+      if (m.phase === 'entry') { fx = 0; k = calm ? 1 : 1 - Math.exp(-dt * 3.4); }
+      const o = hug || (m.phase === 'entry' ? { x: 0, z: 0 } : b), far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 1.5 + 4 * clamp(fx / (m.L / 2), -1, 1) : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
       if (drill && !hug) { if (!drill.ex.free) lx = clamp(lx + 5, -lim, lim); if (b.z > -6) lz -= Touch.on && !tallView ? 3.8 : 1; } // la cible à l'écran, et le joueur sous la consigne
       if (us.length && !hug) { // plusieurs personnes sur cet écran, chacune avec son joueur : tout le monde et le ballon restent dans l'image
         const all = [b, ...us], X = all.map(p => p.x), z0 = Math.min(...all.map(p => p.z)), z1 = Math.max(...all.map(p => p.z)), most = D * 1.9;
@@ -3855,12 +3918,13 @@ const Net = (() => {
       const up = Math.max(0, Math.min(hug ? 0 : b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
       tx = lx * 0.94; ty = Z * 0.6; tz = lz + Z * 0.8;
       // Entrée des équipes, célébration, fin du match : la caméra descend pour montrer la tribune
-      const open = !drill && m.phase === 'kickoff' && !m.score[0] && !m.score[1] && m.clock < 1.7, over = m.phase === 'over' && m.pt > 0.6;
+      const open = !drill && !m.entry && m.phase === 'kickoff' && !m.score[0] && !m.score[1] && m.clock < 1.7, over = m.phase === 'over' && m.pt > 0.6;
       if (open || over || hug) {
         if (!hug) { lx = over ? (m.score[0] > m.score[1] ? 1 : -1) * m.L * 0.22 : 0; lz = -m.W * 0.3; fov = 27; }
         tx = lx * 0.94; ly = hug ? 2 : 2.6; ty = Z * 0.24; tz = lz + Z * 0.96; if (!hug) k = 1 - Math.exp(-dt * 2.5);
       }
-      if (m.phase === 'kickoff' && m.pt < 0.05) k = 1;
+      // La caméra finit son mouvement après l'entrée, sauf si on l'a passée
+      if (m.phase === 'entry') glide = m.pt > m.entry.end - 0.3; else if (m.phase === 'kickoff') { if (m.pt < 0.05 && !glide) k = 1; } else glide = false;
     }
     eye.lerp(v3.set(tx, ty, tz), k); look.lerp(v3.set(lx, ly, lz), k);
     cam.position.copy(eye);
@@ -3910,7 +3974,7 @@ const Net = (() => {
   }
   function tick(dt, blind) {
     if (screen === 'sides' && Net.role !== 'guest' && devices()) lobby();
-    for (const [k, who] of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
+    for (const [k, who] of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
     if (Net.role === 'host') tellPads();
     if (screen === 'menu') { const n = Input.pads().length, d = !n && Touch.on ? 'Au doigt : stick à gauche, boutons à droite.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
     if (screen === 'perso') { time += dt; if (dirty || !stage || stage.cup) { dirty = false; makeStage([{ team: 0, kit: TEAMS[opt.team], i: 0, gk: false, num: opt.look.nb, look: opt.look }]); } stage.a[0].ce = opt.look.ce + 1; drawStage(dt); return; }
@@ -3926,7 +3990,9 @@ const Net = (() => {
       if (mode !== 'guest') { endReplay(); return; }
       if (!blind) draw(replay.v[replay.v.length - 1], dt); return;
     }
+    intro();
     const inp = mode === 'demo' ? [] : local();
+    if (m.phase === 'entry' && mode !== 'guest' && screen === 'play') for (const g of Net.guests) if (g.pad && g.hit & 1) { endIntro(); break; }
     if (mode === 'guest') {
       gacc = Math.min(gacc + dt, 0.1);
       while (gacc >= Sim.DT) { gacc -= Sim.DT; if (inp[0]) { const i = { ...inp[0] }; sent.push({ n: Net.input(i), i }); if (sent.length > 40) sent.shift(); inp[0].skill = null; } wait[0] = null; }
