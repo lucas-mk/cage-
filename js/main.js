@@ -37,7 +37,7 @@
   // o : humains (équipe de chacun), noms, couleurs, « mine », les joueurs de cet écran, et « hands », ceux tenus par cet ordinateur (les autres jouent au téléphone)
   function newMatch(o) {
     clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = o.kits.map(i => TEAMS[i]); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
-    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo });
+    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, drill: o.drill !== undefined });
     drill = o.drill === undefined ? null : Drills.create(m, o.drill); body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match';
     // Le personnage de chaque humain prend la place d'un joueur ; seul dans son équipe, tous fêtent les buts à sa façon
     looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; looks[c.star] = l = Kit.cleanLook(l); m.players[c.star].num = l.nb; for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
