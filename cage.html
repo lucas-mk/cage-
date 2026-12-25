@@ -397,7 +397,7 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 18:22</p>
+  <p id="version">Version du 25 décembre à 20:42</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -488,11 +488,11 @@ const Sim = (() => {
     5: [{ d: -13, w: 0 }, { d: -5, w: -0.28 }, { d: -4, w: 0.28 }, { d: 4, w: -0.3 }, { d: 8, w: 0.18 }],
     4: [{ d: -9, w: 0 }, { d: 0, w: -0.35 }, { d: 1, w: 0.35 }, { d: 8, w: 0 }]
   };
-  // Niveau de l'ordinateur. read = temps pour lire une passe adverse, room = distance laissée au porteur, greed = envie de tirer
+  // Niveau de l'ordinateur. read = temps pour lire une passe adverse, room = distance laissée au porteur, greed = envie de tirer, mean = tacles sans ballon par minute
   const LEVELS = [
-    { speed: 0.78, read: 0.6, steal: 0.1, tackle: 0.12, err: 2.6, gk: 0.6, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4, sup: 0.12 },
-    { speed: 0.86, read: 0.42, steal: 0.3, tackle: 0.3, err: 1.9, gk: 0.74, think: 0.42, react: 0.2, skill: 0.15, room: 1.5, greed: 0.65, sup: 0.3 },
-    { speed: 0.94, read: 0.25, steal: 0.8, tackle: 0.6, err: 1.4, gk: 0.88, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85, sup: 0.6 }
+    { speed: 0.78, read: 0.6, steal: 0.1, tackle: 0.12, err: 2.6, gk: 0.6, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4, sup: 0.12, mean: 0.8 },
+    { speed: 0.86, read: 0.42, steal: 0.3, tackle: 0.3, err: 1.9, gk: 0.74, think: 0.42, react: 0.2, skill: 0.15, room: 1.5, greed: 0.65, sup: 0.3, mean: 1.8 },
+    { speed: 0.94, read: 0.25, steal: 0.8, tackle: 0.6, err: 1.4, gk: 0.88, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85, sup: 0.6, mean: 3 }
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
   const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0 };
@@ -1169,15 +1169,15 @@ const Sim = (() => {
     }
     return best && (hyp(b.x - p.x, b.z - p.z) > far || off(b) > off(best) + 0.5) ? best : null; // un ballon à portée passe d'abord
   }
-  function tackle(m, p, slide, aim) {
+  function tackle(m, p, slide, aim, rough) { // rough : l'ordinateur vise un joueur sans ballon
     if (p.act) return;
     const b = m.ball, a = Math.atan2(b.z - p.z, b.x - p.x), d = hyp(b.x - p.x, b.z - p.z);
     // Ballon de l'autre côté : le tacle suit le stick, pour casser le panneau voulu
     let h = apart(m, p) ? (aim ? Math.atan2(aim.z, aim.x) : a) : d < 4.5 ? a : p.h, v = slide ? 12.5 : clamp(d * 5, 3, 9);
-    const q = ctlOf(m, p) && foe(m, p, slide, aim), lead = q && hyp(q.x - p.x, q.z - p.z) / 11 + 0.05, qx = q && q.x + q.vx * lead - p.x, qz = q && q.z + q.vz * lead - p.z;
+    const q = (rough || ctlOf(m, p)) && foe(m, p, slide, aim), lead = q && hyp(q.x - p.x, q.z - p.z) / 11 + 0.05, qx = q && q.x + q.vx * lead - p.x, qz = q && q.z + q.vz * lead - p.z;
     if (q) { h = Math.atan2(qz, qx); if (!slide) v = clamp(hyp(qx, qz) * 5, 4, 9); }
     p.h = h;
-    act(p, slide ? 'slide' : 'tackle', slide ? 0.74 : 0.34, { vx: Math.cos(h) * v, vz: Math.sin(h) * v, hit: false });
+    act(p, slide ? 'slide' : 'tackle', slide ? 0.74 : 0.34, { vx: Math.cos(h) * v, vz: Math.sin(h) * v, hit: false, rough: !!q });
     m.ev.push({ k: slide ? 'slide' : 'step' });
   }
 
@@ -1391,6 +1391,18 @@ const Sim = (() => {
     p.wx = a.x * v; p.wz = a.z * v;
   }
 
+  // De temps en temps, l'ordinateur tacle un adversaire sans ballon, jamais deux fois de suite le même
+  function rough(m, t, dt) {
+    const lv = m.lv[t], b = m.ball; if (!m.fair || !lv.mean || b.shot) return;
+    m.mood = m.mood || [6, 6]; if ((m.mood[t] -= dt) > 0) return;
+    for (const p of field(m, t)) {
+      if (p.act || p === b.owner || p === b.target || reg(m, p.x, p.z) >= 0) continue;
+      const q = near(field(m, 1 - t).filter(o => o !== b.owner && !gone(o) && !o.act && !(o.sore > m.clock)), p.x, p.z).p; if (!q) continue;
+      const slide = Math.random() < 0.4, d = hyp(q.x - p.x, q.z - p.z), aim = { x: (q.x - p.x) / (d || 1), z: (q.z - p.z) / (d || 1) };
+      if (d > (slide ? 3.2 : 1.9) || foe(m, p, slide, aim) !== q) continue;
+      tackle(m, p, slide, aim, true); m.mood[t] = 60 / lv.mean * rnd(0.4, 1.3); return;
+    }
+  }
   function teamAI(m, t, dt) {
     const b = m.ball, s = dirOf(t), cs = ctlsOf(m, t), mine = new Set(cs.map(c => c.pid)), solo = cs.length === 1 && !cs[0].fixed, lv = m.lv[t];
     const f = field(m, t), opp = field(m, 1 - t), own = b.owner;
@@ -1445,7 +1457,7 @@ const Sim = (() => {
         else go(m, p, gx + (b.x - gx) * 0.6, b.z * 0.5, false);
       });
     }
-    goalie(m, t, dt, poss);
+    rough(m, t, dt); goalie(m, t, dt, poss);
   }
 
   function goalie(m, t, dt, poss) {
@@ -1538,12 +1550,12 @@ const Sim = (() => {
 
   function contact(m, dt) {
     const b = m.ball, own = b.owner;
-    // Tacle d'un humain sur un adversaire sans ballon : glissé, il éclate en cubes ; debout, il trébuche
+    // Tacle sur un adversaire sans ballon : glissé, il éclate en cubes ; debout, il trébuche
     for (const p of m.players) {
-      const a = p.act; if (!a || (a.k !== 'tackle' && a.k !== 'slide') || a.foe || a.t / a.dur > 0.75 || !ctlOf(m, p)) continue;
+      const a = p.act; if (!a || (a.k !== 'tackle' && a.k !== 'slide') || a.foe || a.t / a.dur > 0.75 || !(a.rough || ctlOf(m, p))) continue;
       const slide = a.k === 'slide', fx = p.x + Math.cos(p.h) * 0.45, fz = p.z + Math.sin(p.h) * 0.45;
       const q = m.players.find(o => o.team !== p.team && !o.gk && !o.out && o !== own && !gone(o) && o.y < 0.6 && hyp(o.x - fx, o.z - fz) < (slide ? 1 : 0.75)); if (!q) continue;
-      a.foe = true; if (b.target === q) b.target = null;
+      a.foe = true; q.sore = m.clock + 10; if (b.target === q) b.target = null;
       if (slide) boom(m, q, p.h, 3); else { act(q, 'fall', 0.8, { vx: Math.cos(p.h) * 4, vz: Math.sin(p.h) * 4 }); q.noBall = 0.8; }
       m.ev.push({ k: 'trip', id: q.id });
     }
@@ -2794,7 +2806,7 @@ const Emotes = (() => {
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 25, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 26, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
