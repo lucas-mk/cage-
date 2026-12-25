@@ -73,6 +73,7 @@ const Sim = (() => {
     };
     m.props = propsOf(m); m.dirt = []; // dirt : endroits salis par les tacles et les explosions
     m.crew = [-1, 1].map((s, i) => ({ i, st: 'wait', x: s * 6, z: -m.W / 2 - 2.2, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: i * 2, act: null, wait: 14 + i * 7, busy: 0, calm: 0, slow: 0 }));
+    m.ref = drill ? null : { x: 2.2, z: -4.6, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: 0, act: null, go: false };
     for (let t = 0; t < 2; t++) {
       for (let i = 0; i < size[t]; i++) {
         m.players.push({
@@ -102,6 +103,7 @@ const Sim = (() => {
     const b = m.ball;
     m.phase = 'kickoff'; m.pt = 0; m.kickTeam = team;
     Object.assign(b, { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, owner: null, last: null, target: null, shot: null, curve: null, net: false, hold: 0 });
+    if (m.ref) Object.assign(m.ref, { act: null, x: 2.2, z: -4.6, vx: 0, vz: 0, h: Math.PI / 2, go: false });
     for (const p of m.players) {
       if (p.out) continue;
       const s = dirOf(p.team);
@@ -422,6 +424,58 @@ const Sim = (() => {
     }
     return best;
   }
+
+  /* ---------- arbitre ---------- */
+  // Il suit le jeu à distance, côté tribune du fond pour ne jamais passer devant la caméra. Il s'écarte des joueurs, moins bien du ballon : celui-ci rebondit sur lui
+  function referee(m, dt) {
+    const r = m.ref, b = m.ball, hx = m.L / 2, hz = m.W / 2, live = m.phase === 'play'; if (!r) return;
+    if (r.act) { // éclaté : il glisse un peu, puis se reconstruit
+      r.act.t += dt; const s = Math.max(0, 1 - r.act.t / r.act.dur * 4); r.vx = r.act.vx * s; r.vz = r.act.vz * s; if (r.act.t >= r.act.dur) { r.act = null; r.go = false; }
+      r.x = clamp(r.x + r.vx * dt, -hx + 0.8, hx - 0.8); r.z = clamp(r.z + r.vz * dt, -hz + 0.8, hz - 0.8); return;
+    }
+    let tx = r.x, tz = r.z, v = 0;
+    if (live) {
+      const u = b.owner || b.last, D = 6; let s = u ? -dirOf(u.team) : -1; // devant le jeu, là où partent les passes
+      tz = clamp(b.z - 3, -hz + 1.5, hz - 1.5); const back = Math.sqrt(Math.max(4, D * D - (b.z - tz) ** 2));
+      if (Math.abs(b.x - s * back) > hx - 7) s = -s; // jamais planté devant une cage : il passe derrière le jeu
+      tx = b.x - s * back; v = 7.4;
+    } else if (m.phase === 'goal' && m.pt > 2.2) { tx = 2.2; tz = -4.6; v = 3.4; }
+    const dx = tx - r.x, dz = tz - r.z, d = hyp(dx, dz); r.go = d > (r.go ? 0.7 : 2.2);
+    const k = r.go ? Math.min(v, d * 1.6) / (d || 1) : 0; let wx = dx * k, wz = dz * k;
+    if (live) {
+      // Hors de la trajectoire du ballon, et de celle des joueurs
+      const dodge = (o, reach, f) => {
+        const s2 = o.vx * o.vx + o.vz * o.vz, t = clamp(((r.x - o.x) * o.vx + (r.z - o.z) * o.vz) / (s2 + 0.01), 0, 0.6);
+        let ex = r.x - o.x - o.vx * t, ez = r.z - o.z - o.vz * t, e = hyp(ex, ez); if (e >= reach) return;
+        if (e < 0.05) { ex = -o.vz; ez = o.vx; e = hyp(ex, ez) || 1; }
+        const q = f * (1 - Math.min(e, reach) / reach); wx += ex / e * q; wz += ez / e * q;
+      };
+      if (b.y < 2.5) dodge(b.owner || b, b.owner ? 2.6 : DUCK, 14); for (const p of m.players) if (!p.out && !gone(p)) dodge(p, 1.7, 13);
+      const l = hyp(wx, wz); if (l > 8.4) { wx *= 8.4 / l; wz *= 8.4 / l; }
+    }
+    const a = Math.min(1, dt * 7); r.vx += (wx - r.vx) * a; r.vz += (wz - r.vz) * a;
+    r.x = clamp(r.x + r.vx * dt, -hx + 0.8, hx - 0.8); r.z = clamp(r.z + r.vz * dt, -hz + 0.8, hz - 0.8);
+    // Il regarde devant lui en courant, sinon le ballon ; après un but, le rond central
+    const s = hyp(r.vx, r.vz), want = s > 2.5 ? Math.atan2(r.vz, r.vx) : m.phase === 'goal' ? Math.atan2(-r.z, -r.x) : m.phase === 'over' ? Math.PI / 2 : Math.atan2(b.z - r.z, b.x - r.x);
+    r.h = wrap(r.h + clamp(wrap(want - r.h), -9 * dt, 9 * dt)); r.ph += s * dt * 2.1;
+  }
+  const DUCK = 0.6; // à quelle distance de lui il voit venir un ballon libre : plus petit, il est touché plus souvent
+  // Le ballon, parti de ox, oz, rebondit sur lui ; un tir violent, une super frappe ou un tacle glissé le fait éclater
+  function bump(m, ox, oz) {
+    const r = m.ref, b = m.ball; if (!r || r.act) return;
+    const t = m.players.find(p => p.act && p.act.k === 'slide' && !p.out && hyp(p.x - r.x, p.z - r.z) < 0.75 && hyp(p.vx, p.vz) > 3);
+    if (t) { boom(m, r, Math.atan2(t.vz, t.vx), 5); return; }
+    if (b.owner || b.y > 1.9 || b.net || segDist(r.x, r.z, ox, oz, b.x, b.z) > 0.5) return;
+    let nx = ox - r.x, nz = oz - r.z; const l = hyp(nx, nz) || 1, v = hyp(b.vx, b.vz); nx /= l; nz /= l;
+    const k = b.vx * nx + b.vz * nz; if (k >= 0) return; // il s'éloigne déjà
+    const hard = v > 17; if (hard) boom(m, r, Math.atan2(b.vz, b.vx), 5);
+    if (b.shot && b.shot.sup) return; // rien n'arrête une super frappe
+    const e = hard ? 1.35 : 1.6; b.vx -= e * k * nx; b.vz -= e * k * nz; if (hard) b.vy = Math.max(b.vy, 2);
+    b.x = r.x + nx * 0.52; b.z = r.z + nz * 0.52; b.shot = b.curve = b.target = b.deep = null; b.dip = 0;
+    m.ev.push({ k: 'ref', v: -k });
+  }
+  // Son geste : bras levé et sifflet au coup d'envoi, bras vers le centre après un but, deux bras en l'air à la fin
+  const signal = m => m.phase === 'kickoff' || (m.phase === 'play' && m.pt < 0.45 && m.clock > 0.5) ? 'blow' : m.phase === 'goal' && m.pt < 2.2 ? 'point' : m.phase === 'over' && m.pt < 4 ? 'end' : null;
 
   function release(m, p) {
     const b = m.ball;
@@ -1128,7 +1182,7 @@ const Sim = (() => {
 
   function step(m, inputs = []) {
     const dt = DT, b = m.ball;
-    m.clock += dt; m.pt += dt; crew(m, dt);
+    m.clock += dt; m.pt += dt; crew(m, dt); referee(m, dt);
     if (m.phase === 'over') { for (const p of m.players) { p.wx = p.wz = 0; moveP(m, p, dt); } if (!b.owner) stepBall(m, b, dt, true); else carry(m, dt); return; }
     if (m.phase === 'kickoff') {
       for (const p of m.players) { p.wx = p.wz = 0; }
@@ -1170,7 +1224,7 @@ const Sim = (() => {
     }
     for (const p of m.players) moveP(m, p, dt);
     collide(m); for (const p of m.players) solid(m, p, 0.3, p.x, p.z);
-    if (b.owner) carry(m, dt); else stepBall(m, b, dt, true);
+    if (b.owner) carry(m, dt); else { const ox = b.x, oz = b.z; stepBall(m, b, dt, true); bump(m, ox, oz); }
     if (b.net) { goal(m); return; }
     decor(m);
     // Ballon oublié derrière la clôture : il revient sur le terrain
@@ -1201,7 +1255,8 @@ const Sim = (() => {
         a: p.out ? null : p.act ? p.act.k : p.cele && m.pt > 0.5 ? 'cele' : b.owner === p && b.hold > 0 ? 'hold' : null,
         t: p.act ? p.act.t / p.act.dur : p.cele ? Math.max(0, m.pt - (p.since || 0.5)) : m.pt, c: p.id % 5, d: p.act ? p.act.d || 1 : p.dance || m.celes[p.id] || 1 + (p.id * 7 + 3) % 5
       })),
-      s: m.crew.map(w => ({ x: w.x, y: w.y, z: w.z, h: w.h, v: hyp(w.vx, w.vz), ph: w.ph, a: w.act ? w.act.k : w.st === 'flee' ? 'panic' : w.st === 'work' && w.sweep ? 'sweep' : null, t: w.act ? w.act.t / w.act.dur : 0, d: w.act ? w.act.d || 1 : 1 }))
+      s: m.crew.map(w => ({ x: w.x, y: w.y, z: w.z, h: w.h, v: hyp(w.vx, w.vz), ph: w.ph, a: w.act ? w.act.k : w.st === 'flee' ? 'panic' : w.st === 'work' && w.sweep ? 'sweep' : null, t: w.act ? w.act.t / w.act.dur : 0, d: w.act ? w.act.d || 1 : 1 })),
+      r: m.ref && { x: m.ref.x, y: 0, z: m.ref.z, h: m.ref.h, v: hyp(m.ref.vx, m.ref.vz), ph: m.ref.ph, a: m.ref.act ? 'boom' : signal(m), t: m.ref.act ? m.ref.act.t / m.ref.act.dur : 0, d: m.ref.act ? m.ref.act.d : 1 }
     };
   }
 

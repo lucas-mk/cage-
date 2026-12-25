@@ -179,10 +179,10 @@ const Voxel = (() => {
     // Joueurs : cubes de 7,5 cm, articulés
     const S = 0.075, BIT = 0.15;
     const player = (team, kit, i, gk, num, look, to = scene) => {
-      const c = kits(team, kit, gk), sk = look ? SKIN[look.sk] : SKIN[(i * 2 + team) % 6], hr = look ? LOOK.hc[look.hc] : HAIR[(i + team * 3) % 6], bt = look ? LOOK.bt[look.bt] : ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff'][(i + team) % 5], K = '#1a1a22', add = (p, v, ox, oy, oz) => p.add(mesh(v.geo(S, ox * S, oy * S, oz * S, R, 0.035), V, 0, 0, 0, true, true));
+      const c = kits(team, kit, gk), sk = look ? SKIN[look.sk] : SKIN[(i * 2 + team) % 6], hr = look ? LOOK.hc[look.hc] : HAIR[(i + team * 3) % 6], bt = look ? LOOK.bt[look.bt] : ['#ff4f8b', '#d8ff3e', '#ff7a2f', '#39e0ff', '#ffffff'][(i + team) % 5], K = '#1a1a22', shirt = q => kit.r && !gk && q % 2 ? kit.r : c.a, add = (p, v, ox, oy, oz) => p.add(mesh(v.geo(S, ox * S, oy * S, oz * S, R, 0.035), V, 0, 0, 0, true, true));
       const g0 = grp(to), body = grp(g0), hips = grp(body, 0, 0.86, 0), torso = grp(hips, 0, 0.1, 0), head = grp(torso, 0, 0.62, 0);
       add(hips, new Vox().fill(0, 0, 0, 7, 3, 4, c.b), -3.5, -1.6, -2);
-      const tv = new Vox().fill(0, 0, 0, 7, 8, 4, c.a); tv.fill(0, 7, 0, 7, 1, 4, (x) => x > 1 && x < 5 ? c.b : c.a); tv.fill(0, 0, 0, 7, 1, 4, c.b);
+      const tv = new Vox().fill(0, 0, 0, 7, 8, 4, shirt); tv.fill(0, 7, 0, 7, 1, 4, (x) => x > 1 && x < 5 ? c.b : shirt(x)); tv.fill(0, 0, 0, 7, 1, 4, c.b);
       const ds = String(num), w = ds.length * 4 - 1; [...ds].forEach((d, k) => DIG[d].forEach((row, y) => { for (let x = 0; x < 3; x++) if (row & (4 >> x)) { const X = 3 + Math.floor(w / 2) - (k * 4 + x); if (X >= 0 && X < 7) tv.set(X, 6 - y, 0, c.b); } })); tv.set(4, 5, 3, c.b).set(5, 5, 3, c.b);
       add(torso, tv, -3.5, 0.2, -2);
       const h = new Vox().fill(1, 0, 1, 3, 1, 3, sk).fill(-1, 1, -1, 7, 6, 7, sk); h.set(1, 4, 5, K).set(3, 4, 5, K).set(1, 3, 5, K).set(3, 3, 5, K).set(2, 1, 5, '#b5655a').set(2, 3, 6, sk).set(-2, 3, 2, sk).set(6, 3, 2, sk);
@@ -196,12 +196,12 @@ const Voxel = (() => {
       if (ac === 6) { h.fill(-2, 6, -2, 9, 3, 9, (x, y, z) => y === 0 ? '#c8892f' : y === 2 && (x % 8 === 0 || z % 8 === 0) ? null : '#aab4c6'); for (const q of [-1, 1]) { const e = q < 0 ? -3 : 7; h.set(e, 7, 2, '#fff6e0').set(e + q, 8, 2, '#fff6e0').set(e + q, 9, 2, '#fff6e0').set(e + q, 10, 2, '#fff6e0'); } }
       add(head, h, -2.5, 0, -2.5); head.scale.setScalar(0.95);
       const limb = (p, x, y, v1, y1, l, v2, ox) => { const a = grp(p, x, y, 0); add(a, v1, -1.5, y1, -1.5); const b = grp(a, 0, -l, 0); add(b, v2, ox === undefined ? -1.5 : ox, 0, -1.5); return [a, b]; };
-      const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? c.a : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, sk)); return { a, b, s }; });
+      const arms = [-1, 1].map(s => { const [a, b] = limb(torso, s * 0.375, 0.53, new Vox().fill(0, 0, 0, 3, 4, 3, (x, y) => y ? shirt(y) : c.b), -2.9, 0.23, new Vox().fill(0, -5, 0, 3, 5, 3, sk)); return { a, b, s }; });
       const legs = [-1, 1].map(s => { const [a, b] = limb(hips, s * 0.145, -0.05, new Vox().fill(0, 0, 0, 3, 5, 3, (x, y) => y > 1 ? c.b : sk), -4.4, 0.33, new Vox().fill(0, -5, 0, 3, 5, 3, (x, y) => y === 4 ? c.b : c.a).fill(0, -6, 0, 3, 2, 5, (x, y, z) => z > 2 && y ? null : bt)); return { a, b, s }; });
       // Le même corps en gros cubes, pour l'explosion : [x, y, z, couleur]
       const B = BIT, home = [], blk = (x0, y0, z0, w, h, d, f) => { for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) home.push([(x0 + x) * B, (y0 + y + 0.5) * B, (z0 + z) * B, typeof f === 'function' ? f(x, y, z) : f]); };
       for (const s of [-1, 1]) { blk(s > 0 ? 0.5 : -1.5, 0, -0.5, 2, 5, 2, (x, y) => y < 1 ? bt : y < 3 ? c.a : y === 3 ? sk : c.b); blk(s > 0 ? 2.1 : -3.1, 5, -0.3, 1, 5, 1, (x, y) => y > 2 ? c.a : sk); }
-      blk(-1.5, 5, -0.5, 4, 5, 2, (x, y) => y ? c.a : c.b); blk(-1, 10, -1, 3, 3, 3, (x, y, z) => y > 1 || !z ? hr : sk);
+      blk(-1.5, 5, -0.5, 4, 5, 2, (x, y) => y ? shirt(x) : c.b); blk(-1, 10, -1, 3, 3, 3, (x, y, z) => y > 1 || !z ? hr : sk);
       const bm = new T.InstancedMesh(box(B * 0.96, B * 0.96, B * 0.96), new T.MeshLambertMaterial({ color: '#fff' }), home.length), r1 = seeded(77 + i * 13 + team * 5);
       home.forEach((q, j) => { bm.setColorAt(j, col.set(q[3])); const a = r1() * PI * 2, v = 0.6 + r1() * 3.4; q.push(Math.cos(a) * v, 1.5 + r1() * 5.5, Math.sin(a) * v, r1() * 9 - 4.5, r1() * 0.25); });
       bm.castShadow = true; bm.receiveShadow = true; bm.frustumCulled = false; bm.visible = false; g0.parent.add(bm);
@@ -272,6 +272,18 @@ const Voxel = (() => {
       else if (work) { r.torso.rotation.set(0.28, q * 0.35, 0); r.arms.forEach(l => { l.a.rotation.set(-0.85, 0, -l.s * 0.3); l.b.rotation.x = -0.5; }); }
       if (work && keep) wipe(w.x + Math.cos(w.h) * 0.4, w.z + Math.sin(w.h) * 0.4);
     };
+    // Arbitre : maillot rayé noir et blanc, le reste en noir, un sifflet à la bouche quand il siffle
+    const referee = () => {
+      const r = player(0, { c: '#17171c', s: '#17171c', r: '#ffffff' }, 0, false, '', { sk: 2, hs: 0, hc: 0, ac: 0, bt: 5 });
+      r.pipe = mesh(new Vox().fill(0, 0, 0, 1, 1, 2, '#ffd046').geo(S, -S / 2, 0, 0, R), V, 0, 0.1, 0.26); r.head.add(r.pipe); r.q = [0, 0, 0]; r.at = 0; return r;
+    };
+    const judge = (r, v, time, keep) => {
+      r.g.visible = !!v; if (!v) { r.bm.visible = false; return; }
+      pose(r, { ...v, a: v.a === 'boom' ? v.a : null }, time, keep); const f = 1 - Math.exp(-clamp01(time - r.at) * 14); r.at = time; r.pipe.visible = v.a === 'blow' || v.a === 'end';
+      ['blow', 'point', 'end'].forEach((k, i) => { r.q[i] += ((v.a === k) - r.q[i]) * f; });
+      const [up, to, end] = r.q, turn = (l, x, z, k) => { l.a.rotation.x += (x - l.a.rotation.x) * k; l.a.rotation.z += (z - l.a.rotation.z) * k; l.b.rotation.x *= 1 - k; };
+      turn(r.arms[1], 0, r.arms[1].s * 2.95, up); turn(r.arms[1], -1.5, 0, to); r.arms.forEach(l => turn(l, 0, l.s * 2.6, end));
+    };
     const bv = new Vox(); for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) for (let z = -3; z <= 3; z++) { const d = Math.hypot(x, y, z); if (d < 3.4) { const e = [Math.abs(x), Math.abs(y), Math.abs(z)].sort(); bv.set(x, y, z, (e[2] === 3 && e[0] + e[1] <= 1) || (e[0] === 2 && e[2] === 2) ? '#23232e' : '#ffffff'); } }
     const ball = grp(scene); ball.add(mesh(bv.geo(0.066, -0.033, -0.033, -0.033, R, 0.02), V));
 
@@ -326,7 +338,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, player, crew, sweeper, title, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
+    let last = 0; return { ball, player, crew, sweeper, referee, judge, title, trophy, confetti, pose, smash, fence, lamp, flame, dust, post: post_, dispose() { rt.dispose(); pm.dispose(); }, tick: (t, hype) => { debris(Math.min(0.05, t - last)); last = t; wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; fans.forEach((f, i) => { f.position.y = Math.abs(Math.sin(t * (2.5 + hype * 6) + i * 1.3)) * (0.03 + hype * 0.32); }); } };
   }
   return { build };
 })();

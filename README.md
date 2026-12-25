@@ -9,6 +9,7 @@ Clôture : un tir violent, une super frappe ou un tacle glissé casse un panneau
 Ballon libre : appuyer sur tir, centre ou passe juste avant de le toucher le joue en une touche ; le tacle ne part que si un adversaire y arrive avant.
 Traces : les tacles creusent un sillon de cubes et un joueur désintégré laisse les siens au sol, jusqu’à la fin du match.
 Balayeurs : deux employés viennent nettoyer les vieilles traces quand le jeu est loin et fuient quand il approche ; un tir violent ou un tacle glissé les fait éclater.
+Arbitre : maillot rayé noir et blanc, il suit le jeu à distance ; le ballon rebondit sur lui, et un tir violent ou un tacle glissé le fait éclater avant qu’il revienne. Il lève le bras au coup d’envoi, montre le rond central après un but et lève les deux bras à la fin. Absent de l’entraînement.
 Entraînement : dix exercices courts (passes, tirs, frappe enroulée, balle piquée, centre, profondeur, gestes, défense, super frappe), enchaînés ou au choix, et un terrain libre. La consigne affiche les touches de l’appareil utilisé ; les exercices réussis sont retenus dans le navigateur.
 Tournoi : deux demi-finales et une finale, seul, à deux ou en ligne ; les matchs sans humain sont simulés.
 À plusieurs : un écran demande le mode. « 1 contre 1 » : chacun dirige toute son équipe. « Un joueur chacun » : chacun garde son joueur et choisit son côté (manette, clavier, téléphone ou en ligne), sans joueur de l’ordinateur ; équipes inégales possibles, 5 au maximum, petites cages, terrain à la taille des équipes (`solo` dans `js/sim.js`).
