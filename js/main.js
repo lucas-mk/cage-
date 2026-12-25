@@ -134,13 +134,13 @@
   }); sync();
 
   const CMD = [
-    ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Glisser à gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick poussé à fond'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage'], ['Pause', 'Options / Menu', 'Échap', 'Bouton en haut à droite'],
-    ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', 'Passe'], ['Tir, dans la direction du stick (maintenir pour la puissance ; dans le rouge, il passe au-dessus)', '○ / B', 'K', 'Tir'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', 'Tir maintenu'], ['Centre, transversale (maintenir pour aller plus loin ; dans le rouge, il dépasse le partenaire)', '□ / X', 'L', 'Centre'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', 'Profondeur'], ['Passe en profondeur lobée', 'L1 / LB + profondeur', 'Espace + I', 'Profondeur, glisser vers le haut'],
-    ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'Tir, glisser sur le côté'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'Passe, glisser sur le côté'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'Tir, glisser vers le haut'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'Passe, glisser vers le haut'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'Appel'],
-    ['Protéger le ballon', 'L2 / LT', 'O', 'Protéger'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Geste, toucher ou glisser'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', 'Tir puis Passe'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', 'Tir avant de recevoir'],
-    ['Après un but de ton équipe'], ['Sauter, ou salto en courant', '○ / B', 'K', 'Sauter'], ['Glisser (casse la clôture)', '□ / X', 'L', 'Glisser'], ['Danser, puis changer de danse', '△ / Y', 'I', 'Danser'], ['Passer au ralenti', '✕ / A', 'J', 'Ralenti'],
-    ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'Changer'], ['Presser le porteur (maintenir)', '✕ / A', 'J', 'Presser'], ['Tacle debout', '○ / B', 'K', 'Tacle'], ['Tacle glissé', '□ / X', 'L', 'Glisser'], ['Faire sortir le gardien, ou appeler un renfort sans gardien (maintenir)', '△ / Y', 'I', 'Gardien'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'Renfort'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Face à lui'],
-    ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L', 'Demander, En l’air'], ['Demander le ballon en profondeur', '△ / Y', 'I', 'Profondeur']
+    ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Stick gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick gauche à fond'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage'], ['Pause', 'Options / Menu', 'Échap', 'Bouton pause'],
+    ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', '✕'], ['Tir, dans la direction du stick (maintenir pour la puissance ; dans le rouge, il passe au-dessus)', '○ / B', 'K', '○'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', '○ maintenu'], ['Centre, transversale (maintenir pour aller plus loin ; dans le rouge, il dépasse le partenaire)', '□ / X', 'L', '□'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', '△'], ['Passe en profondeur lobée', 'L1 / LB + profondeur', 'Espace + I', 'L1 + △'],
+    ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'R1 + ○'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'R1 + ✕'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'L1 + ○'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'L1 + ✕'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'L1'],
+    ['Protéger le ballon', 'L2 / LT', 'O', 'R1 seul'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Stick droit'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', '○ puis ✕'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', '○ avant de recevoir'],
+    ['Après un but de ton équipe'], ['Sauter, ou salto en courant', '○ / B', 'K', '○'], ['Glisser (casse la clôture)', '□ / X', 'L', '□'], ['Danser, puis changer de danse', '△ / Y', 'I', '△'], ['Passer au ralenti', '✕ / A', 'J', '✕'],
+    ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'L1 ou stick droit'], ['Presser le porteur (maintenir)', '✕ / A', 'J', '✕'], ['Tacle debout', '○ / B', 'K', '○'], ['Tacle glissé', '□ / X', 'L', '□'], ['Faire sortir le gardien, ou appeler un renfort sans gardien (maintenir)', '△ / Y', 'I', '△'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'R1'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Sur une vraie manette'],
+    ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L', '✕, □'], ['Demander le ballon en profondeur', '△ / Y', 'I', '△']
   ];
   $('cmds').innerHTML = CMD.map(r => r.length === 1 ? `<tr class="sec"><td colspan="4">${r[0]}</td></tr>` : `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
 
@@ -201,7 +201,7 @@
   function drawCoach() {
     const x = drill.ex, l = keysOf(), key = [drill.i, drill.done, l.pass, l.l1, Touch.on].join(); if (key === coachKey) return; coachKey = key;
     $('coachN').textContent = x.free ? 'Entraînement' : `Exercice ${drill.i + 1} sur ${Drills.LIST.length - 1}`; $('coachT').textContent = x.name;
-    const t = Touch.on, how = x.how(t ? { ...l, pass: x.id === 'tackle' ? 'Presser' : 'Passe', shoot: x.id === 'tackle' ? 'Tacle' : 'Tir', lob: x.id === 'tackle' ? 'Glisser' : 'Centre', thru: 'Profondeur', dir: 'le stick' } : l, t); if ($('coachP').innerHTML !== how) $('coachP').innerHTML = how;
+    const how = x.how(l); if ($('coachP').innerHTML !== how) $('coachP').innerHTML = how;
     $('coachD').innerHTML = Array.from({ length: x.need }, (_, i) => `<i${i < drill.done ? ' class="on"' : ''}></i>`).join(''); body.classList.toggle('supon', !!(x.sup || x.free));
     spots.line.visible = x.line !== undefined; if (x.line !== undefined) spots.line.position.x = x.line;
     spots.zone.visible = !!x.zone; if (x.zone) { spots.zone.position.set(x.zone.x, 0, x.zone.z); spots.zone.scale.set(x.zone.r, 1, x.zone.r); }
@@ -306,7 +306,7 @@
     for (const g of Net.guests) {
       if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = TEAMS[room.kits[g.team]], pick = screen === 'sides';
       const s = { play: on, name: g.name, team: on ? kit[c.t].n : T ? T.n : pick ? 'Au milieu, tu regardes' : opt.solo || couchRoom() ? '' : 'Spectateur', kit: on ? kit[c.t].c : T ? T.c : '#bcd3f5', lobby: ['lobby', 'setup'].includes(screen), duel: !opt.solo && !!T && !couchRoom(), pick, back: ['help', 'pause', 'mode', 'sides'].includes(screen) };
-      if (on) { const w = words(c, true); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay }); }
+      if (on) { const w = words(c); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay }); }
       else s.wait = playing && screen === 'play';
       const j = JSON.stringify(s); if (j === g.sent) continue; g.sent = j;
       if (on && !g.on) { g.taps = {}; g.skill = null; g.hit = 0; } g.on = on; g.n = (g.n || 0) + 1; Net.to(g, { k: 'b', n: g.n, ...s });
@@ -663,17 +663,17 @@
   const air = c => c.attack && !mate(c) && c.lift > 0;
   const mate = c => { const o = m.ball.owner; return !!(c.fixed && o && o.team === c.t && o.id !== c.pid); }; // le ballon est à un partenaire
   // Ce que fait chaque bouton pour ce joueur, en ce moment
-  function words(c, touch) {
-    const fete = feting(c) && !replay, t = fete ? { pass: 'Ralenti', shoot: 'Sauter', lob: 'Glisser', thru: 'Danser' } : mate(c) ? { pass: 'Demander', shoot: 'Reprise', lob: 'En l’air', thru: 'Profondeur' } : c.attack ? { pass: 'Passe', shoot: 'Tir', lob: 'Centre', thru: air(c) && !touch ? 'Lobée' : 'Profondeur' } : { pass: 'Presser', shoot: 'Tacle', lob: 'Glisser', thru: m.solo ? 'Presser' : m.mini ? 'Renfort' : 'Gardien' };
-    return { t, all: { ...t, extra: c.attack ? 'Geste' : m.solo ? 'Presser' : 'Renfort', jockey: c.attack ? 'Protéger' : 'Face à lui', sw: c.attack ? 'Appel' : 'Changer' }, atk: !!c.attack && !fete, fete };
+  function words(c) {
+    const fete = feting(c) && !replay, t = fete ? { pass: 'Ralenti', shoot: 'Sauter', lob: 'Glisser', thru: 'Danser' } : mate(c) ? { pass: 'Demander', shoot: 'Reprise', lob: 'En l’air', thru: 'Profondeur' } : c.attack ? { pass: 'Passe', shoot: 'Tir', lob: 'Centre', thru: air(c) ? 'Lobée' : 'Profondeur' } : { pass: 'Presser', shoot: 'Tacle', lob: 'Glisser', thru: m.solo ? 'Presser' : m.mini ? 'Renfort' : 'Gardien' };
+    return { t, atk: !!c.attack && !fete, fete };
   }
   // Un seul joueur, au téléphone : l'aide montre les boutons de son écran
   const phone = () => !hands.length && mine.length > 0, keysOf = () => phone() ? { pass: '✕', shoot: '○', lob: '□', thru: '△', pad: true } : Input.labels();
   function padHelp() {
     const c = m.ctrl[phone() && mine.length === 1 ? mine[0] : hands[0]]; $('pad').style.visibility = c ? 'visible' : 'hidden'; if (!c) return;
-    const l = keysOf(), { t, all, atk, fete } = words(c, Touch.on), key = l.pass + Object.values(all) + atk + fete; if (key === padKey) return; padKey = key;
+    const l = keysOf(), { t, atk, fete } = words(c), key = l.pass + Object.values(t) + atk + fete; if (key === padKey) return; padKey = key;
     body.classList.toggle('fete', fete);
-    Touch.label(all, atk, c.fixed);
+    Touch.ball(atk);
     const pos = { thru: [107, 24], pass: [107, 106], lob: [42, 65], shoot: [172, 65] };
     $('pad').innerHTML = Object.keys(pos).map(k => `<div style="left:${pos[k][0]}px;top:${pos[k][1]}px"><kbd>${l[k]}</kbd>${t[k]}</div>`).join('');
   }
@@ -839,7 +839,7 @@
       const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 1: 23, 2: 24.5, 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : m.solo && mine.length > 1 ? 1.2 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
       let fx = b.x, hug = null; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
       if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { hug = v.p[feting(c) ? c.pid : m.lastScorer.id]; fx = hug.x; fov = feting(c) ? 25 : 22; }
-      const o = hug || b, far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 3 : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
+      const o = hug || b, far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 1.5 + 4 * clamp(fx / (m.L / 2), -1, 1) : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
       if (drill && !hug) { if (!drill.ex.free) lx = clamp(lx + 5, -lim, lim); if (b.z > -6) lz -= Touch.on && !tallView ? 3.8 : 1; } // la cible à l'écran, et le joueur sous la consigne
       const up = Math.max(0, Math.min(hug ? 0 : b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
       tx = lx * 0.94; ty = Z * 0.6; tz = lz + Z * 0.8;

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=5868fb18">
+<link rel="stylesheet" href="style.css?v=cf1927ae">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -28,8 +28,9 @@
 
 <div id="touch" aria-hidden="true">
   <div id="stick"><i></i><b id="knob"></b></div>
-  <button tabindex="-1" data-b="thru"><span>Profondeur</span></button><button tabindex="-1" data-b="lob"><span>Centre</span></button><button tabindex="-1" data-b="shoot"><span>Tir</span></button><button tabindex="-1" data-b="pass"><span>Passe</span></button>
-  <button tabindex="-1" data-b="extra"><span>Geste</span></button><button tabindex="-1" data-b="jockey"><span>Protéger</span></button><button tabindex="-1" data-b="sw"><span>Appel</span></button>
+  <div id="stick2"><i></i><b id="knob2"></b></div>
+  <button tabindex="-1" data-b="sw"><span>L1</span></button><button tabindex="-1" data-b="fin"><span>R1</span></button>
+  <button tabindex="-1" data-b="thru"><svg viewBox="0 0 24 24"><path d="M12 4 21 19.5H3Z"/></svg></button><button tabindex="-1" data-b="lob"><svg viewBox="0 0 24 24"><path d="M4.5 4.5h15v15h-15Z"/></svg></button><button tabindex="-1" data-b="shoot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></svg></button><button tabindex="-1" data-b="pass"><svg viewBox="0 0 24 24"><path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/></svg></button>
 </div>
 <button id="pauseBtn" tabindex="-1" aria-label="Pause"><i></i><i></i></button>
 <button id="emoBtn" tabindex="-1" aria-label="Émotes"></button>
@@ -117,7 +118,7 @@
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 17:28</p>
+  <p id="version">Version du 25 décembre à 17:37</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -171,18 +172,18 @@
 </section>
 
 <script src="js/three.min.js?v=ccabb6c3"></script>
-<script src="js/sim.js?v=87981a82"></script>
-<script src="js/drills.js?v=58da7d93"></script>
+<script src="js/sim.js?v=5aa811d3"></script>
+<script src="js/drills.js?v=c5491946"></script>
 <script src="js/kit3d.js?v=512e1c35"></script>
 <script src="js/crowd.js?v=49b2fbf6"></script>
 <script src="js/voxel.js?v=edc0f811"></script>
 <script src="js/audio.js?v=2a4be591"></script>
-<script src="js/touch.js?v=53a2d4b8"></script>
-<script src="js/input.js?v=eda65eac"></script>
+<script src="js/touch.js?v=0200a418"></script>
+<script src="js/input.js?v=cf1bce0d"></script>
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=26012d97"></script>
-<script src="js/main.js?v=71b1152c"></script>
+<script src="js/net.js?v=e31a50be"></script>
+<script src="js/main.js?v=f699b847"></script>
 </body>
 </html>

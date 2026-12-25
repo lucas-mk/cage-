@@ -1,7 +1,7 @@
 # Voxel Football, jeu de foot de 3 contre 3 à 5 contre 5
 
 Ouvrir `cage.html` dans Chrome, Edge ou Firefox sur ordinateur, brancher la manette, appuyer sur un bouton.
-Sur téléphone ou tablette, les commandes tactiles s’affichent toutes seules.
+Sur téléphone ou tablette, la même manette que celle du QR code s’affiche par-dessus le match.
 « Jouer » ouvre le réglage du match, avec les derniers choix déjà remplis. « Ajouter un joueur » : une manette branchée rejoint avec ✕ ou A ; un téléphone, en scannant le QR code ; chaque téléphone qui le scanne devient une manette, le match reste sur l’ordinateur. Mêmes boutons qu’une vraie manette (✕ ○ □ △, L1, R1, deux sticks) ; stick gauche à fond pour sprinter, R1 seul pour protéger le ballon.
 Super frappe : la jauge sous le score se remplit avec les beaux gestes ; pleine, maintenir Tir à fond.
 Petites cages (sans gardien) : personne n’entre dans le demi-cercle sauf pour un ballon qui y traîne, et un tir parti de son propre camp ne compte pas.
@@ -22,6 +22,6 @@ En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le co
 - `js/voxel.js` : décor et joueurs, `js/kit3d.js` : outils 3D et animation
 - `js/net.js` : liaison entre navigateurs (WebRTC via PeerJS), l'hôte fait tourner le match
 - `js/main.js` : écrans, caméra, ralenti, salon, synchronisation ; `js/input.js` : manettes et clavier ; `js/audio.js` : sons
-- `js/touch.js` : stick et boutons tactiles, sur téléphone et tablette
+- `js/touch.js` : manette à l’écran (deux sticks, ✕ ○ □ △, L1, R1), commune au jeu sur téléphone et à la page du QR code
 - `manette.html`, `manette.css`, `js/manette.js` : page ouverte par le QR code, un invité sans image (`g.pad` dans `js/net.js`) ; `js/emotes.js` : émotes communes aux deux pages
 - Après une modification : `node build-fichier.js` régénère `cage.html` et les empreintes de `index.html` et `manette.html`
