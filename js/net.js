@@ -72,7 +72,7 @@ const Net = (() => {
         const n = num(d.n, 0, 1e9), bits = num(d.b, 0, 255) | 0;
         BTN.forEach((k, i) => { if (bits >> i & 1) g.taps[k] = true; }); // un appui bref n'est jamais perdu
         if (Array.isArray(d.s)) { const x = num(d.s[0], -1, 1), z = num(d.s[1], -1, 1); if (x || z) g.skill = { x, z }; else if (g.pad) g.skill = 'face'; }
-        if (n > g.seq) { g.seq = n; g.hit |= bits & ~g.bits; g.bits = bits; g.inp.mx = num(d.x, -1, 1); g.inp.mz = num(d.z, -1, 1); const l = Math.hypot(g.inp.mx, g.inp.mz); if (l > 1) { g.inp.mx /= l; g.inp.mz /= l; } BTN.forEach((k, i) => { g.inp[k] = !!(bits >> i & 1); }); g.inp.touch = !!d.f; }
+        if (n > g.seq) { g.seq = n; g.hit |= bits & ~g.bits; g.bits = bits; g.inp.mx = num(d.x, -1, 1); g.inp.mz = num(d.z, -1, 1); const l = Math.hypot(g.inp.mx, g.inp.mz); if (l > 1) { g.inp.mx /= l; g.inp.mz /= l; } BTN.forEach((k, i) => { g.inp[k] = !!(bits >> i & 1); }); }
       }
     });
     c.on('close', drop); c.on('error', drop);
@@ -98,7 +98,7 @@ const Net = (() => {
   }
   function input(i) {
     let b = 0; BTN.forEach((k, j) => { if (i[k]) b |= 1 << j; });
-    put(link, { k: 'i', n: ++seq, x: +i.mx.toFixed(3), z: +i.mz.toFixed(3), b, ...(i.touch ? { f: 1 } : {}), ...(i.skill ? { s: [i.skill.x, i.skill.z] } : {}) }); return seq;
+    put(link, { k: 'i', n: ++seq, x: +i.mx.toFixed(3), z: +i.mz.toFixed(3), b, ...(i.skill ? { s: [i.skill.x, i.skill.z] } : {}) }); return seq;
   }
   // Un invité dont l'onglet a disparu sans prévenir finit par libérer sa place.
   // Si c'est ce navigateur qui s'est figé (chargement d'un match), les messages attendent encore d'être lus : personne n'est en retard

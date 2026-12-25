@@ -67,14 +67,14 @@ const Input = (() => {
   const merge = (a, b) => { const o = { ...a }; for (const k in b) if (k === 'mx' || k === 'mz') o[k] = Math.abs(b[k]) > Math.abs(a[k]) ? b[k] : a[k]; else o[k] = a[k] || b[k]; return o; };
   // Seul : tout pilote le joueur 1. À deux : une manette chacun, ou clavier + manette.
   function match(two, face) {
-    const p = pads(), t = Touch.read(face), kb = merge(readKeys(face), t), g = p.map(readPad);
+    const p = pads(), t = Touch.read(), kb = merge(readKeys(face), t), g = p.map(readPad);
     if (!two) return [g.reduce(merge, kb), null];
     return g.length > 1 ? [merge(g[0], kb), g[1]] : [kb, g[0] || Sim.emptyInput()];
   }
   // Les appareils d'un joueur : 'kb' (clavier et tactile) ou des numéros de manette. Débranchée, une manette ne fait rien
   const device = (list, face) => list.map(d => one(d, face)).reduce(merge);
   function one(d, face) {
-    if (d === 'kb') return merge(readKeys(face), Touch.read(face));
+    if (d === 'kb') return merge(readKeys(face), Touch.read());
     const g = pads().find(q => q.index === d); return g ? readPad(g) : Sim.emptyInput();
   }
   const held = {};
@@ -98,6 +98,7 @@ const Input = (() => {
     if (a && a.playEffect) try { a.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {}); } catch (e) { /* pas de vibreur */ }
   }
   function labels() {
+    if (Touch.on) return { pass: '✕', shoot: '○', lob: '□', thru: '△', l1: 'L1', r1: 'R1', dir: 'le stick gauche', pad: true };
     const g = pads()[0], pad = used === 'pad' && g;
     if (!pad) return { pass: 'J', shoot: 'K', lob: 'L', thru: 'I', l1: 'Espace', r1: 'U', dir: 'la direction', pad: false };
     return isPS(g) ? { pass: '✕', shoot: '○', lob: '□', thru: '△', l1: 'L1', r1: 'R1', dir: 'le stick', pad: true } : { pass: 'A', shoot: 'B', lob: 'X', thru: 'Y', l1: 'LB', r1: 'RB', dir: 'le stick', pad: true };

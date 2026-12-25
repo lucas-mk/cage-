@@ -82,30 +82,37 @@ body.noaid #pad{display:none}
 
 /* Tactile */
 #touch,#pauseBtn,#rotate{display:none}
+/* --l : place prise par L1 et R1 dans les coins ; le score, la pause et les consignes se rangent entre les deux */
+body.touch{--u:clamp(.8px,min(100vh/380,100vw/790),1.2px);--w:120;--l:calc(var(--u)*var(--w) + 26px)}
+@media(orientation:portrait){body.touch{--l:12px}}
 body.touch[data-screen=play] #touch{display:block;position:fixed;inset:0;touch-action:none;-webkit-touch-callout:none}
-#touch button{position:absolute;right:calc(var(--x) + env(safe-area-inset-right));bottom:calc(var(--y) + env(safe-area-inset-bottom));width:var(--d,70px);height:var(--d,70px);min-height:0;padding:0;border:3px solid #fff;background:rgba(22,38,74,.62);color:#fff;font:800 13px/1.05 Figtree,sans-serif;touch-action:none;outline:none!important}
-#touch button span{pointer-events:none;display:block}
-#touch button.down{background:var(--on);color:var(--onink);border-color:var(--onink)}
-#touch button[data-mod=fin],#touch button[data-mod=sw]{background:var(--go);color:var(--onink)}
-#touch button[data-mod=fin]::after,#touch button[data-mod=sw]::after{position:absolute;left:50%;bottom:108%;transform:translateX(-50%);white-space:nowrap;background:var(--go);color:var(--onink);padding:4px 8px}
-#touch [data-b=shoot][data-mod=fin]::after{content:"Enroulé"}#touch [data-b=shoot][data-mod=sw]::after{content:"Piqué"}#touch [data-b=pass][data-mod=fin]::after{content:"Appuyée"}#touch [data-b=pass][data-mod=sw]::after{content:"Une-deux"}#touch [data-b=thru][data-mod=sw]::after{content:"Lobée"}
-#touch [data-b=pass]{--x:92px;--y:14px}#touch [data-b=shoot]{--x:14px;--y:78px}#touch [data-b=lob]{--x:170px;--y:78px}#touch [data-b=thru]{--x:92px;--y:142px}
-#touch [data-b=jockey]{--x:176px;--y:14px;--d:58px;font-size:11px}#touch [data-b=sw]{--x:14px;--y:14px;--d:58px;font-size:11px}#touch [data-b=extra]{--x:14px;--y:154px;--d:58px;font-size:12px}
-#stick{position:absolute;left:calc(96px + env(safe-area-inset-left));top:calc(100% - 92px);width:0;height:0;opacity:.55}
-#stick i{position:absolute;left:-58px;top:-58px;width:116px;height:116px;border:3px solid #fff;background:rgba(22,38,74,.4)}
-#stick b{position:absolute;left:-26px;top:-26px;width:52px;height:52px;background:#fff;border:3px solid #16264a}
-#stick.on{opacity:1}#stick.run i{border-color:var(--on)}#stick.run b{background:var(--on)}
-body.touch[data-screen=play] #pauseBtn{display:flex;gap:6px;align-items:center;justify-content:center;position:fixed;right:calc(14px + env(safe-area-inset-right));top:12px;width:46px;height:44px;padding:0;background:var(--bg);border:3px solid #16264a}
+/* Manette à l'écran, commune au jeu et à la page du QR code. --x et --y : centre du bouton depuis le coin bas du côté indiqué */
+#touch button{position:absolute;display:grid;min-height:0;padding:0;color:#fff;touch-action:none;outline:none!important;place-items:center;border-radius:50%;border:0;background:#24427cd9;box-shadow:inset 0 calc(var(--u)*-5) #14264d,inset 0 calc(var(--u)*2) #3d62ab;width:calc(var(--u)*var(--d));height:calc(var(--u)*var(--d));right:calc(var(--u)*(var(--x) - var(--d)/2) + env(safe-area-inset-right));bottom:calc(var(--u)*(var(--y) - var(--d)/2) + env(safe-area-inset-bottom))}
+#touch button.down{background:var(--c,#fff);color:#16264a;box-shadow:none;transform:scale(.94)}
+#touch svg{width:50%;fill:none;stroke:var(--c);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}#touch .down svg{stroke:#16264a}
+#touch{--d:84;--cx:118;--cy:112;--g:66}
+#touch [data-b=pass]{--c:#8fb4ff;--x:var(--cx);--y:calc(var(--cy) - var(--g))}#touch [data-b=thru]{--c:#5fe0b0;--x:var(--cx);--y:calc(var(--cy) + var(--g))}
+#touch [data-b=shoot]{--c:#ff7a7a;--x:calc(var(--cx) - var(--g));--y:var(--cy)}#touch [data-b=lob]{--c:#ff9fe0;--x:calc(var(--cx) + var(--g));--y:var(--cy)}
+#touch :is([data-b=sw],[data-b=fin]){width:calc(var(--u)*var(--w));height:calc(var(--u)*52);border-radius:calc(var(--u)*16);top:calc(10px + env(safe-area-inset-top));bottom:auto;font:800 calc(var(--u)*20)/1 Figtree,sans-serif}
+#touch [data-b=fin]{right:calc(14px + env(safe-area-inset-right))}#touch [data-b=sw]{right:auto;left:calc(14px + env(safe-area-inset-left))}
+body.ready #touch [data-b=shoot]:not(.down){background:var(--go);box-shadow:0 0 0 4px var(--on)}body.ready #touch [data-b=shoot]:not(.down) svg{stroke:#16264a}
+#stick{position:absolute;width:0;height:0;left:calc(var(--u)*126 + env(safe-area-inset-left));top:calc(100% - var(--u)*112 - env(safe-area-inset-bottom))}
+#stick i,#stick b,#stick2 i,#stick2 b{position:absolute;border-radius:50%;pointer-events:none}
+#stick i{left:-72px;top:-72px;width:144px;height:144px;border:3px solid #31549a;background:#101f42a6}#stick b{left:-36px;top:-36px;width:72px;height:72px;background:#5b7dc0;border:0;box-shadow:inset 0 0 0 7px #3d62ab}#stick.run i{border-color:var(--on)}#stick.run b{background:var(--on);box-shadow:none}
+#stick2{position:absolute;right:calc(var(--u)*284 + env(safe-area-inset-right));bottom:calc(var(--u)*62 + env(safe-area-inset-bottom));width:0;height:0}
+#stick2 i{left:-46px;top:-46px;width:92px;height:92px;border:3px solid #31549a;background:#101f42a6}#stick2 b{left:-25px;top:-25px;width:50px;height:50px;background:#5b7dc0;box-shadow:inset 0 0 0 5px #3d62ab}
+@media(orientation:portrait){#stick2{display:none}#stick{left:calc(var(--u)*96)}#touch{--cy:130}#touch :is([data-b=sw],[data-b=fin]){top:auto;bottom:calc(var(--u)*270)}}
+body.touch[data-screen=play] #pauseBtn{display:flex;gap:6px;align-items:center;justify-content:center;position:fixed;right:calc(var(--l) + env(safe-area-inset-right));top:12px;width:46px;height:44px;padding:0;background:var(--bg);border:3px solid #16264a}
 #pauseBtn i{width:6px;height:18px;background:#fff}
 body.touch #pad{display:none}
-body.touch #radar{left:50%;right:auto;top:8px;bottom:auto;transform:translateX(30%);width:124px;height:80px}
-body.touch #score{left:calc(12px + env(safe-area-inset-left));top:10px;height:38px;font-size:19px}body.touch #score b{padding:0 9px}body.touch #score strong{min-width:32px}body.touch #score time{min-width:62px;padding:0 9px}
-body.touch #net{left:14px;top:54px}body.touch #skip{right:74px;top:12px}
+body.touch #radar{left:auto;right:calc(112px + var(--l) + env(safe-area-inset-right));top:10px;bottom:auto;transform:none;width:102px;height:66px}
+body.touch #score{left:calc(var(--l) + env(safe-area-inset-left));top:10px;height:38px;font-size:19px}body.touch #score b{padding:0 9px}body.touch #score strong{min-width:32px}body.touch #score time{min-width:62px;padding:0 9px}
+body.touch #net{left:calc(var(--l) + env(safe-area-inset-left))}body.touch #skip{right:calc(112px + var(--l) + env(safe-area-inset-right));top:12px}
 body.touch #banner strong{font-size:min(110px,24vh)}body.touch #banner span{font-size:16px;margin-top:8px}
 
 th:nth-child(4),td:nth-child(4){display:none}
 body.touch th:nth-child(4),body.touch td:nth-child(4){display:table-cell;font-weight:800}body.touch th:nth-child(2),body.touch td:nth-child(2),body.touch th:nth-child(3),body.touch td:nth-child(3){display:none}body.touch tr.sec td{display:table-cell}
-@media(orientation:portrait){body.touch[data-screen=play] #rotate{display:block;position:fixed;left:12px;right:12px;top:140px;text-align:center;font-weight:800;color:#fff;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;pointer-events:none}body.touch #radar{left:auto;right:12px;top:62px;transform:none}}
+@media(orientation:portrait){body.touch[data-screen=play] #rotate{display:block;position:fixed;left:12px;right:12px;top:140px;text-align:center;font-weight:800;color:#fff;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;pointer-events:none}}
 @media(max-height:480px){
 .panel{padding-top:12px!important;padding-bottom:12px!important}
 h1{font-size:34px}.row{grid-template-columns:86px minmax(0,1fr);gap:8px}
@@ -117,7 +124,6 @@ button{min-height:38px;padding:6px 11px;font-size:15px}.play{min-height:46px;fon
 }
 @media(max-width:700px) and (orientation:portrait){body.touch #score .n,body.touch #score{font-size:16px}}
 body.touch #aid{display:none}
-#touch [data-b=thru]{font-size:11.5px}
 body.touch.replay #touch,body.touch.replay #rotate,body.touch.replay #radar{display:none!important}
 @media(orientation:portrait){body.touch #skip{right:12px;top:66px}}
 @media(max-width:700px) and (max-height:480px){body.touch #radar{display:none!important}}
@@ -126,8 +132,7 @@ body.touch.replay #touch,body.touch.replay #rotate,body.touch.replay #radar{disp
 #sup i{flex:1;height:12px;border:3px solid #16264a;background:linear-gradient(90deg,var(--on),var(--go)) 0/calc(var(--v,0)*100%) 100% no-repeat #16264a;box-shadow:0 4px 0 var(--k,#fff)}
 #sup .full{animation:sup .5s steps(2) infinite}@keyframes sup{50%{background-color:#fff;filter:brightness(1.35)}}
 #net{top:98px}
-body.ready #touch [data-b=shoot]:not(.down){background:var(--go);color:var(--onink);border-color:var(--on)}
-body.touch #sup{left:calc(12px + env(safe-area-inset-left));top:52px;width:200px}body.touch #sup i{height:10px}body.touch #net{top:74px}
+body.touch #sup{left:calc(var(--l) + env(safe-area-inset-left));top:52px;width:200px}body.touch #sup i{height:10px}body.touch #net{top:74px}
 @media(prefers-reduced-motion:reduce){#sup .full{animation:none}}
 /* Mon personnage */
 body[data-screen=perso] #perso{display:flex;flex-direction:column}
@@ -140,11 +145,10 @@ body[data-screen=perso] #perso{display:flex;flex-direction:column}
 .emo{position:absolute;left:0;top:0;width:58px;height:58px;background:#fff;border:4px solid #16264a;padding:5px;will-change:transform}
 .emo::after{content:"";position:absolute;left:50%;top:100%;width:12px;height:10px;margin-left:-6px;background:#16264a}
 .emo canvas,#emoBtn canvas,#emoPanel canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
-#emoBtn,#emoPanel{display:none;position:fixed;right:calc(70px + env(safe-area-inset-right));top:12px}
+#emoBtn,#emoPanel{display:none;position:fixed;right:calc(56px + var(--l) + env(safe-area-inset-right));top:12px}
 body.touch[data-screen=play] #emoBtn{display:block;width:46px;height:44px;min-height:0;padding:6px 7px;background:#fff;border:3px solid #16264a}
-body.touch[data-screen=play] #emoPanel{display:grid;grid-template-columns:repeat(3,56px);gap:6px;top:64px;right:calc(14px + env(safe-area-inset-right));background:var(--bg);border:3px solid #16264a;padding:6px}
+body.touch[data-screen=play] #emoPanel{display:grid;grid-template-columns:repeat(3,56px);gap:6px;top:64px;right:calc(var(--l) + env(safe-area-inset-right));background:var(--bg);border:3px solid #16264a;padding:6px}
 #emoPanel button{width:56px;height:52px;padding:6px 8px;background:#fff;border:0}
-body.touch #skip{right:126px}
 @media(max-height:480px){#perso{width:min(520px,62%);padding-left:calc(18px + env(safe-area-inset-left));justify-content:flex-start}#perso h1{font-size:28px}#perso input{min-height:38px}.dots button,.num button{width:38px}#perso .go{position:sticky;bottom:-12px;background:var(--bg);padding:8px 0;margin:0;gap:8px}}
 @media(orientation:portrait) and (max-width:700px){#perso{width:100%;border:0;top:auto;max-height:64%;justify-content:flex-start}#perso h1{font-size:32px}#perso .go{position:sticky;bottom:-14px;background:var(--bg);padding:8px 0}body.touch #skip{right:12px}}
 /* Tournoi */
@@ -170,7 +174,6 @@ body.watch #touch,body.watch #emoBtn{display:none!important}
 #emoKeys.cross i{grid-area:2/2;background:#16264a}
 body.noaid #emoKeys,body.touch #emoKeys,body.watch #emoKeys,body.replay #emoKeys{display:none}
 @media(max-width:700px){#emoKeys{display:none}}
-body.fete #touch :is([data-b=extra],[data-b=jockey],[data-b=sw]){visibility:hidden}
 /* Accueil et réglages : une pile de briques, comme la clôture du terrain, posée sur le décor 3D */
 .stack{position:fixed;left:calc(clamp(20px,4vw,64px) + env(safe-area-inset-left));top:0;bottom:0;width:var(--w);display:none;flex-direction:column;justify-content:center;gap:var(--gap)}
 #menu{--w:372px;--gap:10px;--h:58px}#setup{--w:500px;--gap:10px;--h:58px}
@@ -258,10 +261,13 @@ body.train #coach{display:block;z-index:1;position:absolute;left:24px;top:20px;w
 #coach kbd{display:inline-block;font:800 14px/1 Figtree,sans-serif;background:#16264a;color:#fff;border:2px solid #fff;padding:3px 7px;white-space:nowrap}
 #coachD{position:absolute;right:16px;top:16px;display:flex;gap:6px}#coachD i{width:18px;height:18px;background:#16264a;border:3px solid #16264a;box-shadow:0 0 0 2px var(--line)}#coachD .on{background:var(--on);box-shadow:0 0 0 2px var(--on)}
 body.train #sup{left:auto;right:24px;top:20px}body.train #sup i:nth-child(2){display:none}
-body.train.touch #coach{left:calc(12px + env(safe-area-inset-left));top:10px;width:min(400px,46vw);padding:7px 11px 9px;font-size:13.5px}body.train.touch #coach>b{font-size:20px;margin-bottom:3px}body.train.touch #coach small{font-size:12px}body.train.touch #coach kbd{font-size:12px;padding:2px 5px}body.train.touch #coachP{line-height:1.4}body.train.touch #coachD{top:11px;right:11px}body.train.touch #coachD i{width:14px;height:14px}
-body.train.touch #radar{display:none}body.train.touch #sup{left:auto;right:calc(136px + env(safe-area-inset-right));top:18px;width:120px}
+body.train.touch #coach{left:calc(var(--l) + env(safe-area-inset-left));top:10px;width:min(400px,calc(100vw - 2*var(--l) - 116px - env(safe-area-inset-left) - env(safe-area-inset-right)));padding:7px 11px 9px;font-size:13.5px}body.train.touch #coach>b{font-size:20px;margin-bottom:3px}body.train.touch #coach small{font-size:12px}body.train.touch #coach kbd{font-size:12px;padding:2px 5px}body.train.touch #coachP{line-height:1.4}body.train.touch #coachD{top:11px;right:11px}body.train.touch #coachD i{width:14px;height:14px}
+body.train.touch #radar{display:none}body.train.touch #sup{left:auto;right:calc(var(--l) + env(safe-area-inset-right));top:66px;width:102px}
 @media(max-width:700px){#drills{grid-template-columns:1fr 1fr}#drills button:last-child{grid-column:1/-1}#drills b{font-size:18px}}
 @media(max-height:480px){#drills button{min-height:48px;padding-block:4px}#drills b{font-size:17px}#drills small{font-size:12.5px}#train .go{position:sticky;bottom:-12px;background:var(--bg);padding:6px 0;margin:0}}
 @media(orientation:portrait){body.train.touch #coach{width:auto;right:12px;top:66px}body.train.touch #rotate{top:210px}body.train.touch #sup{right:auto;left:12px;top:24px}}
 @media(max-height:480px) and (orientation:landscape){#menu{--h:40px;--gap:5px}}
 body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
+/* Entre L1 et R1 : le score sans les noms d'équipe, puis le radar */
+@media(max-width:950px){body.touch #score b{display:none}}
+@media(orientation:portrait){body.touch #radar{right:12px;top:62px}}

@@ -19,7 +19,7 @@ const Drills = (() => {
   // Une passe arrivée à un partenaire. want : la sorte de passe demandée
   const passes = (want, other) => (m, s) => { if (s.line !== undefined && m.ball.owner === m.players[ME] && m.ball.x > s.line + 0.6) return 'Trop près : passe avant la ligne jaune'; const ok = m.stats[0].ok; if (s.ok === undefined) s.ok = ok; if (ok > s.ok) { s.ok = ok; return !want || m.ball.pk === want || other; } };
   /* place(n) : positions [x, z, immobile] pour la n-ième réussite. see(m, s, e) à chaque évènement, tick(m, s) à chaque pas :
-     vrai = réussi, texte = raté. how(l, touch) : la consigne, avec les touches de l'appareil utilisé. */
+     vrai = réussi, texte = raté. how(l) : la consigne, avec les touches de l'appareil utilisé. */
   const LIST = [
     { id: 'pass', name: 'Passes', sub: 'Trouver le partenaire', need: 4, flow: true,
       place: () => ({ [ME]: [-7, 0], [PAL]: [2, -5], [OP]: [-1, 0, STILL], [OP2]: [4, 1, STILL] }), tick: passes(),
@@ -29,10 +29,10 @@ const Drills = (() => {
       how: l => `Garde ${l.dir} vers le but, maintiens ${k(l.shoot)} un court instant et relâche avant le trait blanc. Tire avant la ligne jaune.` },
     { id: 'curl', name: 'Frappe enroulée', sub: 'Contourner le gardien', need: 2, line: 14,
       place: n => ({ [ME]: [8, side(n) * 5], [GK]: [20.6, side(n) * 0.6] }), see: shots(s => s.mod === 'fin' ? null : 'But, mais sans enrouler'),
-      how: (l, t) => t ? `Pose le doigt sur ${k('Tir')}, glisse-le sur le côté et relâche. Vise un poteau.` : `Maintiens ${k(l.r1)}, puis tire avec ${k(l.shoot)}. Vise un poteau, le ballon s’incurve loin du gardien.` },
+      how: l => `Maintiens ${k(l.r1)}, puis tire avec ${k(l.shoot)}. Vise un poteau, le ballon s’incurve loin du gardien.` },
     { id: 'chip', name: 'Balle piquée', sub: 'Par-dessus le gardien', need: 2, line: 12,
       place: n => ({ [ME]: [6, side(n) * 2], [GK]: [16.6, side(n) * 0.6, STILL] }), see: shots(s => s.mod === 'chip' ? null : 'But, mais sans piquer le ballon'),
-      how: (l, t) => `Le gardien est sorti. ${t ? `Pose le doigt sur ${k('Tir')}, glisse-le vers le haut et relâche.` : `Maintiens ${k(l.l1)}, puis appuie sur ${k(l.shoot)}.`} Le ballon passe au-dessus de lui.` },
+      how: l => `Le gardien est sorti. Maintiens ${k(l.l1)}, puis appuie sur ${k(l.shoot)}. Le ballon passe au-dessus de lui.` },
     { id: 'cross', name: 'Centre et reprise', sub: 'Marquer de volée', need: 2,
       place: n => ({ [ME]: [14, side(n) * -10], [PAL]: [15, side(n) * -1, STILL] }),
       see(m, s, e) { if (e.k === 'kick') { m.players[PAL].still = false; if (m.ball.pk === 'lob') s.lob = true; } return shots((_, q) => q.lob ? null : 'But, mais commence par un centre')(m, s, e); },
@@ -42,12 +42,12 @@ const Drills = (() => {
       how: l => `Oriente ${l.dir} vers ton partenaire et appuie sur ${k(l.thru)} avant la ligne jaune. Le ballon part devant lui, il court le chercher.` },
     { id: 'over', name: 'Profondeur lobée', sub: 'Par-dessus la défense', need: 2, line: -7,
       place: n => ({ [ME]: [-12, side(n) * 2], [PAL]: [5, side(n) * 2], [OP]: [-1.5, side(n) * 2 - 0.5, STILL], [OP2]: [-1.5, side(n) * 2 + 0.5, STILL] }), tick: passes('over', 'Passée, mais il faut lober la défense'),
-      how: (l, t) => `Avant la ligne jaune : ${t ? `pose le doigt sur ${k('Profondeur')} et glisse-le vers le haut.` : `maintiens ${k(l.l1)} et appuie sur ${k(l.thru)}.`} Le ballon passe au-dessus des deux défenseurs.` },
+      how: l => `Avant la ligne jaune : maintiens ${k(l.l1)} et appuie sur ${k(l.thru)}. Le ballon passe au-dessus des deux défenseurs.` },
     { id: 'skill', name: 'Gestes', sub: 'Éliminer un défenseur', need: 2, zone: { x: 13, z: 0, r: 2.6 },
       place: () => ({ [ME]: [-6, 0], [OP]: [5, 0] }),
       see(m, s, e) { if (e.k === 'skill' && e.team === 0) s.skill = true; },
       tick(m, s) { const p = m.players[ME], z = this.zone; if (m.ball.owner === p && Math.hypot(p.x - z.x, p.z - z.z) < z.r) return s.skill || 'Bien passé, mais sans geste'; },
-      how: (l, t) => `Quand le défenseur approche, ${t ? `touche ${k('Geste')}, ou glisse dessus vers le côté voulu` : l.pad ? `pousse le ${k('stick droit')} sur le côté` : `appuie sur ${k('H')} avec une direction`}. Rejoins ensuite le cercle jaune avec le ballon.` },
+      how: l => `Quand le défenseur approche, ${l.pad ? `pousse le ${k('stick droit')} sur le côté` : `appuie sur ${k('H')} avec une direction`}. Rejoins ensuite le cercle jaune avec le ballon.` },
     { id: 'tackle', name: 'Défense', sub: 'Reprendre le ballon', need: 3,
       place: n => ({ [ME]: [-3, 0], 0: [-20.6, 0], [OP2]: [11, side(n) * 4] }), owner: OP2,
       see(m, s, e) { if (e.k === 'tackle' && m.ball.last && m.ball.last.team === 0) return true; if (e.k === 'shot' || e.k === 'goal') return 'Il a pu tirer : va à sa rencontre plus tôt'; },

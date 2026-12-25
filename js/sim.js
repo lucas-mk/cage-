@@ -809,7 +809,7 @@ const Sim = (() => {
     if (!mine && !c.hot) { c.charge = null; if (inp.fin) { if (m.solo) c.press = true; else c.second = true; } }
     if (c.charge) {
       // Au doigt, la jauge va moins vite : il faut le temps de glisser hors du bouton
-      c.charge.t += dt * (inp.touch ? 0.6 : 1); if (c.lift) c.charge.chip = true;
+      c.charge.t += dt; if (c.lift) c.charge.chip = true;
       // Super frappe prête : pas de zone rouge, elle part à jauge pleine
       const x = c.charge.t / CHARGE[c.charge.k], max = c.charge.k === 'shoot' && m.sup[team] >= 1 ? 1 : 1 + RED;
       if (!inp[c.charge.k] || x >= max) {

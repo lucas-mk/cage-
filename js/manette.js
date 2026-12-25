@@ -53,7 +53,7 @@
   function draw() {
     body.style.setProperty('--k', HUE.test(s.kit) ? s.kit : '#fff'); body.style.setProperty('--hue', HUE.test(s.hue) ? s.hue : '#fff');
     $('nick').textContent = s.name; $('side').textContent = s.team; const c = $('chip').children; c[1].textContent = s.name;
-    if (s.play) { Touch.label({}, s.atk, false); body.classList.toggle('fete', !!s.fete); body.classList.toggle('ready', !!s.ready); body.classList.toggle('replay', !!s.replay); }
+    if (s.play) { Touch.ball(s.atk); body.classList.toggle('fete', !!s.fete); body.classList.toggle('ready', !!s.ready); body.classList.toggle('replay', !!s.replay); }
     $('hint').textContent = s.wait ? 'Un match est en cours, tu entres au prochain.' : s.pick ? 'Flèches gauche et droite : choisis ton côté. OK lance le match quand tout le monde a choisi.' : s.lobby ? 'Tu es dans le match. Les flèches et OK commandent le menu de l’ordinateur.' : 'Les flèches et OK commandent le menu de l’ordinateur.';
     $('swapTeam').hidden = !s.lobby || !s.duel; $('cross').hidden = !!s.wait; $('backBtn').hidden = !s.back; show(s.play ? 'play' : 'remote');
   }
@@ -71,14 +71,11 @@
   Emotes.NAMES.forEach((t, i) => { const b = document.createElement('button'); b.tabIndex = -1; b.setAttribute('aria-label', t); b.append(Emotes.face(i + 1)); b.onclick = () => { Net.emote(i + 1); $('emoPanel').hidden = true; }; $('emoPanel').append(b); });
 
   // Envoi : tout de suite quand quelque chose change, sinon vingt fois par seconde pour dire « je suis là »
-  const FACE = { x: 0, z: 0 }; // geste sans direction : l'ordinateur prend celle du joueur
   let last = '', sentAt = 0, readAt = 0;
   function send(i, now) { const k = JSON.stringify(i); if (k === last && now - sentAt < 50) return; last = k; sentAt = now; Net.input(i); }
   function loop(now) {
     requestAnimationFrame(loop); if (!s || now - readAt < 14) return; readAt = now; // écrans à 120 Hz : 60 lectures suffisent
-    const i = s.play ? Touch.read(FACE) : Sim.emptyInput();
-    if (s.atk && i.fin && !(i.pass || i.shoot || i.lob || i.thru)) i.jockey = true; // R1 seul protège le ballon, faute de L2
-    send(i, now);
+    send(s.play ? Touch.read() : Sim.emptyInput(), now);
   }
   requestAnimationFrame(loop);
   // Liaison muette (réseau perdu, téléphone réveillé) : on la refait sans attendre

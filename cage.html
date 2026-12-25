@@ -92,30 +92,37 @@ body.noaid #pad{display:none}
 
 /* Tactile */
 #touch,#pauseBtn,#rotate{display:none}
+/* --l : place prise par L1 et R1 dans les coins ; le score, la pause et les consignes se rangent entre les deux */
+body.touch{--u:clamp(.8px,min(100vh/380,100vw/790),1.2px);--w:120;--l:calc(var(--u)*var(--w) + 26px)}
+@media(orientation:portrait){body.touch{--l:12px}}
 body.touch[data-screen=play] #touch{display:block;position:fixed;inset:0;touch-action:none;-webkit-touch-callout:none}
-#touch button{position:absolute;right:calc(var(--x) + env(safe-area-inset-right));bottom:calc(var(--y) + env(safe-area-inset-bottom));width:var(--d,70px);height:var(--d,70px);min-height:0;padding:0;border:3px solid #fff;background:rgba(22,38,74,.62);color:#fff;font:800 13px/1.05 Figtree,sans-serif;touch-action:none;outline:none!important}
-#touch button span{pointer-events:none;display:block}
-#touch button.down{background:var(--on);color:var(--onink);border-color:var(--onink)}
-#touch button[data-mod=fin],#touch button[data-mod=sw]{background:var(--go);color:var(--onink)}
-#touch button[data-mod=fin]::after,#touch button[data-mod=sw]::after{position:absolute;left:50%;bottom:108%;transform:translateX(-50%);white-space:nowrap;background:var(--go);color:var(--onink);padding:4px 8px}
-#touch [data-b=shoot][data-mod=fin]::after{content:"Enroulé"}#touch [data-b=shoot][data-mod=sw]::after{content:"Piqué"}#touch [data-b=pass][data-mod=fin]::after{content:"Appuyée"}#touch [data-b=pass][data-mod=sw]::after{content:"Une-deux"}#touch [data-b=thru][data-mod=sw]::after{content:"Lobée"}
-#touch [data-b=pass]{--x:92px;--y:14px}#touch [data-b=shoot]{--x:14px;--y:78px}#touch [data-b=lob]{--x:170px;--y:78px}#touch [data-b=thru]{--x:92px;--y:142px}
-#touch [data-b=jockey]{--x:176px;--y:14px;--d:58px;font-size:11px}#touch [data-b=sw]{--x:14px;--y:14px;--d:58px;font-size:11px}#touch [data-b=extra]{--x:14px;--y:154px;--d:58px;font-size:12px}
-#stick{position:absolute;left:calc(96px + env(safe-area-inset-left));top:calc(100% - 92px);width:0;height:0;opacity:.55}
-#stick i{position:absolute;left:-58px;top:-58px;width:116px;height:116px;border:3px solid #fff;background:rgba(22,38,74,.4)}
-#stick b{position:absolute;left:-26px;top:-26px;width:52px;height:52px;background:#fff;border:3px solid #16264a}
-#stick.on{opacity:1}#stick.run i{border-color:var(--on)}#stick.run b{background:var(--on)}
-body.touch[data-screen=play] #pauseBtn{display:flex;gap:6px;align-items:center;justify-content:center;position:fixed;right:calc(14px + env(safe-area-inset-right));top:12px;width:46px;height:44px;padding:0;background:var(--bg);border:3px solid #16264a}
+/* Manette à l'écran, commune au jeu et à la page du QR code. --x et --y : centre du bouton depuis le coin bas du côté indiqué */
+#touch button{position:absolute;display:grid;min-height:0;padding:0;color:#fff;touch-action:none;outline:none!important;place-items:center;border-radius:50%;border:0;background:#24427cd9;box-shadow:inset 0 calc(var(--u)*-5) #14264d,inset 0 calc(var(--u)*2) #3d62ab;width:calc(var(--u)*var(--d));height:calc(var(--u)*var(--d));right:calc(var(--u)*(var(--x) - var(--d)/2) + env(safe-area-inset-right));bottom:calc(var(--u)*(var(--y) - var(--d)/2) + env(safe-area-inset-bottom))}
+#touch button.down{background:var(--c,#fff);color:#16264a;box-shadow:none;transform:scale(.94)}
+#touch svg{width:50%;fill:none;stroke:var(--c);stroke-width:3;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}#touch .down svg{stroke:#16264a}
+#touch{--d:84;--cx:118;--cy:112;--g:66}
+#touch [data-b=pass]{--c:#8fb4ff;--x:var(--cx);--y:calc(var(--cy) - var(--g))}#touch [data-b=thru]{--c:#5fe0b0;--x:var(--cx);--y:calc(var(--cy) + var(--g))}
+#touch [data-b=shoot]{--c:#ff7a7a;--x:calc(var(--cx) - var(--g));--y:var(--cy)}#touch [data-b=lob]{--c:#ff9fe0;--x:calc(var(--cx) + var(--g));--y:var(--cy)}
+#touch :is([data-b=sw],[data-b=fin]){width:calc(var(--u)*var(--w));height:calc(var(--u)*52);border-radius:calc(var(--u)*16);top:calc(10px + env(safe-area-inset-top));bottom:auto;font:800 calc(var(--u)*20)/1 Figtree,sans-serif}
+#touch [data-b=fin]{right:calc(14px + env(safe-area-inset-right))}#touch [data-b=sw]{right:auto;left:calc(14px + env(safe-area-inset-left))}
+body.ready #touch [data-b=shoot]:not(.down){background:var(--go);box-shadow:0 0 0 4px var(--on)}body.ready #touch [data-b=shoot]:not(.down) svg{stroke:#16264a}
+#stick{position:absolute;width:0;height:0;left:calc(var(--u)*126 + env(safe-area-inset-left));top:calc(100% - var(--u)*112 - env(safe-area-inset-bottom))}
+#stick i,#stick b,#stick2 i,#stick2 b{position:absolute;border-radius:50%;pointer-events:none}
+#stick i{left:-72px;top:-72px;width:144px;height:144px;border:3px solid #31549a;background:#101f42a6}#stick b{left:-36px;top:-36px;width:72px;height:72px;background:#5b7dc0;border:0;box-shadow:inset 0 0 0 7px #3d62ab}#stick.run i{border-color:var(--on)}#stick.run b{background:var(--on);box-shadow:none}
+#stick2{position:absolute;right:calc(var(--u)*284 + env(safe-area-inset-right));bottom:calc(var(--u)*62 + env(safe-area-inset-bottom));width:0;height:0}
+#stick2 i{left:-46px;top:-46px;width:92px;height:92px;border:3px solid #31549a;background:#101f42a6}#stick2 b{left:-25px;top:-25px;width:50px;height:50px;background:#5b7dc0;box-shadow:inset 0 0 0 5px #3d62ab}
+@media(orientation:portrait){#stick2{display:none}#stick{left:calc(var(--u)*96)}#touch{--cy:130}#touch :is([data-b=sw],[data-b=fin]){top:auto;bottom:calc(var(--u)*270)}}
+body.touch[data-screen=play] #pauseBtn{display:flex;gap:6px;align-items:center;justify-content:center;position:fixed;right:calc(var(--l) + env(safe-area-inset-right));top:12px;width:46px;height:44px;padding:0;background:var(--bg);border:3px solid #16264a}
 #pauseBtn i{width:6px;height:18px;background:#fff}
 body.touch #pad{display:none}
-body.touch #radar{left:50%;right:auto;top:8px;bottom:auto;transform:translateX(30%);width:124px;height:80px}
-body.touch #score{left:calc(12px + env(safe-area-inset-left));top:10px;height:38px;font-size:19px}body.touch #score b{padding:0 9px}body.touch #score strong{min-width:32px}body.touch #score time{min-width:62px;padding:0 9px}
-body.touch #net{left:14px;top:54px}body.touch #skip{right:74px;top:12px}
+body.touch #radar{left:auto;right:calc(112px + var(--l) + env(safe-area-inset-right));top:10px;bottom:auto;transform:none;width:102px;height:66px}
+body.touch #score{left:calc(var(--l) + env(safe-area-inset-left));top:10px;height:38px;font-size:19px}body.touch #score b{padding:0 9px}body.touch #score strong{min-width:32px}body.touch #score time{min-width:62px;padding:0 9px}
+body.touch #net{left:calc(var(--l) + env(safe-area-inset-left))}body.touch #skip{right:calc(112px + var(--l) + env(safe-area-inset-right));top:12px}
 body.touch #banner strong{font-size:min(110px,24vh)}body.touch #banner span{font-size:16px;margin-top:8px}
 
 th:nth-child(4),td:nth-child(4){display:none}
 body.touch th:nth-child(4),body.touch td:nth-child(4){display:table-cell;font-weight:800}body.touch th:nth-child(2),body.touch td:nth-child(2),body.touch th:nth-child(3),body.touch td:nth-child(3){display:none}body.touch tr.sec td{display:table-cell}
-@media(orientation:portrait){body.touch[data-screen=play] #rotate{display:block;position:fixed;left:12px;right:12px;top:140px;text-align:center;font-weight:800;color:#fff;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;pointer-events:none}body.touch #radar{left:auto;right:12px;top:62px;transform:none}}
+@media(orientation:portrait){body.touch[data-screen=play] #rotate{display:block;position:fixed;left:12px;right:12px;top:140px;text-align:center;font-weight:800;color:#fff;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;pointer-events:none}}
 @media(max-height:480px){
 .panel{padding-top:12px!important;padding-bottom:12px!important}
 h1{font-size:34px}.row{grid-template-columns:86px minmax(0,1fr);gap:8px}
@@ -127,7 +134,6 @@ button{min-height:38px;padding:6px 11px;font-size:15px}.play{min-height:46px;fon
 }
 @media(max-width:700px) and (orientation:portrait){body.touch #score .n,body.touch #score{font-size:16px}}
 body.touch #aid{display:none}
-#touch [data-b=thru]{font-size:11.5px}
 body.touch.replay #touch,body.touch.replay #rotate,body.touch.replay #radar{display:none!important}
 @media(orientation:portrait){body.touch #skip{right:12px;top:66px}}
 @media(max-width:700px) and (max-height:480px){body.touch #radar{display:none!important}}
@@ -136,8 +142,7 @@ body.touch.replay #touch,body.touch.replay #rotate,body.touch.replay #radar{disp
 #sup i{flex:1;height:12px;border:3px solid #16264a;background:linear-gradient(90deg,var(--on),var(--go)) 0/calc(var(--v,0)*100%) 100% no-repeat #16264a;box-shadow:0 4px 0 var(--k,#fff)}
 #sup .full{animation:sup .5s steps(2) infinite}@keyframes sup{50%{background-color:#fff;filter:brightness(1.35)}}
 #net{top:98px}
-body.ready #touch [data-b=shoot]:not(.down){background:var(--go);color:var(--onink);border-color:var(--on)}
-body.touch #sup{left:calc(12px + env(safe-area-inset-left));top:52px;width:200px}body.touch #sup i{height:10px}body.touch #net{top:74px}
+body.touch #sup{left:calc(var(--l) + env(safe-area-inset-left));top:52px;width:200px}body.touch #sup i{height:10px}body.touch #net{top:74px}
 @media(prefers-reduced-motion:reduce){#sup .full{animation:none}}
 /* Mon personnage */
 body[data-screen=perso] #perso{display:flex;flex-direction:column}
@@ -150,11 +155,10 @@ body[data-screen=perso] #perso{display:flex;flex-direction:column}
 .emo{position:absolute;left:0;top:0;width:58px;height:58px;background:#fff;border:4px solid #16264a;padding:5px;will-change:transform}
 .emo::after{content:"";position:absolute;left:50%;top:100%;width:12px;height:10px;margin-left:-6px;background:#16264a}
 .emo canvas,#emoBtn canvas,#emoPanel canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
-#emoBtn,#emoPanel{display:none;position:fixed;right:calc(70px + env(safe-area-inset-right));top:12px}
+#emoBtn,#emoPanel{display:none;position:fixed;right:calc(56px + var(--l) + env(safe-area-inset-right));top:12px}
 body.touch[data-screen=play] #emoBtn{display:block;width:46px;height:44px;min-height:0;padding:6px 7px;background:#fff;border:3px solid #16264a}
-body.touch[data-screen=play] #emoPanel{display:grid;grid-template-columns:repeat(3,56px);gap:6px;top:64px;right:calc(14px + env(safe-area-inset-right));background:var(--bg);border:3px solid #16264a;padding:6px}
+body.touch[data-screen=play] #emoPanel{display:grid;grid-template-columns:repeat(3,56px);gap:6px;top:64px;right:calc(var(--l) + env(safe-area-inset-right));background:var(--bg);border:3px solid #16264a;padding:6px}
 #emoPanel button{width:56px;height:52px;padding:6px 8px;background:#fff;border:0}
-body.touch #skip{right:126px}
 @media(max-height:480px){#perso{width:min(520px,62%);padding-left:calc(18px + env(safe-area-inset-left));justify-content:flex-start}#perso h1{font-size:28px}#perso input{min-height:38px}.dots button,.num button{width:38px}#perso .go{position:sticky;bottom:-12px;background:var(--bg);padding:8px 0;margin:0;gap:8px}}
 @media(orientation:portrait) and (max-width:700px){#perso{width:100%;border:0;top:auto;max-height:64%;justify-content:flex-start}#perso h1{font-size:32px}#perso .go{position:sticky;bottom:-14px;background:var(--bg);padding:8px 0}body.touch #skip{right:12px}}
 /* Tournoi */
@@ -180,7 +184,6 @@ body.watch #touch,body.watch #emoBtn{display:none!important}
 #emoKeys.cross i{grid-area:2/2;background:#16264a}
 body.noaid #emoKeys,body.touch #emoKeys,body.watch #emoKeys,body.replay #emoKeys{display:none}
 @media(max-width:700px){#emoKeys{display:none}}
-body.fete #touch :is([data-b=extra],[data-b=jockey],[data-b=sw]){visibility:hidden}
 /* Accueil et réglages : une pile de briques, comme la clôture du terrain, posée sur le décor 3D */
 .stack{position:fixed;left:calc(clamp(20px,4vw,64px) + env(safe-area-inset-left));top:0;bottom:0;width:var(--w);display:none;flex-direction:column;justify-content:center;gap:var(--gap)}
 #menu{--w:372px;--gap:10px;--h:58px}#setup{--w:500px;--gap:10px;--h:58px}
@@ -268,13 +271,16 @@ body.train #coach{display:block;z-index:1;position:absolute;left:24px;top:20px;w
 #coach kbd{display:inline-block;font:800 14px/1 Figtree,sans-serif;background:#16264a;color:#fff;border:2px solid #fff;padding:3px 7px;white-space:nowrap}
 #coachD{position:absolute;right:16px;top:16px;display:flex;gap:6px}#coachD i{width:18px;height:18px;background:#16264a;border:3px solid #16264a;box-shadow:0 0 0 2px var(--line)}#coachD .on{background:var(--on);box-shadow:0 0 0 2px var(--on)}
 body.train #sup{left:auto;right:24px;top:20px}body.train #sup i:nth-child(2){display:none}
-body.train.touch #coach{left:calc(12px + env(safe-area-inset-left));top:10px;width:min(400px,46vw);padding:7px 11px 9px;font-size:13.5px}body.train.touch #coach>b{font-size:20px;margin-bottom:3px}body.train.touch #coach small{font-size:12px}body.train.touch #coach kbd{font-size:12px;padding:2px 5px}body.train.touch #coachP{line-height:1.4}body.train.touch #coachD{top:11px;right:11px}body.train.touch #coachD i{width:14px;height:14px}
-body.train.touch #radar{display:none}body.train.touch #sup{left:auto;right:calc(136px + env(safe-area-inset-right));top:18px;width:120px}
+body.train.touch #coach{left:calc(var(--l) + env(safe-area-inset-left));top:10px;width:min(400px,calc(100vw - 2*var(--l) - 116px - env(safe-area-inset-left) - env(safe-area-inset-right)));padding:7px 11px 9px;font-size:13.5px}body.train.touch #coach>b{font-size:20px;margin-bottom:3px}body.train.touch #coach small{font-size:12px}body.train.touch #coach kbd{font-size:12px;padding:2px 5px}body.train.touch #coachP{line-height:1.4}body.train.touch #coachD{top:11px;right:11px}body.train.touch #coachD i{width:14px;height:14px}
+body.train.touch #radar{display:none}body.train.touch #sup{left:auto;right:calc(var(--l) + env(safe-area-inset-right));top:66px;width:102px}
 @media(max-width:700px){#drills{grid-template-columns:1fr 1fr}#drills button:last-child{grid-column:1/-1}#drills b{font-size:18px}}
 @media(max-height:480px){#drills button{min-height:48px;padding-block:4px}#drills b{font-size:17px}#drills small{font-size:12.5px}#train .go{position:sticky;bottom:-12px;background:var(--bg);padding:6px 0;margin:0}}
 @media(orientation:portrait){body.train.touch #coach{width:auto;right:12px;top:66px}body.train.touch #rotate{top:210px}body.train.touch #sup{right:auto;left:12px;top:24px}}
 @media(max-height:480px) and (orientation:landscape){#menu{--h:40px;--gap:5px}}
 body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
+/* Entre L1 et R1 : le score sans les noms d'équipe, puis le radar */
+@media(max-width:950px){body.touch #score b{display:none}}
+@media(orientation:portrait){body.touch #radar{right:12px;top:62px}}
 </style>
 </head>
 <body data-screen="menu">
@@ -296,8 +302,9 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 
 <div id="touch" aria-hidden="true">
   <div id="stick"><i></i><b id="knob"></b></div>
-  <button tabindex="-1" data-b="thru"><span>Profondeur</span></button><button tabindex="-1" data-b="lob"><span>Centre</span></button><button tabindex="-1" data-b="shoot"><span>Tir</span></button><button tabindex="-1" data-b="pass"><span>Passe</span></button>
-  <button tabindex="-1" data-b="extra"><span>Geste</span></button><button tabindex="-1" data-b="jockey"><span>Protéger</span></button><button tabindex="-1" data-b="sw"><span>Appel</span></button>
+  <div id="stick2"><i></i><b id="knob2"></b></div>
+  <button tabindex="-1" data-b="sw"><span>L1</span></button><button tabindex="-1" data-b="fin"><span>R1</span></button>
+  <button tabindex="-1" data-b="thru"><svg viewBox="0 0 24 24"><path d="M12 4 21 19.5H3Z"/></svg></button><button tabindex="-1" data-b="lob"><svg viewBox="0 0 24 24"><path d="M4.5 4.5h15v15h-15Z"/></svg></button><button tabindex="-1" data-b="shoot"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/></svg></button><button tabindex="-1" data-b="pass"><svg viewBox="0 0 24 24"><path d="M4.5 4.5l15 15M19.5 4.5l-15 15"/></svg></button>
 </div>
 <button id="pauseBtn" tabindex="-1" aria-label="Pause"><i></i><i></i></button>
 <button id="emoBtn" tabindex="-1" aria-label="Émotes"></button>
@@ -385,7 +392,7 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 17:28</p>
+  <p id="version">Version du 25 décembre à 17:37</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -1259,7 +1266,7 @@ const Sim = (() => {
     if (!mine && !c.hot) { c.charge = null; if (inp.fin) { if (m.solo) c.press = true; else c.second = true; } }
     if (c.charge) {
       // Au doigt, la jauge va moins vite : il faut le temps de glisser hors du bouton
-      c.charge.t += dt * (inp.touch ? 0.6 : 1); if (c.lift) c.charge.chip = true;
+      c.charge.t += dt; if (c.lift) c.charge.chip = true;
       // Super frappe prête : pas de zone rouge, elle part à jauge pleine
       const x = c.charge.t / CHARGE[c.charge.k], max = c.charge.k === 'shoot' && m.sup[team] >= 1 ? 1 : 1 + RED;
       if (!inp[c.charge.k] || x >= max) {
@@ -1751,7 +1758,7 @@ const Drills = (() => {
   // Une passe arrivée à un partenaire. want : la sorte de passe demandée
   const passes = (want, other) => (m, s) => { if (s.line !== undefined && m.ball.owner === m.players[ME] && m.ball.x > s.line + 0.6) return 'Trop près : passe avant la ligne jaune'; const ok = m.stats[0].ok; if (s.ok === undefined) s.ok = ok; if (ok > s.ok) { s.ok = ok; return !want || m.ball.pk === want || other; } };
   /* place(n) : positions [x, z, immobile] pour la n-ième réussite. see(m, s, e) à chaque évènement, tick(m, s) à chaque pas :
-     vrai = réussi, texte = raté. how(l, touch) : la consigne, avec les touches de l'appareil utilisé. */
+     vrai = réussi, texte = raté. how(l) : la consigne, avec les touches de l'appareil utilisé. */
   const LIST = [
     { id: 'pass', name: 'Passes', sub: 'Trouver le partenaire', need: 4, flow: true,
       place: () => ({ [ME]: [-7, 0], [PAL]: [2, -5], [OP]: [-1, 0, STILL], [OP2]: [4, 1, STILL] }), tick: passes(),
@@ -1761,10 +1768,10 @@ const Drills = (() => {
       how: l => `Garde ${l.dir} vers le but, maintiens ${k(l.shoot)} un court instant et relâche avant le trait blanc. Tire avant la ligne jaune.` },
     { id: 'curl', name: 'Frappe enroulée', sub: 'Contourner le gardien', need: 2, line: 14,
       place: n => ({ [ME]: [8, side(n) * 5], [GK]: [20.6, side(n) * 0.6] }), see: shots(s => s.mod === 'fin' ? null : 'But, mais sans enrouler'),
-      how: (l, t) => t ? `Pose le doigt sur ${k('Tir')}, glisse-le sur le côté et relâche. Vise un poteau.` : `Maintiens ${k(l.r1)}, puis tire avec ${k(l.shoot)}. Vise un poteau, le ballon s’incurve loin du gardien.` },
+      how: l => `Maintiens ${k(l.r1)}, puis tire avec ${k(l.shoot)}. Vise un poteau, le ballon s’incurve loin du gardien.` },
     { id: 'chip', name: 'Balle piquée', sub: 'Par-dessus le gardien', need: 2, line: 12,
       place: n => ({ [ME]: [6, side(n) * 2], [GK]: [16.6, side(n) * 0.6, STILL] }), see: shots(s => s.mod === 'chip' ? null : 'But, mais sans piquer le ballon'),
-      how: (l, t) => `Le gardien est sorti. ${t ? `Pose le doigt sur ${k('Tir')}, glisse-le vers le haut et relâche.` : `Maintiens ${k(l.l1)}, puis appuie sur ${k(l.shoot)}.`} Le ballon passe au-dessus de lui.` },
+      how: l => `Le gardien est sorti. Maintiens ${k(l.l1)}, puis appuie sur ${k(l.shoot)}. Le ballon passe au-dessus de lui.` },
     { id: 'cross', name: 'Centre et reprise', sub: 'Marquer de volée', need: 2,
       place: n => ({ [ME]: [14, side(n) * -10], [PAL]: [15, side(n) * -1, STILL] }),
       see(m, s, e) { if (e.k === 'kick') { m.players[PAL].still = false; if (m.ball.pk === 'lob') s.lob = true; } return shots((_, q) => q.lob ? null : 'But, mais commence par un centre')(m, s, e); },
@@ -1774,12 +1781,12 @@ const Drills = (() => {
       how: l => `Oriente ${l.dir} vers ton partenaire et appuie sur ${k(l.thru)} avant la ligne jaune. Le ballon part devant lui, il court le chercher.` },
     { id: 'over', name: 'Profondeur lobée', sub: 'Par-dessus la défense', need: 2, line: -7,
       place: n => ({ [ME]: [-12, side(n) * 2], [PAL]: [5, side(n) * 2], [OP]: [-1.5, side(n) * 2 - 0.5, STILL], [OP2]: [-1.5, side(n) * 2 + 0.5, STILL] }), tick: passes('over', 'Passée, mais il faut lober la défense'),
-      how: (l, t) => `Avant la ligne jaune : ${t ? `pose le doigt sur ${k('Profondeur')} et glisse-le vers le haut.` : `maintiens ${k(l.l1)} et appuie sur ${k(l.thru)}.`} Le ballon passe au-dessus des deux défenseurs.` },
+      how: l => `Avant la ligne jaune : maintiens ${k(l.l1)} et appuie sur ${k(l.thru)}. Le ballon passe au-dessus des deux défenseurs.` },
     { id: 'skill', name: 'Gestes', sub: 'Éliminer un défenseur', need: 2, zone: { x: 13, z: 0, r: 2.6 },
       place: () => ({ [ME]: [-6, 0], [OP]: [5, 0] }),
       see(m, s, e) { if (e.k === 'skill' && e.team === 0) s.skill = true; },
       tick(m, s) { const p = m.players[ME], z = this.zone; if (m.ball.owner === p && Math.hypot(p.x - z.x, p.z - z.z) < z.r) return s.skill || 'Bien passé, mais sans geste'; },
-      how: (l, t) => `Quand le défenseur approche, ${t ? `touche ${k('Geste')}, ou glisse dessus vers le côté voulu` : l.pad ? `pousse le ${k('stick droit')} sur le côté` : `appuie sur ${k('H')} avec une direction`}. Rejoins ensuite le cercle jaune avec le ballon.` },
+      how: l => `Quand le défenseur approche, ${l.pad ? `pousse le ${k('stick droit')} sur le côté` : `appuie sur ${k('H')} avec une direction`}. Rejoins ensuite le cercle jaune avec le ballon.` },
     { id: 'tackle', name: 'Défense', sub: 'Reprendre le ballon', need: 3,
       place: n => ({ [ME]: [-3, 0], 0: [-20.6, 0], [OP2]: [11, side(n) * 4] }), owner: OP2,
       see(m, s, e) { if (e.k === 'tackle' && m.ball.last && m.ball.last.team === 0) return true; if (e.k === 'shot' || e.k === 'goal') return 'Il a pu tirer : va à sa rencontre plus tôt'; },
@@ -2558,14 +2565,13 @@ const Audio2 = (() => {
 })();
 </script>
 <script>
-/* Commandes tactiles : stick flottant à gauche, boutons à droite.
-   Pousser le stick à fond fait sprinter. Glisser le doigt hors de Tir ou Passe change la frappe. */
+/* Manette dessinée à l'écran, la même dans le jeu et sur la page du QR code : deux sticks, ✕ ○ □ △, L1 et R1.
+   Pousser le stick gauche à fond fait sprinter. R1 seul protège le ballon, faute de L2. */
 const Touch = (() => {
   const $ = id => document.getElementById(id), R = 52;
-  const classic = document.body.classList.contains('manette'); // page manette : boutons d'une vraie manette, sans variantes à glisser
-  const root = $('touch'), stick = $('stick'), knob = $('knob'), btns = [...root.querySelectorAll('[data-b]')];
+  const root = $('touch'), stick = $('stick'), knob = $('knob'), knob2 = $('knob2'), btns = [...root.querySelectorAll('[data-b]')];
   const state = {}, by = new Map();
-  let move = { x: 0, z: 0, run: false }, skill = null, mod = null, modLeft = 0, attack = true, touched = false, soft = false;
+  let move = { x: 0, z: 0, run: false }, skill = null, attack = true, touched = false;
   const on = () => { if (!touched) document.body.classList.add('touch'); touched = true; };
   const off = () => { touched = false; document.body.classList.remove('touch'); reset(); };
   // Un vrai doigt suffit à les afficher ; sur téléphone elles sont là d'emblée
@@ -2578,48 +2584,40 @@ const Touch = (() => {
     move = l < 9 ? { x: 0, z: 0, run: false } : { x: x / l * n, z: y / l * n, run: l > R * 1.18 };
     knob.style.transform = `translate(${x * k}px,${y * k}px)`; stick.classList.toggle('run', move.run);
   }
-  const aim = (x, y, l) => { const k = l > 26 ? 26 / l : 1, e = $('knob2'); if (e) e.style.transform = `translate(${x * k}px,${y * k}px)`; };
+  const aim = (x, y, l) => { const k = l > 26 ? 26 / l : 1; knob2.style.transform = `translate(${x * k}px,${y * k}px)`; };
   function press(name, el) { state[name] = { down: true, left: 4 }; el.classList.add('down'); if (navigator.vibrate) navigator.vibrate(8); }
   root.addEventListener('pointerdown', e => {
     e.preventDefault(); const el = e.target.closest('[data-b]'); try { root.setPointerCapture(e.pointerId); } catch (_) { /* doigt déjà levé */ }
-    if (el) { const b = el.dataset.b; by.set(e.pointerId, { b, el, x: e.clientX, y: e.clientY }); if (b !== 'extra') press(b, el); else { soft = !attack; if (soft) press('fin', el); else el.classList.add('down'); } return; }
+    if (el) { const b = el.dataset.b; by.set(e.pointerId, { b, el }); press(b, el); return; }
     // Stick droit : un coup de pouce n'importe où dans la partie libre à droite
-    if (classic && e.clientX > innerWidth * 0.5) { by.set(e.pointerId, { right: true, x: e.clientX, y: e.clientY }); return; }
-    if (e.clientX > innerWidth * 0.5 || [...by.values()].some(p => p.stick)) return;
+    if (e.clientX > innerWidth * 0.5) { by.set(e.pointerId, { right: true, x: e.clientX, y: e.clientY }); return; }
+    if ([...by.values()].some(p => p.stick)) return;
     by.set(e.pointerId, { stick: true, x: e.clientX, y: e.clientY }); stick.style.left = e.clientX + 'px'; stick.style.top = e.clientY + 'px'; stick.classList.add('on'); setStick(0, 0);
   });
   root.addEventListener('pointermove', e => {
     const p = by.get(e.pointerId); if (!p) return; const x = e.clientX - p.x, y = e.clientY - p.y;
     if (p.stick) { setStick(x, y); return; }
-    if (p.right) { const l = Math.hypot(x, y); aim(x, y, l); if (l > 26 && !p.done) { p.done = true; skill = { x: x / l, z: y / l }; } else if (l < 14) p.done = false; return; }
-    if (!classic && attack && (p.b === 'shoot' || p.b === 'pass' || p.b === 'thru')) { const l = Math.hypot(x, y); p.mod = l < 36 ? null : -y > Math.abs(x) ? 'sw' : p.b === 'thru' ? null : 'fin'; mod = p.mod; modLeft = Infinity; p.el.dataset.mod = p.mod || ''; }
+    if (p.right) { const l = Math.hypot(x, y); aim(x, y, l); if (l > 26 && !p.done) { p.done = true; skill = { x: x / l, z: y / l }; } else if (l < 14) p.done = false; }
   });
   const up = e => {
     const p = by.get(e.pointerId); if (!p) return; by.delete(e.pointerId);
-    if (p.stick) { setStick(0, 0); stick.classList.remove('on'); if (classic) stick.style.left = stick.style.top = ''; return; }
+    if (p.stick) { setStick(0, 0); stick.classList.remove('on'); stick.style.left = stick.style.top = ''; return; }
     if (p.right) { aim(0, 0, 0); return; }
-    p.el.classList.remove('down'); p.el.dataset.mod = ''; if (p.b === 'pass' && attack && !classic) state.pass.left = 4;
-    if (p.b === 'extra') { if (soft) state.fin.down = false; else if (e.type === 'pointerup') { const x = e.clientX - p.x, y = e.clientY - p.y, l = Math.hypot(x, y); skill = l > 24 ? { x: x / l, z: y / l } : 'tap'; } return; }
-    state[p.b].down = false; if (p.mod) modLeft = 6; // la variante doit survivre au lever du doigt
+    p.el.classList.remove('down'); state[p.b].down = false;
   };
   root.addEventListener('pointerup', up); root.addEventListener('pointercancel', up);
-  function reset() { by.clear(); for (const k in state) state[k] = { down: false, left: 0 }; for (const b of btns) { b.classList.remove('down'); b.dataset.mod = ''; } skill = mod = null; stick.classList.remove('on'); setStick(0, 0); }
+  function reset() { by.clear(); for (const k in state) state[k] = { down: false, left: 0 }; for (const b of btns) b.classList.remove('down'); skill = null; stick.classList.remove('on'); stick.style.left = stick.style.top = ''; setStick(0, 0); aim(0, 0, 0); }
 
-  function read(face) {
+  function read() {
     const i = Sim.emptyInput(); if (!touched) return i;
-    i.mx = move.x; i.mz = move.z; i.sprint = move.run; i.touch = !classic && Object.keys(state).some(k => state[k].down || state[k].left > 0);
-    // Avec le ballon, Passe part au lever du doigt pour laisser le temps de glisser vers une variante
-    for (const k in state) { if (k === 'pass' && attack && !classic && state[k].down) continue; const b = state[k]; if (b.down || b.left > 0) i[k] = true; b.left--; } // un appui très bref est tenu au moins quatre lectures
-    if (mod) { if (modLeft-- > 0) i[mod] = true; else mod = null; }
-    if (skill) { const l = Math.hypot(move.x, move.z); i.skill = skill !== 'tap' ? skill : l > 0.3 ? { x: move.x / l, z: move.z / l } : face; skill = null; }
+    i.mx = move.x; i.mz = move.z; i.sprint = move.run;
+    for (const k in state) { const b = state[k]; if (b.down || b.left > 0) i[k] = true; b.left--; } // un appui très bref est tenu au moins quatre lectures
+    if (attack && i.fin && !(i.pass || i.shoot || i.lob || i.thru)) i.jockey = true;
+    if (skill) { i.skill = skill; skill = null; }
     return i;
   }
-  // Libellés selon la situation, fournis par le jeu
-  function label(t, atk, fixed) {
-    attack = atk; for (const b of btns) if (t[b.dataset.b]) b.firstElementChild.textContent = t[b.dataset.b];
-    root.querySelector('[data-b=sw]').hidden = fixed;
-  }
-  return { read, reset, label, off, get on() { return touched; } };
+  const ball = v => { attack = v; }; // vrai quand l'équipe a le ballon
+  return { read, reset, ball, off, get on() { return touched; } };
 })();
 </script>
 <script>
@@ -2692,14 +2690,14 @@ const Input = (() => {
   const merge = (a, b) => { const o = { ...a }; for (const k in b) if (k === 'mx' || k === 'mz') o[k] = Math.abs(b[k]) > Math.abs(a[k]) ? b[k] : a[k]; else o[k] = a[k] || b[k]; return o; };
   // Seul : tout pilote le joueur 1. À deux : une manette chacun, ou clavier + manette.
   function match(two, face) {
-    const p = pads(), t = Touch.read(face), kb = merge(readKeys(face), t), g = p.map(readPad);
+    const p = pads(), t = Touch.read(), kb = merge(readKeys(face), t), g = p.map(readPad);
     if (!two) return [g.reduce(merge, kb), null];
     return g.length > 1 ? [merge(g[0], kb), g[1]] : [kb, g[0] || Sim.emptyInput()];
   }
   // Les appareils d'un joueur : 'kb' (clavier et tactile) ou des numéros de manette. Débranchée, une manette ne fait rien
   const device = (list, face) => list.map(d => one(d, face)).reduce(merge);
   function one(d, face) {
-    if (d === 'kb') return merge(readKeys(face), Touch.read(face));
+    if (d === 'kb') return merge(readKeys(face), Touch.read());
     const g = pads().find(q => q.index === d); return g ? readPad(g) : Sim.emptyInput();
   }
   const held = {};
@@ -2723,6 +2721,7 @@ const Input = (() => {
     if (a && a.playEffect) try { a.playEffect('dual-rumble', { duration: ms, strongMagnitude: strong, weakMagnitude: weak }).catch(() => {}); } catch (e) { /* pas de vibreur */ }
   }
   function labels() {
+    if (Touch.on) return { pass: '✕', shoot: '○', lob: '□', thru: '△', l1: 'L1', r1: 'R1', dir: 'le stick gauche', pad: true };
     const g = pads()[0], pad = used === 'pad' && g;
     if (!pad) return { pass: 'J', shoot: 'K', lob: 'L', thru: 'I', l1: 'Espace', r1: 'U', dir: 'la direction', pad: false };
     return isPS(g) ? { pass: '✕', shoot: '○', lob: '□', thru: '△', l1: 'L1', r1: 'R1', dir: 'le stick', pad: true } : { pass: 'A', shoot: 'B', lob: 'X', thru: 'Y', l1: 'LB', r1: 'RB', dir: 'le stick', pad: true };
@@ -2831,7 +2830,7 @@ const Net = (() => {
         const n = num(d.n, 0, 1e9), bits = num(d.b, 0, 255) | 0;
         BTN.forEach((k, i) => { if (bits >> i & 1) g.taps[k] = true; }); // un appui bref n'est jamais perdu
         if (Array.isArray(d.s)) { const x = num(d.s[0], -1, 1), z = num(d.s[1], -1, 1); if (x || z) g.skill = { x, z }; else if (g.pad) g.skill = 'face'; }
-        if (n > g.seq) { g.seq = n; g.hit |= bits & ~g.bits; g.bits = bits; g.inp.mx = num(d.x, -1, 1); g.inp.mz = num(d.z, -1, 1); const l = Math.hypot(g.inp.mx, g.inp.mz); if (l > 1) { g.inp.mx /= l; g.inp.mz /= l; } BTN.forEach((k, i) => { g.inp[k] = !!(bits >> i & 1); }); g.inp.touch = !!d.f; }
+        if (n > g.seq) { g.seq = n; g.hit |= bits & ~g.bits; g.bits = bits; g.inp.mx = num(d.x, -1, 1); g.inp.mz = num(d.z, -1, 1); const l = Math.hypot(g.inp.mx, g.inp.mz); if (l > 1) { g.inp.mx /= l; g.inp.mz /= l; } BTN.forEach((k, i) => { g.inp[k] = !!(bits >> i & 1); }); }
       }
     });
     c.on('close', drop); c.on('error', drop);
@@ -2857,7 +2856,7 @@ const Net = (() => {
   }
   function input(i) {
     let b = 0; BTN.forEach((k, j) => { if (i[k]) b |= 1 << j; });
-    put(link, { k: 'i', n: ++seq, x: +i.mx.toFixed(3), z: +i.mz.toFixed(3), b, ...(i.touch ? { f: 1 } : {}), ...(i.skill ? { s: [i.skill.x, i.skill.z] } : {}) }); return seq;
+    put(link, { k: 'i', n: ++seq, x: +i.mx.toFixed(3), z: +i.mz.toFixed(3), b, ...(i.skill ? { s: [i.skill.x, i.skill.z] } : {}) }); return seq;
   }
   // Un invité dont l'onglet a disparu sans prévenir finit par libérer sa place.
   // Si c'est ce navigateur qui s'est figé (chargement d'un match), les messages attendent encore d'être lus : personne n'est en retard
@@ -3006,13 +3005,13 @@ const Net = (() => {
   }); sync();
 
   const CMD = [
-    ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Glisser à gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick poussé à fond'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage'], ['Pause', 'Options / Menu', 'Échap', 'Bouton en haut à droite'],
-    ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', 'Passe'], ['Tir, dans la direction du stick (maintenir pour la puissance ; dans le rouge, il passe au-dessus)', '○ / B', 'K', 'Tir'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', 'Tir maintenu'], ['Centre, transversale (maintenir pour aller plus loin ; dans le rouge, il dépasse le partenaire)', '□ / X', 'L', 'Centre'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', 'Profondeur'], ['Passe en profondeur lobée', 'L1 / LB + profondeur', 'Espace + I', 'Profondeur, glisser vers le haut'],
-    ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'Tir, glisser sur le côté'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'Passe, glisser sur le côté'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'Tir, glisser vers le haut'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'Passe, glisser vers le haut'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'Appel'],
-    ['Protéger le ballon', 'L2 / LT', 'O', 'Protéger'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Geste, toucher ou glisser'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', 'Tir puis Passe'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', 'Tir avant de recevoir'],
-    ['Après un but de ton équipe'], ['Sauter, ou salto en courant', '○ / B', 'K', 'Sauter'], ['Glisser (casse la clôture)', '□ / X', 'L', 'Glisser'], ['Danser, puis changer de danse', '△ / Y', 'I', 'Danser'], ['Passer au ralenti', '✕ / A', 'J', 'Ralenti'],
-    ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'Changer'], ['Presser le porteur (maintenir)', '✕ / A', 'J', 'Presser'], ['Tacle debout', '○ / B', 'K', 'Tacle'], ['Tacle glissé', '□ / X', 'L', 'Glisser'], ['Faire sortir le gardien, ou appeler un renfort sans gardien (maintenir)', '△ / Y', 'I', 'Gardien'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'Renfort'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Face à lui'],
-    ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L', 'Demander, En l’air'], ['Demander le ballon en profondeur', '△ / Y', 'I', 'Profondeur']
+    ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Stick gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick gauche à fond'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage'], ['Pause', 'Options / Menu', 'Échap', 'Bouton pause'],
+    ['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', '✕'], ['Tir, dans la direction du stick (maintenir pour la puissance ; dans le rouge, il passe au-dessus)', '○ / B', 'K', '○'], ['Super frappe, jauge pleine (part toute seule à fond)', 'Tir maintenu', 'K maintenu', '○ maintenu'], ['Centre, transversale (maintenir pour aller plus loin ; dans le rouge, il dépasse le partenaire)', '□ / X', 'L', '□'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', '△'], ['Passe en profondeur lobée', 'L1 / LB + profondeur', 'Espace + I', 'L1 + △'],
+    ['Frappe enroulée', 'R1 / RB + tir', 'U + K', 'R1 + ○'], ['Passe appuyée', 'R1 / RB + passe', 'U + J', 'R1 + ✕'], ['Balle piquée', 'L1 / LB + tir', 'Espace + K', 'L1 + ○'], ['Une-deux', 'L1 / LB + passe', 'Espace + J', 'L1 + ✕'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'L1'],
+    ['Protéger le ballon', 'L2 / LT', 'O', 'R1 seul'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Stick droit'], ['Feinte de frappe', 'Tir puis passe', 'K puis J', '○ puis ✕'], ['Reprise de volée, tête', 'Tir avant de recevoir', 'K avant de recevoir', '○ avant de recevoir'],
+    ['Après un but de ton équipe'], ['Sauter, ou salto en courant', '○ / B', 'K', '○'], ['Glisser (casse la clôture)', '□ / X', 'L', '□'], ['Danser, puis changer de danse', '△ / Y', 'I', '△'], ['Passer au ralenti', '✕ / A', 'J', '✕'],
+    ['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'L1 ou stick droit'], ['Presser le porteur (maintenir)', '✕ / A', 'J', '✕'], ['Tacle debout', '○ / B', 'K', '○'], ['Tacle glissé', '□ / X', 'L', '□'], ['Faire sortir le gardien, ou appeler un renfort sans gardien (maintenir)', '△ / Y', 'I', '△'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'R1'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Sur une vraie manette'],
+    ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L', '✕, □'], ['Demander le ballon en profondeur', '△ / Y', 'I', '△']
   ];
   $('cmds').innerHTML = CMD.map(r => r.length === 1 ? `<tr class="sec"><td colspan="4">${r[0]}</td></tr>` : `<tr>${r.map(c => `<td>${c}</td>`).join('')}</tr>`).join('');
 
@@ -3073,7 +3072,7 @@ const Net = (() => {
   function drawCoach() {
     const x = drill.ex, l = keysOf(), key = [drill.i, drill.done, l.pass, l.l1, Touch.on].join(); if (key === coachKey) return; coachKey = key;
     $('coachN').textContent = x.free ? 'Entraînement' : `Exercice ${drill.i + 1} sur ${Drills.LIST.length - 1}`; $('coachT').textContent = x.name;
-    const t = Touch.on, how = x.how(t ? { ...l, pass: x.id === 'tackle' ? 'Presser' : 'Passe', shoot: x.id === 'tackle' ? 'Tacle' : 'Tir', lob: x.id === 'tackle' ? 'Glisser' : 'Centre', thru: 'Profondeur', dir: 'le stick' } : l, t); if ($('coachP').innerHTML !== how) $('coachP').innerHTML = how;
+    const how = x.how(l); if ($('coachP').innerHTML !== how) $('coachP').innerHTML = how;
     $('coachD').innerHTML = Array.from({ length: x.need }, (_, i) => `<i${i < drill.done ? ' class="on"' : ''}></i>`).join(''); body.classList.toggle('supon', !!(x.sup || x.free));
     spots.line.visible = x.line !== undefined; if (x.line !== undefined) spots.line.position.x = x.line;
     spots.zone.visible = !!x.zone; if (x.zone) { spots.zone.position.set(x.zone.x, 0, x.zone.z); spots.zone.scale.set(x.zone.r, 1, x.zone.r); }
@@ -3178,7 +3177,7 @@ const Net = (() => {
     for (const g of Net.guests) {
       if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = TEAMS[room.kits[g.team]], pick = screen === 'sides';
       const s = { play: on, name: g.name, team: on ? kit[c.t].n : T ? T.n : pick ? 'Au milieu, tu regardes' : opt.solo || couchRoom() ? '' : 'Spectateur', kit: on ? kit[c.t].c : T ? T.c : '#bcd3f5', lobby: ['lobby', 'setup'].includes(screen), duel: !opt.solo && !!T && !couchRoom(), pick, back: ['help', 'pause', 'mode', 'sides'].includes(screen) };
-      if (on) { const w = words(c, true); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay }); }
+      if (on) { const w = words(c); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay }); }
       else s.wait = playing && screen === 'play';
       const j = JSON.stringify(s); if (j === g.sent) continue; g.sent = j;
       if (on && !g.on) { g.taps = {}; g.skill = null; g.hit = 0; } g.on = on; g.n = (g.n || 0) + 1; Net.to(g, { k: 'b', n: g.n, ...s });
@@ -3535,17 +3534,17 @@ const Net = (() => {
   const air = c => c.attack && !mate(c) && c.lift > 0;
   const mate = c => { const o = m.ball.owner; return !!(c.fixed && o && o.team === c.t && o.id !== c.pid); }; // le ballon est à un partenaire
   // Ce que fait chaque bouton pour ce joueur, en ce moment
-  function words(c, touch) {
-    const fete = feting(c) && !replay, t = fete ? { pass: 'Ralenti', shoot: 'Sauter', lob: 'Glisser', thru: 'Danser' } : mate(c) ? { pass: 'Demander', shoot: 'Reprise', lob: 'En l’air', thru: 'Profondeur' } : c.attack ? { pass: 'Passe', shoot: 'Tir', lob: 'Centre', thru: air(c) && !touch ? 'Lobée' : 'Profondeur' } : { pass: 'Presser', shoot: 'Tacle', lob: 'Glisser', thru: m.solo ? 'Presser' : m.mini ? 'Renfort' : 'Gardien' };
-    return { t, all: { ...t, extra: c.attack ? 'Geste' : m.solo ? 'Presser' : 'Renfort', jockey: c.attack ? 'Protéger' : 'Face à lui', sw: c.attack ? 'Appel' : 'Changer' }, atk: !!c.attack && !fete, fete };
+  function words(c) {
+    const fete = feting(c) && !replay, t = fete ? { pass: 'Ralenti', shoot: 'Sauter', lob: 'Glisser', thru: 'Danser' } : mate(c) ? { pass: 'Demander', shoot: 'Reprise', lob: 'En l’air', thru: 'Profondeur' } : c.attack ? { pass: 'Passe', shoot: 'Tir', lob: 'Centre', thru: air(c) ? 'Lobée' : 'Profondeur' } : { pass: 'Presser', shoot: 'Tacle', lob: 'Glisser', thru: m.solo ? 'Presser' : m.mini ? 'Renfort' : 'Gardien' };
+    return { t, atk: !!c.attack && !fete, fete };
   }
   // Un seul joueur, au téléphone : l'aide montre les boutons de son écran
   const phone = () => !hands.length && mine.length > 0, keysOf = () => phone() ? { pass: '✕', shoot: '○', lob: '□', thru: '△', pad: true } : Input.labels();
   function padHelp() {
     const c = m.ctrl[phone() && mine.length === 1 ? mine[0] : hands[0]]; $('pad').style.visibility = c ? 'visible' : 'hidden'; if (!c) return;
-    const l = keysOf(), { t, all, atk, fete } = words(c, Touch.on), key = l.pass + Object.values(all) + atk + fete; if (key === padKey) return; padKey = key;
+    const l = keysOf(), { t, atk, fete } = words(c), key = l.pass + Object.values(t) + atk + fete; if (key === padKey) return; padKey = key;
     body.classList.toggle('fete', fete);
-    Touch.label(all, atk, c.fixed);
+    Touch.ball(atk);
     const pos = { thru: [107, 24], pass: [107, 106], lob: [42, 65], shoot: [172, 65] };
     $('pad').innerHTML = Object.keys(pos).map(k => `<div style="left:${pos[k][0]}px;top:${pos[k][1]}px"><kbd>${l[k]}</kbd>${t[k]}</div>`).join('');
   }
@@ -3711,7 +3710,7 @@ const Net = (() => {
       const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh, D = Math.max({ 1: 23, 2: 24.5, 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : m.solo && mine.length > 1 ? 1.2 : 1), 14 / (0.536 * asp)), hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
       let fx = b.x, hug = null; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
       if (m.phase === 'goal' && m.pt < 0.8) fx = b.x; else if (m.phase === 'goal' && m.lastScorer) { hug = v.p[feting(c) ? c.pid : m.lastScorer.id]; fx = hug.x; fov = feting(c) ? 25 : 22; }
-      const o = hug || b, far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 3 : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
+      const o = hug || b, far = Sim.reg(m, o.x, o.z), seen = lim + ((m.phase === 'goal' && m.pt < 0.8) || far > 1 ? 4 : 0); lx = clamp(fx, -seen, seen) + (Touch.on && c ? 1.5 + 4 * clamp(fx / (m.L / 2), -1, 1) : 0); lz = clamp(o.z * 0.78, -m.W * (far === 0 ? 0.46 : 0.35), m.W * (far === 1 ? 0.5 : 0.35)) + 0.6; ly = 0;
       if (drill && !hug) { if (!drill.ex.free) lx = clamp(lx + 5, -lim, lim); if (b.z > -6) lz -= Touch.on && !tallView ? 3.8 : 1; } // la cible à l'écran, et le joueur sous la consigne
       const up = Math.max(0, Math.min(hug ? 0 : b.y, 10) - 1.5), Z = D + up * 1.5; lz -= up * 0.55; // ballon haut : la caméra recule pour le garder à l'écran
       tx = lx * 0.94; ty = Z * 0.6; tz = lz + Z * 0.8;
