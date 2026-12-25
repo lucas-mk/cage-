@@ -7,7 +7,7 @@
   // Identifiant de ce téléphone : il retrouve son joueur après une coupure
   let id = store('cage-manette'); if (!id) store('cage-manette', id = [...crypto.getRandomValues(new Uint8Array(12))].map(v => v.toString(16).padStart(2, '0')).join(''));
   const game = (() => { try { return JSON.parse(store('cage-options')) || {}; } catch (e) { return {}; } })(); // nom et personnage déjà créés sur ce téléphone, s'il y en a
-  let s = null, seen = 0, tries = 0, retry = 0, wanted = false, lock = null, alive = 0;
+  let s = null, seen = 0, tries = 0, retry = 0, wanted = false, played = false, lock = null, alive = 0;
   const show = v => { if (body.dataset.screen === v) return; body.dataset.screen = v; Touch.reset(); $('emoPanel').hidden = true; };
   const buzz = ms => { if (navigator.vibrate) navigator.vibrate(ms); };
   $('name').value = store('cage-nom') || game.name || '';
@@ -27,17 +27,26 @@
         alive = performance.now();
         if (d.k === 'r') { buzz(Math.min(500, +d.ms || 0)); return; }
         if (d.k !== 'b' || !(d.n > seen)) return; // messages dans le désordre : seul le plus récent compte
-        seen = d.n; tries = 0; $('off').hidden = true; $('go').disabled = false; $('msg').textContent = ''; s = d; draw();
+        seen = d.n; tries = 0; played = true; $('off').hidden = true; $('go').disabled = false; $('msg').textContent = ''; s = d; draw();
       }
     }, { pad: 1, id });
   }
-  function fail(t) {
+  // Ce qu'on dit quand on abandonne, selon la cause
+  const WHY = {
+    'peer-unavailable': 'Ce match n’existe plus. Scanne le QR code affiché sur l’ordinateur.',
+    version: 'Le jeu a été mis à jour. Recharge la page sur l’ordinateur, puis scanne le nouveau QR code.',
+    slow: 'Ton téléphone n’arrive pas à joindre l’ordinateur. Mets les deux sur le même Wi-Fi, puis réessaie.',
+    lost: 'La connexion avec l’ordinateur est coupée. Vérifie que le jeu y est toujours ouvert, puis réessaie.'
+  };
+  function fail(t, why, how) {
     if (!wanted) return;
-    if (s || tries) { // on y était : on insiste avant d'abandonner
-      s = null; if (tries++ < (/code/.test(t) ? 3 : 8)) { $('off').hidden = false; Touch.reset(); retry = setTimeout(connect, Math.min(3000, 400 * tries)); return; }
-    }
-    wanted = false; tries = 0; $('off').hidden = true; $('go').disabled = false; show('enter');
-    $('msg').textContent = /code/.test(t) ? 'Ce match n’existe plus. Scanne le QR code affiché sur l’ordinateur.' : t;
+    // On insiste avant d'abandonner, plus longtemps si on était déjà en jeu ; inutile quand la réponse ne changera pas
+    const on = !!s || played, max = ['version', 'full', 'other', 'browser-incompatible'].includes(why) ? 0 : why === 'peer-unavailable' ? (on ? 3 : 0) : on ? 8 : why === 'slow' ? 1 : 2;
+    s = null; Touch.reset(); if (tries++ < max) { $('off').hidden = !on; retry = setTimeout(connect, Math.min(3000, 400 * tries)); return; }
+    wanted = played = false; tries = 0; $('off').hidden = true; $('go').disabled = false; show('enter');
+    const net = (navigator.connection || {}).type || '';
+    $('msg').textContent = why === 'slow' && net === 'cellular' ? 'Ton téléphone est en données mobiles. Passe sur le Wi-Fi de l’ordinateur, puis réessaie.' : WHY[why] || t;
+    $('detail').textContent = ['Détail', why || 'inconnu', how, net].filter(Boolean).join(' · '); // de quoi comprendre un échec sur une capture d'écran
   }
   const HUE = /^#[0-9a-f]{6}$/i;
   function draw() {
@@ -50,7 +59,7 @@
 
   $('go').onclick = () => {
     if (code.length !== 5) { $('msg').textContent = 'Scanne le QR code affiché sur l’ordinateur pour ouvrir cette page.'; return; }
-    store('cage-nom', $('name').value.trim()); full(); awake(); $('name').blur(); wanted = true; tries = 0; $('go').disabled = true; $('msg').textContent = 'Connexion à l’ordinateur…'; connect();
+    store('cage-nom', $('name').value.trim()); full(); awake(); $('name').blur(); wanted = true; tries = 0; $('go').disabled = true; $('msg').textContent = 'Connexion à l’ordinateur…'; $('detail').textContent = ''; connect();
   };
   $('name').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
   if (code.length !== 5) $('go').click();
@@ -72,10 +81,10 @@
   }
   requestAnimationFrame(loop);
   // Liaison muette (réseau perdu, téléphone réveillé) : on la refait sans attendre
-  setInterval(() => { if (wanted && s && !document.hidden && performance.now() - alive > 3500) { Net.leave(); fail(''); } }, 500);
+  setInterval(() => { if (wanted && s && !document.hidden && performance.now() - alive > 5000) { Net.leave(); fail('', 'lost'); } }, 500);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { Touch.reset(); if (s) Net.input(Sim.emptyInput()); return; }
-    awake(); if (wanted) alive = Math.max(alive, performance.now() - 2000);
+    awake(); if (wanted) alive = Math.max(alive, performance.now() - 3500);
   });
   // Pas de zoom ni de retour en arrière en glissant depuis le bord
   $('touch').addEventListener('touchstart', e => e.preventDefault(), { passive: false });

@@ -385,7 +385,7 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 24 décembre à 15:11</p>
+  <p id="version">Version du 25 décembre à 16:02</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -2554,20 +2554,25 @@ const Emotes = (() => {
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 21, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 22, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
-  const opts = () => ({ debug: 0, ...(window.CAGE_PEER || {}) });
+  // Les relais fournis avec PeerJS n'existent plus : la liaison est toujours directe, d'où le conseil du même Wi-Fi
+  const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
+  let step = '', since = 0; // où en était la liaison, pour expliquer un échec
+  const mark = t => { step = t; since = performance.now(); };
+  const opts = () => ({ debug: 0, config: ICE, ...(window.CAGE_PEER || {}) });
   const num = (v, a, b) => { v = +v; return isFinite(v) ? Math.max(a, Math.min(b, v)) : 0; };
   const cleanName = s => String(s || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 14) || 'Joueur';
   const MSG = {
     'peer-unavailable': 'Aucun match avec ce code. Vérifie les lettres, et que l’hôte a toujours le jeu ouvert.',
     'browser-incompatible': 'Ce navigateur ne permet pas le jeu en ligne. Essaie avec Chrome, Edge ou Firefox.',
     full: 'Ce match est complet.', version: 'Vous n’avez pas la même version du jeu. Rechargez-le tous les deux.',
+    other: 'La manette est ouverte dans une autre page de ce téléphone.',
     lost: 'La connexion avec l’hôte est coupée.', slow: 'Connexion impossible. Le réseau de l’un de vous bloque peut-être le jeu en ligne.'
   };
-  const fail = t => { if (!role) return; const f = h.fail; leave(); f(MSG[t] || 'Le service de mise en relation ne répond pas. Vérifie ta connexion et réessaie.'); };
+  const fail = t => { if (!role) return; const f = h.fail, how = `${step} ${((performance.now() - since) / 1000).toFixed(1)} s`; leave(); f(MSG[t] || 'Le service de mise en relation ne répond pas. Vérifie ta connexion et réessaie.', t, how); };
   // Ping affiché : médiane des 5 derniers allers-retours, pour qu'un hoquet isolé ne le fasse pas sauter
   const median = l => l.slice().sort((a, b) => a - b)[l.length >> 1];
   const put = (c, d) => { try { if (c && c.open) c.send(d); } catch (e) { /* le canal vient de se fermer */ } };
@@ -2595,7 +2600,7 @@ const Net = (() => {
       if (i >= 0) { guests.splice(i, 1); h.left(g); }
     };
     c.on('data', d => {
-      if (!d || typeof d !== 'object') return;
+      if (!d || typeof d !== 'object' || (g && g.c !== c)) return; // ce téléphone est passé sur une autre liaison
       if (d.k === 'hi' && !g) {
         // Un téléphone qui revient (écran verrouillé, page rechargée) retrouve sa place grâce à son identifiant
         const id = d.pad ? String(d.id || '').slice(0, 40) : '', same = id && d.v === V && pads.get(id), here = same && guests.includes(same);
@@ -2603,7 +2608,7 @@ const Net = (() => {
         if (why) { put(c, { k: 'no', why }); setTimeout(() => c.close(), 500); return; }
         if (same) {
           const old = same.c; g = same; Object.assign(g, { c, name: cleanName(d.name), inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, bits: 0, hit: 0, ping: 0, seen: performance.now() });
-          if (here) old.close(); else guests.push(g); h.back(g, here); return;
+          if (here) { put(old, { k: 'no', why: 'other' }); setTimeout(() => old.close(), 500); } else guests.push(g); h.back(g, here); return;
         }
         g = { c, pad: !!d.pad, bits: 0, hit: 0, name: cleanName(d.name), look: d.look, team: 0, inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, ping: 0, slot: -1, seen: performance.now() };
         if (id) pads.set(id, g); guests.push(g); h.joined(g);
@@ -2630,24 +2635,27 @@ const Net = (() => {
     const o = { ...g.inp, skill: g.skill }; for (const k in g.taps) o[k] = true; g.taps = {}; g.skill = null; return o;
   }
   function join(to, name, look, handlers, extra) {
-    leave(); role = 'guest'; h = handlers; code = to; seq = 0; rtts = [];
+    leave(); role = 'guest'; h = handlers; code = to; seq = 0; rtts = []; mark('service');
     const p = peer = new Peer(opts());
     timer = setTimeout(() => p === peer && fail('slow'), 15000);
     p.on('error', e => { if (p === peer && (!link || !link.open)) fail(e.type); });
     p.on('open', () => {
       if (p !== peer || link) return;
-      const c = link = p.connect(PRE + to, { serialization: 'json', reliable: false });
-      c.on('open', () => { if (p !== peer) return; clearTimeout(timer); put(c, { k: 'hi', v: V, name, look, ...extra }); const ask = () => put(c, { k: 'p', t: performance.now(), r: rtts.length ? Math.max(1, Math.round(median(rtts))) : 0 }); ask(); ping = setInterval(ask, 1000); });
+      mark('appel'); const c = link = p.connect(PRE + to, { serialization: 'json', reliable: false });
+      c.on('iceStateChanged', v => { if (p === peer && !c.open) mark('appel ' + v); });
+      c.on('open', () => { if (p !== peer) return; clearTimeout(timer); mark('ouverte'); put(c, { k: 'hi', v: V, name, look, ...extra }); const ask = () => put(c, { k: 'p', t: performance.now(), r: rtts.length ? Math.max(1, Math.round(median(rtts))) : 0 }); ask(); ping = setInterval(ask, 1000); });
       c.on('data', d => { if (p !== peer || !d) return; if (d.k === 'no') fail(d.why); else if (d.k === 'p') { rtts = [...rtts, performance.now() - d.t].slice(-5); h.ping(Math.max(1, Math.round(median(rtts))), Array.isArray(d.l) ? d.l.map(v => Math.round(num(v, 0, 9999))) : []); } else h.data(d); });
-      c.on('close', () => p === peer && fail('lost')); c.on('error', () => p === peer && fail('lost'));
+      c.on('close', () => p === peer && fail('lost')); c.on('error', () => p === peer && fail(c.open ? 'lost' : 'slow')); // jamais ouverte : les deux appareils n'arrivent pas à se joindre
     });
   }
   function input(i) {
     let b = 0; BTN.forEach((k, j) => { if (i[k]) b |= 1 << j; });
     put(link, { k: 'i', n: ++seq, x: +i.mx.toFixed(3), z: +i.mz.toFixed(3), b, ...(i.touch ? { f: 1 } : {}), ...(i.skill ? { s: [i.skill.x, i.skill.z] } : {}) }); return seq;
   }
-  // Un invité dont l'onglet a disparu sans prévenir finit par libérer sa place
-  setInterval(() => { if (role === 'host') for (const g of guests.slice()) if (performance.now() - g.seen > (g.pad ? 4000 : 9000)) g.c.close(); }, 1000);
+  // Un invité dont l'onglet a disparu sans prévenir finit par libérer sa place.
+  // Si c'est ce navigateur qui s'est figé (chargement d'un match), les messages attendent encore d'être lus : personne n'est en retard
+  let watch = performance.now();
+  setInterval(() => { const now = performance.now(), froze = now - watch > 2000; watch = now; if (froze) for (const g of guests) g.seen = now; if (role === 'host') for (const g of guests.slice()) if (performance.now() - g.seen > (g.pad ? 4000 : 9000)) g.c.close(); }, 1000);
   return {
     host, join, leave, take, input, cleanName, swap: () => put(link, { k: 't' }), side: d => put(link, { k: 'c', d }), emote: e => put(link, { k: 'e', e }), nav: d => put(link, { k: 'n', d }), all: d => { for (const g of guests) if (!g.pad) put(g.c, d); }, to: (g, d) => put(g.c, d),
     get role() { return role; }, get guests() { return guests; }, get code() { return code; }
@@ -2920,7 +2928,7 @@ const Net = (() => {
     me0.team = 0; me0.on = plays; stage2 = 'lobby'; if (plays) locals = []; playing = false; rivalKit = pickRival(); cupKits = draw4();
     Net.host({
       open() { busy(false); body.classList.remove('guest'); drawQR(); $('launch').disabled = false; if (screen === 'online') { show('lobby'); say(''); } partySay(''); lobby(); },
-      joined(g) { g.team = -1; if (g.pad) { if (!g.look) g.look = randomLook(); if (g.name === 'Joueur') g.name = 'Joueur ' + (Net.guests.indexOf(g) + 1 + (couchRoom() ? locals.length : 0)); } Audio2.play({ k: 'ok' }); lobby(); },
+      joined(g) { g.team = -1; if (g.pad) { if (!g.look) g.look = randomLook(); if (g.name === 'Joueur') g.name = 'Joueur ' + (Net.guests.indexOf(g) + 1 + (couchRoom() ? locals.length : 0)); } Audio2.play({ k: 'ok' }); lobby(); tellPads(); },
       left(g) {
         const couch = g.pad && Net.guests.every(q => q.pad), on = g.slot >= 0 && m.ctrl[g.slot] && mode === 'host'; g.hold = { m, c: on ? m.ctrl[g.slot] : null, p: cup && cup.people.find(p => p.g === g) };
         if (on) { if (m.solo) Sim.bench(m, g.hold.c.pid, true); m.ctrl[g.slot] = null; banner('', g.name + (g.pad ? ' : téléphone déconnecté' : ' a quitté le match'), 2); }
@@ -2930,9 +2938,9 @@ const Net = (() => {
         else if (on && m.solo && m.phase !== 'over' && [0, 1].some(t => !m.ctrl.some(c => c && c.t === t))) { if (replay) stopReplay(); m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); }
       },
       back(g, here) {
-        const o = g.hold; if (g.name === 'Joueur') g.name = 'Joueur ' + (Net.guests.indexOf(g) + 1 + (couchRoom() ? locals.length : 0)); g.sent = ''; g.hold = null; if (here) { lobby(); return; }
+        const o = g.hold; if (g.name === 'Joueur') g.name = 'Joueur ' + (Net.guests.indexOf(g) + 1 + (couchRoom() ? locals.length : 0)); g.sent = ''; g.hold = null; if (here) { lobby(); tellPads(); return; }
         if (o && o.m === m && o.c && mode === 'host') { m.ctrl[g.slot] = o.c; if (m.solo) Sim.bench(m, o.c.pid, false); } else g.slot = -1;
-        if (cup && o && o.p) cup.people.push(o.p); $('pauseMsg').textContent = ''; Audio2.play({ k: 'ok' }); lobby();
+        if (cup && o && o.p) cup.people.push(o.p); $('pauseMsg').textContent = ''; Audio2.play({ k: 'ok' }); lobby(); tellPads();
       },
       nav(g, k) { body.classList.add('pad'); if (screen === 'sides') sideKey(k, g); else navigate(k, g); }, side(g, d) { if (stage2 === 'sides') shift(g, d); },
       swap(g) { if (!playing && !opt.solo) { trade(g); lobby(); } }, emote(g, e) { emote(g.slot, e); }, pings() { pings = [0, ...Net.guests.map(g => g.ping)]; drawPings(); }, fail

@@ -263,7 +263,7 @@
     me0.team = 0; me0.on = plays; stage2 = 'lobby'; if (plays) locals = []; playing = false; rivalKit = pickRival(); cupKits = draw4();
     Net.host({
       open() { busy(false); body.classList.remove('guest'); drawQR(); $('launch').disabled = false; if (screen === 'online') { show('lobby'); say(''); } partySay(''); lobby(); },
-      joined(g) { g.team = -1; if (g.pad) { if (!g.look) g.look = randomLook(); if (g.name === 'Joueur') g.name = 'Joueur ' + (Net.guests.indexOf(g) + 1 + (couchRoom() ? locals.length : 0)); } Audio2.play({ k: 'ok' }); lobby(); },
+      joined(g) { g.team = -1; if (g.pad) { if (!g.look) g.look = randomLook(); if (g.name === 'Joueur') g.name = 'Joueur ' + (Net.guests.indexOf(g) + 1 + (couchRoom() ? locals.length : 0)); } Audio2.play({ k: 'ok' }); lobby(); tellPads(); },
       left(g) {
         const couch = g.pad && Net.guests.every(q => q.pad), on = g.slot >= 0 && m.ctrl[g.slot] && mode === 'host'; g.hold = { m, c: on ? m.ctrl[g.slot] : null, p: cup && cup.people.find(p => p.g === g) };
         if (on) { if (m.solo) Sim.bench(m, g.hold.c.pid, true); m.ctrl[g.slot] = null; banner('', g.name + (g.pad ? ' : téléphone déconnecté' : ' a quitté le match'), 2); }
@@ -273,9 +273,9 @@
         else if (on && m.solo && m.phase !== 'over' && [0, 1].some(t => !m.ctrl.some(c => c && c.t === t))) { if (replay) stopReplay(); m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); }
       },
       back(g, here) {
-        const o = g.hold; if (g.name === 'Joueur') g.name = 'Joueur ' + (Net.guests.indexOf(g) + 1 + (couchRoom() ? locals.length : 0)); g.sent = ''; g.hold = null; if (here) { lobby(); return; }
+        const o = g.hold; if (g.name === 'Joueur') g.name = 'Joueur ' + (Net.guests.indexOf(g) + 1 + (couchRoom() ? locals.length : 0)); g.sent = ''; g.hold = null; if (here) { lobby(); tellPads(); return; }
         if (o && o.m === m && o.c && mode === 'host') { m.ctrl[g.slot] = o.c; if (m.solo) Sim.bench(m, o.c.pid, false); } else g.slot = -1;
-        if (cup && o && o.p) cup.people.push(o.p); $('pauseMsg').textContent = ''; Audio2.play({ k: 'ok' }); lobby();
+        if (cup && o && o.p) cup.people.push(o.p); $('pauseMsg').textContent = ''; Audio2.play({ k: 'ok' }); lobby(); tellPads();
       },
       nav(g, k) { body.classList.add('pad'); if (screen === 'sides') sideKey(k, g); else navigate(k, g); }, side(g, d) { if (stage2 === 'sides') shift(g, d); },
       swap(g) { if (!playing && !opt.solo) { trade(g); lobby(); } }, emote(g, e) { emote(g.slot, e); }, pings() { pings = [0, ...Net.guests.map(g => g.ping)]; drawPings(); }, fail
