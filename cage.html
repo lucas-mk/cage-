@@ -328,7 +328,7 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
     <h2>Qui joue ?</h2>
     <ul id="partyList"></ul>
     <p id="partyMsg" role="status"></p>
-    <div id="qrBox"><canvas id="qrParty" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><p><b>Téléphone</b>Scanne ce code, il devient ta manette. Le mieux : sur le même Wi-Fi.</p></div>
+    <div id="qrBox"><canvas id="qrParty" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><p><b>Téléphone</b>Scanne ce code, il devient ta manette. Si ça bloque en Wi-Fi, passe le téléphone en 4G ou 5G.</p></div>
     <p><b>Manette</b>Branche-la, puis appuie sur ✕ ou A pour rejoindre, ○ ou B pour partir.</p>
   </div>
   <div class="pair"><button class="brick big" id="go"><span>Jouer</span></button><button class="brick" id="closeSetup"><span>Retour</span></button></div>
@@ -385,7 +385,7 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 16:02</p>
+  <p id="version">Version du 25 décembre à 16:14</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -403,7 +403,7 @@ body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 <section id="lobby" class="panel wide">
   <h1>Salon</h1>
   <div class="codeline"><strong id="lobbyCode"></strong><button id="copy">Copier l’invitation</button><button id="addPhone" class="hostonly">Ajouter un téléphone</button></div>
-  <div id="scan" class="hostonly"><canvas id="qr" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><div><h2>Scanne avec ton téléphone</h2><p>Il devient ta manette, le match reste sur cet écran. Rien à installer, jusqu’à 9 téléphones.</p><p>Le plus fluide : téléphone et ordinateur sur le même Wi-Fi.</p></div></div>
+  <div id="scan" class="hostonly"><canvas id="qr" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><div><h2>Scanne avec ton téléphone</h2><p>Il devient ta manette, le match reste sur cet écran. Rien à installer, jusqu’à 9 téléphones.</p><p>Si ça bloque en Wi-Fi, passe le téléphone en 4G ou 5G.</p></div></div>
   <p id="lobbyHint"></p>
   <div class="settings hostonly">
   <div class="row"><h2>Mode</h2><div class="opts" id="l-solo"></div></div>
@@ -2558,7 +2558,7 @@ const Net = (() => {
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
-  // Les relais fournis avec PeerJS n'existent plus : la liaison est toujours directe, d'où le conseil du même Wi-Fi
+  // Les relais fournis avec PeerJS n'existent plus : la liaison est toujours directe
   const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
   let step = '', since = 0; // où en était la liaison, pour expliquer un échec
   const mark = t => { step = t; since = performance.now(); };

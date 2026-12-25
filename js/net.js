@@ -6,7 +6,7 @@ const Net = (() => {
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
-  // Les relais fournis avec PeerJS n'existent plus : la liaison est toujours directe, d'où le conseil du même Wi-Fi
+  // Les relais fournis avec PeerJS n'existent plus : la liaison est toujours directe
   const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }] };
   let step = '', since = 0; // où en était la liaison, pour expliquer un échec
   const mark = t => { step = t; since = performance.now(); };

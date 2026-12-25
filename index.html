@@ -60,7 +60,7 @@
     <h2>Qui joue ?</h2>
     <ul id="partyList"></ul>
     <p id="partyMsg" role="status"></p>
-    <div id="qrBox"><canvas id="qrParty" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><p><b>Téléphone</b>Scanne ce code, il devient ta manette. Le mieux : sur le même Wi-Fi.</p></div>
+    <div id="qrBox"><canvas id="qrParty" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><p><b>Téléphone</b>Scanne ce code, il devient ta manette. Si ça bloque en Wi-Fi, passe le téléphone en 4G ou 5G.</p></div>
     <p><b>Manette</b>Branche-la, puis appuie sur ✕ ou A pour rejoindre, ○ ou B pour partir.</p>
   </div>
   <div class="pair"><button class="brick big" id="go"><span>Jouer</span></button><button class="brick" id="closeSetup"><span>Retour</span></button></div>
@@ -117,7 +117,7 @@
 <section id="help" class="panel wide">
   <h1>Commandes</h1>
   <div class="scroll"><table><thead><tr><th>Action</th><th>Manette</th><th>Clavier</th><th>Tactile</th></tr></thead><tbody id="cmds"></tbody></table></div>
-  <p id="version">Version du 25 décembre à 16:02</p>
+  <p id="version">Version du 25 décembre à 16:14</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -135,7 +135,7 @@
 <section id="lobby" class="panel wide">
   <h1>Salon</h1>
   <div class="codeline"><strong id="lobbyCode"></strong><button id="copy">Copier l’invitation</button><button id="addPhone" class="hostonly">Ajouter un téléphone</button></div>
-  <div id="scan" class="hostonly"><canvas id="qr" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><div><h2>Scanne avec ton téléphone</h2><p>Il devient ta manette, le match reste sur cet écran. Rien à installer, jusqu’à 9 téléphones.</p><p>Le plus fluide : téléphone et ordinateur sur le même Wi-Fi.</p></div></div>
+  <div id="scan" class="hostonly"><canvas id="qr" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><div><h2>Scanne avec ton téléphone</h2><p>Il devient ta manette, le match reste sur cet écran. Rien à installer, jusqu’à 9 téléphones.</p><p>Si ça bloque en Wi-Fi, passe le téléphone en 4G ou 5G.</p></div></div>
   <p id="lobbyHint"></p>
   <div class="settings hostonly">
   <div class="row"><h2>Mode</h2><div class="opts" id="l-solo"></div></div>
@@ -181,7 +181,7 @@
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=24b09d19"></script>
+<script src="js/net.js?v=cd4c80f2"></script>
 <script src="js/main.js?v=55208f85"></script>
 </body>
 </html>

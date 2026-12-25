@@ -35,7 +35,8 @@
   const WHY = {
     'peer-unavailable': 'Ce match n’existe plus. Scanne le QR code affiché sur l’ordinateur.',
     version: 'Le jeu a été mis à jour. Recharge la page sur l’ordinateur, puis scanne le nouveau QR code.',
-    slow: 'Ton téléphone n’arrive pas à joindre l’ordinateur. Mets les deux sur le même Wi-Fi, puis réessaie.',
+    // Certains Wi-Fi empêchent leurs propres appareils de se parler, alors que la 4G passe
+    slow: 'Ton téléphone n’arrive pas à joindre l’ordinateur. Coupe son Wi-Fi pour passer en 4G ou 5G, puis réessaie.',
     lost: 'La connexion avec l’ordinateur est coupée. Vérifie que le jeu y est toujours ouvert, puis réessaie.'
   };
   function fail(t, why, how) {
