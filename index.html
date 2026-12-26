@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=5c19fd9b">
+<link rel="stylesheet" href="style.css?v=287f50f8">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -132,7 +132,7 @@
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <p id="version">Version du 25 décembre à 22:35</p>
+  <p id="version">Version du 26 décembre à 19:50</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -167,14 +167,17 @@
   <div class="sides"><div><h2 id="side0">Ton équipe</h2><ul id="roster0"></ul></div><div><h2 id="side1">Adversaires</h2><ul id="roster1"></ul></div><div><h2 id="side2"></h2><ul id="roster2"></ul></div><div><h2 id="side3"></h2><ul id="roster3"></ul></div></div>
   <p id="watchers"></p>
   <p id="lobbyMsg" role="status"></p>
-  <div class="go"><button class="play hostonly" id="launch">Lancer le match</button><button id="swap">Changer d’équipe</button><button id="join2" hidden></button><button id="leave">Quitter</button></div>
+  <ul class="gate guestonly" aria-label="Joueurs attendus"></ul>
+  <div class="go"><button class="play" id="lobbyOk" hidden>Prêt</button><button class="play hostonly" id="launch">Lancer le match</button><button id="swap">Changer d’équipe</button><button id="join2" hidden></button><button id="leave">Quitter</button></div>
 </section>
 
 <section id="cup" class="panel wide">
   <h1 id="cupTitle">Tournoi</h1>
   <p id="cupMsg" role="status"></p>
   <div id="bracket"></div>
-  <div class="go"><button class="play" id="cupGo"></button><button id="cupQuit">Quitter</button></div>
+  <ul class="gate" aria-label="Joueurs attendus"></ul>
+  <p class="gateMsg" role="status"></p>
+  <div class="go"><button class="play okgo" id="cupGo"></button><button id="cupQuit">Quitter</button></div>
 </section>
 
 <section id="end" class="panel mid">
@@ -182,7 +185,9 @@
   <p id="endScore"></p>
   <div id="stats"></div>
   <p id="endWait"></p>
-  <button class="play" id="again">Revanche</button>
+  <ul class="gate" aria-label="Joueurs attendus"></ul>
+  <p class="gateMsg" role="status"></p>
+  <button class="play okgo" id="again">Revanche</button>
   <button id="resides" hidden>Changer de côtés</button>
   <button id="toLobby" hidden>Retour au salon</button>
   <button id="toMenu">Retour au menu</button>
@@ -211,7 +216,7 @@
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=6b50e49a"></script>
-<script src="js/main.js?v=82aa4090"></script>
+<script src="js/net.js?v=7f7e156e"></script>
+<script src="js/main.js?v=e16f5de7"></script>
 </body>
 </html>

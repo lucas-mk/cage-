@@ -19,6 +19,7 @@ Entraînement : dix exercices courts (passes, tirs, frappe enroulée, balle piqu
 Équipes : huit sélections de 1998 (France, Brésil, Pays-Bas, Croatie, Italie, Argentine, Angleterre, Allemagne), avec leurs joueurs, numéros et couleurs, dans `js/teams.js`. On choisit son équipe et son adversaire ; si les maillots se ressemblent, une équipe met sa tenue de rechange. Celui qui dirige toute l’équipe garde les vrais joueurs ; en « Un joueur chacun » et à l’entraînement, son personnage prend la place de l’un d’eux.
 Tournoi : deux demi-finales et une finale, seul, à deux ou en ligne ; les matchs sans humain sont simulés.
 À plusieurs : un écran demande le mode. « 1 contre 1 » : chacun dirige toute son équipe. « Un joueur chacun » : chacun garde son joueur et choisit son côté (manette, clavier, téléphone ou en ligne), 5 au maximum par équipe. « Places vides » décide du reste : « Personne » (équipes inégales possibles, petites cages, terrain à la taille des équipes, `solo` dans `js/sim.js`) ou « L’ordinateur », qui complète au format réglé (`own`).
+Entre deux matchs à plusieurs, l’écran de fin (ou le tableau du tournoi) attend que chaque joueur du match suivant appuie sur « Prêt », avec sa manette, son clavier, son téléphone ou à distance ; le match part alors tout seul.
 En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le code aux autres.
 
 - `js/sim.js` : règles, physique, ordinateur (sans rendu, tourne sous Node)

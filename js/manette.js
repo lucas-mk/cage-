@@ -54,8 +54,8 @@
     body.style.setProperty('--k', HUE.test(s.kit) ? s.kit : '#fff'); body.style.setProperty('--hue', HUE.test(s.hue) ? s.hue : '#fff');
     $('nick').textContent = s.name; $('side').textContent = s.team; const c = $('chip').children; c[1].textContent = s.name;
     if (s.play) { Touch.ball(s.atk); body.classList.toggle('fete', !!s.fete); body.classList.toggle('ready', !!s.ready); body.classList.toggle('replay', !!s.replay); }
-    $('hint').textContent = s.wait ? 'Un match est en cours, tu entres au prochain.' : s.pick ? 'Flèches gauche et droite : choisis ton côté. Haut ou bas : compléter ou non avec l’ordinateur. OK lance le match quand tout le monde a choisi.' : s.lobby ? 'Tu es dans le match. Les flèches et OK commandent le menu de l’ordinateur.' : 'Les flèches et OK commandent le menu de l’ordinateur.';
-    $('swapTeam').hidden = !s.lobby || !s.duel; $('cross').hidden = !!s.wait; $('backBtn').hidden = !s.back; show(s.play ? 'play' : 'remote');
+    $('hint').textContent = s.wait ? 'Un match est en cours, tu entres au prochain.' : s.ok ? (s.ok > 1 ? 'Tu es prêt. On attend les autres.' : 'Le match part quand tout le monde est prêt.') : s.pick ? 'Flèches gauche et droite : choisis ton côté. Haut ou bas : compléter ou non avec l’ordinateur. OK lance le match quand tout le monde a choisi.' : s.lobby ? 'Tu es dans le match. Les flèches et OK commandent le menu de l’ordinateur.' : 'Les flèches et OK commandent le menu de l’ordinateur.';
+    $('okBtn').hidden = !s.ok; $('okBtn').textContent = s.ok > 1 ? 'Annuler' : 'Prêt'; $('swapTeam').hidden = !s.lobby || !s.duel; $('cross').hidden = !!s.wait; $('backBtn').hidden = !s.back; show(s.play ? 'play' : 'remote');
   }
 
   $('go').onclick = () => {
@@ -65,6 +65,7 @@
   $('name').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
   if (code.length !== 5) $('go').click();
   document.querySelectorAll('[data-n]').forEach(b => { b.onclick = () => { buzz(8); Net.nav(b.dataset.n); }; });
+  $('okBtn').onclick = () => { buzz(8); Net.ok(s.ok === 1); };
   $('swapTeam').onclick = () => { buzz(8); Net.swap(); };
   $('pauseBtn').onclick = () => Net.nav('start');
   $('emoBtn').append(Emotes.face(1)); $('emoBtn').onclick = () => { $('emoPanel').hidden = !$('emoPanel').hidden; };
