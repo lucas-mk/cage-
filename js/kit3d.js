@@ -79,6 +79,22 @@ const Kit = (() => {
       L[1].a.rotation.x = k * 1.35; L[1].b.rotation.x = t < 0.25 ? 0.9 - t * 3 : 0.1; L[0].a.rotation.x = 0.15; L[0].b.rotation.x = 0.15;
       r.torso.rotation.x = -0.12; r.torso.rotation.y = -k * 0.45; A[0].a.rotation.set(-0.7, 0, -0.9); A[1].a.rotation.set(0.7, 0, 0.7);
     } else if (a === 'head') { r.body.position.y = Math.sin(t * PI) * 0.45; r.torso.rotation.x = -0.35 + t * 0.9; A.forEach(l => l.a.rotation.set(-0.5, 0, l.s * 1.1)); }
+    else if (a === 'bike') { // retourné : dos au but, il bascule en arrière, la jambe fouette au-dessus de la tête, puis il retombe sur le dos. v.d : hauteur du ballon
+      const u = ease(clamp(t / 0.2, 0, 1)), w = ease(clamp((t - 0.24) / 0.2, 0, 1)), up = ease(clamp((t - 0.72) / 0.28, 0, 1)), k = u * (1 - up), y = clamp(v.d - 0.65, 0.55, 1.5);
+      r.body.rotation.x = -1.75 * k + 0.2 * w * k; r.body.position.y = (y * (1 - w) + 0.2 * w) * k; r.body.position.z = 0.75 * k;
+      const s = clamp((t - 0.08) / 0.12, 0, 1), d = clamp((t - 0.24) / 0.2, 0, 1); // ciseaux : une jambe monte, l'autre redescend
+      L[1].a.rotation.x = (-0.2 - 1.35 * s + d * 0.9) * k; L[1].b.rotation.x = (1.2 * (1 - s) + 0.1) * k; L[0].a.rotation.x = (-1.3 * (1 - s) + 0.1 - d * 0.5) * k; L[0].b.rotation.x = (0.6 + d * 0.5) * k;
+      r.torso.rotation.set(0.1, 0, 0); r.head.rotation.x = 0.45 * k; A.forEach(l => { l.a.rotation.set(0.5 * k, 0, l.s * 1.35 * k); l.b.rotation.x = -0.3; });
+    } else if (a === 'diver') { // tête plongeante : corps à l'horizontale à la hauteur du ballon, puis glissade sur le ventre
+      const u = ease(clamp(t / 0.18, 0, 1)), w = ease(clamp((t - 0.24) / 0.2, 0, 1)), up = ease(clamp((t - 0.75) / 0.25, 0, 1)), k = u * (1 - up), y = clamp(v.d - 0.15, 0.3, 1.2);
+      r.body.rotation.x = 1.45 * k; r.body.position.y = (y * (1 - w) + 0.2 * w) * k; r.body.position.z = -0.75 * k; r.torso.rotation.set(-0.12 * k, 0, 0); r.head.rotation.x = -0.65 * k;
+      A.forEach(l => { l.a.rotation.set((0.7 - w * 2.6) * k, 0, l.s * (1 - w * 0.6) * k); l.b.rotation.x = -0.3; }); L.forEach(l => { l.a.rotation.x = (0.25 + l.s * 0.18) * k; l.b.rotation.x = (0.5 + l.s * 0.3) * k; });
+    } else if (a === 'volley') { // volée : buste penché sur le côté, jambe à l'horizontale
+      const k = t < 0.364 ? ease(clamp(t / 0.25, 0, 1)) : 1 - ease(clamp((t - 0.6) / 0.4, 0, 1)), hi = clamp(v.d, 0.5, 1.4), side = L[1].s, w = ease(clamp((t - 0.12) / 0.24, 0, 1)), top = 0.75 + hi * 0.6; // w : la jambe passe de l'arrière à l'horizontale
+      r.body.rotation.set(-0.12 * w * k, side * (0.5 - w * 0.9) * k, -side * 0.22 * hi * k); r.body.position.y = 0.14 * hi * k * w; r.torso.rotation.set(-0.35 * w * k, -side * 0.35 * k, 0);
+      L[1].a.rotation.set((0.95 - w * (0.95 + top)) * k, 0, side * 0.2 * k); L[1].b.rotation.x = (1.3 * (1 - w) + 0.05) * k; L[0].a.rotation.set(0.12 * k, 0, 0); L[0].b.rotation.x = 0.2;
+      A.forEach(l => { l.a.rotation.set(-l.s * side * 0.6 * k, 0, l.s * 1.2 * k); l.b.rotation.x = -0.25; });
+    }
     else if (a === 'jump') { const k = Math.sin(t * PI); A.forEach(l => { l.a.rotation.set(0, 0, l.s * 2.7 * k); l.b.rotation.x = -0.2; }); L.forEach(l => { l.a.rotation.x = -0.5 * k; l.b.rotation.x = 1.3 * k; }); }
     else if (a === 'flip') { const u = -ease(clamp(t, 0, 1)) * PI * 2, k = Math.sin(t * PI); r.body.rotation.x = u; r.body.position.y = (1 - Math.cos(u)) * 0.8; r.body.position.z = Math.sin(u) * -0.8; L.forEach(l => { l.a.rotation.x = -1.3 * k; l.b.rotation.x = 1.6 * k; }); }
     else if (a === 'spin') r.body.rotation.y = -t * PI * 2;

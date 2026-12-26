@@ -23,7 +23,7 @@
   // mode : demo (derrière les menus), local, host (en ligne, le match tourne ici), guest (en ligne, le match tourne chez l'hôte)
   let cup = null; // tournoi en cours, chez l'hôte ou en local
   const me0 = { team: 0, on: true }, sides = () => opt.cup && !opt.solo ? 4 : 2;
-  let mode = 'demo', scene, st, actors = [], sweepers = [], ref = null, marks = [], tags = [], m, kit, names = [], mine = [], hands = [], devs = [], wait = [], prev, cur, ring = [], replay = null;
+  let mode = 'demo', scene, st, actors = [], sweepers = [], ref = null, marks = [], tags = [], callers = [], m, kit, names = [], mine = [], hands = [], devs = [], wait = [], prev, cur, ring = [], replay = null;
   let hype = 0, shake = 0, acc = 0, time = 0, screen = 'menu', back = 'menu', says = {}, emos = {}, looks = {}, place = 0, bannerT = 0, padKey = '', gaugeKey = '', stop = 0, punch = 0, aimRing = null, drill = null, spots = null, coachKey = '';
   const look = new THREE.Vector3(), eye = new THREE.Vector3(0, 9, 30), v3 = new THREE.Vector3();
   const online = () => mode === 'host' || mode === 'guest';
@@ -66,6 +66,7 @@
       spots = { line: new T.Group(), zone: new T.Group() }; spots.line.add(bar(0.34, '#16264a', 0.05), bar(0.2, '#ffd046', 0.06)); spots.zone.add(ring(0.84, 1, '#16264a', 0.05), ring(0.87, 0.97, '#ffd046', 0.06)); scene.add(spots.line, spots.zone);
     }
     $('tags').textContent = '';
+    callers = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'tag other'; e.innerHTML = '<span></span>'; e.style.display = 'none'; $('tags').append(e); return e; });
     tags = m.ctrl.map((c, i) => { const e = document.createElement('div'); e.className = 'tag' + (mine.includes(i) ? '' : ' other'); e.innerHTML = '<span></span><div class="pow"><i></i></div><div class="sta"><i></i></div>'; e.style.display = 'none'; $('tags').append(e); return e; });
     // Tout est dessiné une fois d'avance (gyrophare, éclats, joueurs en cubes) : sinon la carte graphique prépare ces effets en plein but, et l'image saccade
     const was = []; scene.traverse(o => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
@@ -175,7 +176,7 @@
       ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Stick gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick gauche à fond'], ['Pause', 'Options / Menu', 'Échap', 'Bouton pause'],
       ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L', '✕, □'], ['Demander le ballon en profondeur', '△ / Y', 'I', '△']],
     [['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'L1 ou stick droit'], ['Presser le porteur (maintenir)', '✕ / A', 'J', '✕'], ['Tacle debout', '○ / B', 'K', '○'], ['Tacle glissé', '□ / X', 'L', '□'], ['Faire sortir le gardien, ou appeler un renfort sans gardien (maintenir)', '△ / Y', 'I', '△'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'R1'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Sur une vraie manette']],
-    [['Avec le ballon'], ['Frappe enroulée', 'R1 / RB + ○ / B', 'U + K', 'R1 + ○'], ['Passe appuyée', 'R1 / RB + ✕ / A', 'U + J', 'R1 + ✕'], ['Balle piquée', 'L1 / LB + ○ / B', 'Espace + K', 'L1 + ○'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Stick droit'], ['Feinte de frappe', '○ / B puis ✕ / A', 'K puis J', '○ puis ✕'], ['Reprise de volée, tête', '○ / B avant de recevoir', 'K avant de recevoir', '○ avant de recevoir'],
+    [['Avec le ballon'], ['Frappe enroulée', 'R1 / RB + ○ / B', 'U + K', 'R1 + ○'], ['Passe appuyée', 'R1 / RB + ✕ / A', 'U + J', 'R1 + ✕'], ['Balle piquée', 'L1 / LB + ○ / B', 'Espace + K', 'L1 + ○'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Stick droit'], ['Feinte de frappe', '○ / B puis ✕ / A', 'K puis J', '○ puis ✕'], ['Volée, tête, tête plongeante ou retourné, selon la hauteur du ballon et ta course', '○ / B avant de recevoir en l’air', 'K avant de recevoir en l’air', '○ avant de recevoir en l’air'],
       ['Après un but de ton équipe'], ['Sauter, ou salto en courant', '○ / B', 'K', '○'], ['Glisser (casse la clôture)', '□ / X', 'L', '□'], ['Danser, puis changer de danse', '△ / Y', 'I', '△'], ['Passer au ralenti', '✕ / A', 'J', '✕'],
       ['Partout'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage']]
   ];
@@ -859,6 +860,7 @@
 
   /* ---------- évènements du match ---------- */
   const shook = (...a) => { hands.forEach((_, i) => Input.rumble(devs.length > 1 ? devs[i] : i, devs.length > 1, ...a)); for (const g of Net.guests) if (g.pad && g.slot >= 0) Net.to(g, { k: 'r', ms: a[2] }); };
+  const ACRO = { bike: ['Retourné !', 'Quel retourné !'], diver: ['Tête plongeante !', 'Tête plongeante !'], volley: ['Volée !', 'Quelle volée !'] }; // geste : au-dessus du joueur, puis au but
   function events() {
     if (mode === 'host') evq.push(...m.ev);
     for (const e of m.ev) {
@@ -881,13 +883,15 @@
       if (e.k === 'entry') { hype = 0.8; if (!m.entry) banner(kit[0].n, `contre ${kit[1].n}`, 2); }
       if (e.k === 'skill') says[e.id] = { t: 0.9, s: e.name };
       if (e.k === 'ask') says[e.id] = { t: 1, s: e.s };
+      if (e.k === 'duo' && m.players[e.id] && mine.some(i => m.ctrl[i] && m.ctrl[i].t === m.players[e.id].team)) says[e.id] = { t: 1.1, s: e.s };
+      if (e.k === 'acro' && ACRO[e.g]) { hype = 1; says[e.id] = { t: 1.1, s: ACRO[e.g][0] }; if (!calm && e.g !== 'volley') stop = Math.max(stop, 0.06); }
       if (e.k === 'whistle' && !m.score[0] && !m.score[1] && m.clock < 4 && mode !== 'guest') banner('Jouez !', '', 0.7);
       if (e.k === 'far') banner('', 'Trop loin : tire depuis le camp adverse', 1.6);
       if (e.k === 'gold') banner('But en or', 'Le prochain but gagne', 2);
       if (e.k === 'goal' && drill) { hype = 1; shake = 0.5; shook(1, 1, 500); continue; } // l'exercice annonce lui-même le résultat
       if (e.k === 'goal') {
         hype = 1; shake = 0.5; hud(); shook(1, 1, 500); const L = m.lastScorer || { num: 0 }, c = m.ctrl.findIndex(q => q && q.pid === L.id), who = m.players[L.id] && m.players[L.id].nick ? m.players[L.id].nick : names[c] ? names[c] : looks[L.id] && opt.name && !online() ? opt.name : `Numéro ${L.num}`;
-        banner('But !', L.own ? `Contre son camp, pour ${kit[e.team ? 1 : 0].n}` : `${who}, ${kit[e.team ? 1 : 0].n}`, 1.9);
+        banner(e.how && Object.hasOwn(ACRO, e.how) ? ACRO[e.how][1] : 'But !', L.own ? `Contre son camp, pour ${kit[e.team ? 1 : 0].n}` : `${who}, ${kit[e.team ? 1 : 0].n}`, 1.9);
       }
       if (e.k === 'goal' && mode !== 'guest') { // l'ordinateur chambre ou se lamente
         const ai = m.players.filter(p => !m.ctrl.some(c => c && c.pid === p.id)), pickOne = l => l[Math.floor(Math.random() * l.length)], a = pickOne(ai.filter(p => p.team === e.team)), z = pickOne(ai.filter(p => p.team !== e.team));
@@ -1034,6 +1038,12 @@
     for (const id in emos) { const e = emos[id], p = v.p[id]; if ((e.t -= dt) <= 0) { e.el.remove(); delete emos[id]; continue; } v3.set(p.x, p.y + 2.7, p.z).project(cam); e.el.style.transform = `translate(${clamp((v3.x + 1) / 2 * vw, 40, vw - 40)}px,${clamp((1 - v3.y) / 2 * vh, 100, vh - 10)}px) translate(-50%,-100%) translateY(-34px) scale(${Math.min(1, e.t * 6, (2 - e.t) * 8 + 0.3)})`; }
     // Étiquettes au-dessus des joueurs contrôlés
     for (const id in says) if ((says[id].t -= dt) <= 0) delete says[id];
+    // Partenaire sans étiquette qui annonce sa course ou son geste
+    callers.forEach((el, i) => {
+      const id = Object.keys(says).filter(k => m.players[k] && !m.ctrl.some(c => c && c.pid === +k))[i], p = id !== undefined && !replay && screen === 'play' && v.p[id], s = p ? says[id].s : ''; el.style.display = p ? 'block' : 'none'; if (!p) return;
+      if (el.firstChild.textContent !== s) el.firstChild.textContent = s; v3.set(p.x, p.y + 2.6, p.z).project(cam);
+      el.style.transform = `translate(${clamp((v3.x + 1) / 2 * vw, 60, vw - 60)}px,${clamp((1 - v3.y) / 2 * vh, 90, vh - 10)}px) translateY(-100%)`;
+    });
     tags.forEach((el, i) => {
       const c = m.ctrl[i], on = c && marks[i].visible; el.style.display = on ? 'block' : 'none'; if (!on) return;
       const p = v.p[c.pid], q = m.players[c.pid], s = says[c.pid]; v3.set(p.x, p.y + 2.6, p.z).project(cam);
