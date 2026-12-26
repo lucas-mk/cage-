@@ -561,7 +561,7 @@
   $('lobbyOk').onclick = () => { if (gate) press(); };
   function drawGate() {
     const guest = Net.role === 'guest', l = gate ? gate.list : [], mine = guest ? l.filter((p, i) => i === gate.you) : l.filter(p => !p.g), left = l.filter(p => !p.ok).length;
-    document.querySelectorAll('.gate').forEach(u => { u.textContent = ''; for (const p of l) { const e = document.createElement('li'), s = document.createElement('small'); e.className = p.ok ? 'ok' : ''; e.style.setProperty('--k', p.c); e.append(p.name); s.textContent = p.ok ? 'Prêt' : 'En attente'; e.append(s); u.append(e); } });
+    document.querySelectorAll('.gate').forEach(u => { u.textContent = ''; for (const p of l) { const e = document.createElement('li'), s = document.createElement('small'), b = document.createElement('b'); b.textContent = p.name; e.className = p.ok ? 'ok' : ''; e.style.setProperty('--k', p.c); e.append(b); s.textContent = p.ok ? 'Prêt' : 'En attente'; e.append(s); u.append(e); } });
     const sec = gate ? gate.sec : 0; if (sec && sec !== beep) Audio2.play({ k: 'move' }); beep = sec;
     const text = !gate ? '' : sec ? 'Le match commence dans ' : guest && !mine.length ? 'Tu regardes le prochain match. Il part quand les joueurs sont prêts.' : mine.length && mine.every(p => p.ok) ? `On attend encore ${left} joueur${left > 1 ? 's' : ''}.` : 'Le match part quand tout le monde est prêt.';
     document.querySelectorAll('.gateMsg').forEach(e => { e.textContent = text; e.classList.toggle('count', !!sec); if (sec) { const n = document.createElement('b'); n.textContent = sec; e.append(n); } });

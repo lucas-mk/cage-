@@ -330,11 +330,17 @@ body:not(.touch) :is(.wide,.mid){max-height:calc(100vh - 104px)}body:not(.touch)
 /* « Prêt » entre deux matchs */
 .gate{display:flex;min-height:0;flex-wrap:wrap;gap:8px;justify-content:center;margin:0;padding:0;list-style:none}.gate:empty,.gateMsg:empty,#endWait:empty,body:not(.guest) #lobby .gate{display:none}
 .gate li{display:flex;align-items:center;gap:8px;padding:6px 12px;border-left:8px solid var(--k);background:#0f1d3d;color:var(--soft);font-weight:700}.gate small{font-weight:500;color:inherit}
-.gate li.ok{background:var(--on);color:var(--onink)}
+.gate li.ok{background:#fff;color:var(--onink)}
 .gateMsg{text-align:center}#lobby>:is(.gate,.gateMsg){order:2}.gateMsg.count{font-weight:700}.gateMsg b{display:inline-block;min-width:1em;font:var(--up) 34px/1 var(--font);color:var(--on);vertical-align:-4px}
-#end>*{flex:none}#end:has(.gate li){width:min(560px,94vw)}#stats b{white-space:nowrap}
+#end>*{flex:none}#end:has(.gate li){width:min(780px,96vw)}#stats b{white-space:nowrap}
 @media(max-height:800px){#end:has(.gate li){gap:7px;padding-block:18px}#end:has(.gate li) h1{margin:0;font-size:44px}#end:has(.gate li) #stats{margin:2px 0 6px;gap:2px 10px}}
 @media(max-height:480px){#end:has(.gate li){gap:5px;padding-block:10px}#end:has(.gate li) h1{font-size:28px}#end:has(.gate li) .play{position:sticky;bottom:0;z-index:1}.gate li{padding:3px 10px;font-size:14px}}
+/* Les joueurs attendus, en liste à gauche du panneau ; au-dessus des boutons sur un écran étroit */
+:is(#end,#cup) .gate{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;gap:6px}:is(#end,#cup) .gate li{justify-content:space-between;min-width:0;overflow:hidden;white-space:nowrap}.gate small{flex:none;margin:0}
+#cup:has(.gate li){width:min(1080px,96vw)}
+@media(min-width:701px){:is(#end,#cup):has(.gate li){--list:250px;padding-left:calc(var(--list) + 30px)}:is(#end,#cup) .gate:not(:empty){position:absolute;left:0;top:0;width:var(--list);min-height:100%;padding:24px 16px;background:#172c57;box-sizing:border-box}}
+@media(min-width:701px) and (max-height:480px){:is(#end,#cup):has(.gate li){--list:210px;padding-left:calc(var(--list) + 20px)}:is(#end,#cup) .gate:not(:empty){padding:10px;gap:4px}:is(#end,#cup) .gate li{padding:2px 8px}}
+.gate b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body data-screen="menu">
@@ -460,7 +466,7 @@ body:not(.touch) :is(.wide,.mid){max-height:calc(100vh - 104px)}body:not(.touch)
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <p id="version">Version du 26 décembre à 20:09</p>
+  <p id="version">Version du 26 décembre à 20:12</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -3726,7 +3732,7 @@ const Net = (() => {
   $('lobbyOk').onclick = () => { if (gate) press(); };
   function drawGate() {
     const guest = Net.role === 'guest', l = gate ? gate.list : [], mine = guest ? l.filter((p, i) => i === gate.you) : l.filter(p => !p.g), left = l.filter(p => !p.ok).length;
-    document.querySelectorAll('.gate').forEach(u => { u.textContent = ''; for (const p of l) { const e = document.createElement('li'), s = document.createElement('small'); e.className = p.ok ? 'ok' : ''; e.style.setProperty('--k', p.c); e.append(p.name); s.textContent = p.ok ? 'Prêt' : 'En attente'; e.append(s); u.append(e); } });
+    document.querySelectorAll('.gate').forEach(u => { u.textContent = ''; for (const p of l) { const e = document.createElement('li'), s = document.createElement('small'), b = document.createElement('b'); b.textContent = p.name; e.className = p.ok ? 'ok' : ''; e.style.setProperty('--k', p.c); e.append(b); s.textContent = p.ok ? 'Prêt' : 'En attente'; e.append(s); u.append(e); } });
     const sec = gate ? gate.sec : 0; if (sec && sec !== beep) Audio2.play({ k: 'move' }); beep = sec;
     const text = !gate ? '' : sec ? 'Le match commence dans ' : guest && !mine.length ? 'Tu regardes le prochain match. Il part quand les joueurs sont prêts.' : mine.length && mine.every(p => p.ok) ? `On attend encore ${left} joueur${left > 1 ? 's' : ''}.` : 'Le match part quand tout le monde est prêt.';
     document.querySelectorAll('.gateMsg').forEach(e => { e.textContent = text; e.classList.toggle('count', !!sec); if (sec) { const n = document.createElement('b'); n.textContent = sec; e.append(n); } });
