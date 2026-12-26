@@ -358,7 +358,7 @@
       if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = dressed()[g.team], pick = screen === 'sides';
       const s = { play: on, name: g.name, team: on ? kit[c.t].n : T ? T.n : pick ? 'Au milieu, tu regardes' : opt.solo || couchRoom() ? '' : 'Spectateur', kit: on ? kit[c.t].c : T ? T.c : '#bcd3f5', lobby: ['lobby', 'setup'].includes(screen), duel: !opt.solo && !!T && !couchRoom(), pick, back: ['help', 'pause', 'mode', 'sides'].includes(screen) };
       if (on) { const w = words(c); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay || m.phase === 'entry' }); }
-      else { s.wait = playing && screen === 'play'; const r = gate && gate.list.find(p => p.key === g); if (r) s.ok = r.ok ? 2 : 1; }
+      else { s.wait = playing && screen === 'play'; const r = gate && gate.list.find(p => p.key === g); if (r) s.ok = r.ok ? 2 : 1; if (gate && gate.sec) s.sec = gate.sec; }
       const j = JSON.stringify(s); if (j === g.sent) continue; g.sent = j;
       if (on && !g.on) { g.taps = {}; g.skill = null; g.hit = 0; } g.on = on; g.n = (g.n || 0) + 1; Net.to(g, { k: 'b', n: g.n, ...s });
     }
@@ -529,7 +529,8 @@
   /* ---------- « Prêt » entre deux matchs à plusieurs ---------- */
   // gate : ceux qu'on attend pour le match suivant (vide : pas d'attente). oks : ceux qui ont dit oui, chez l'hôte.
   // key : l'invité, ou le premier appareil d'un joueur d'ici
-  let gate = null, gateKey = '', gateN = 0; const oks = new Set();
+  // Tout le monde est prêt : 5 secondes de compte à rebours (startAt : heure du départ), annulé si l'un d'eux change d'avis ou s'en va
+  let gate = null, gateKey = '', gateN = 0, startAt = 0, beep = 0; const oks = new Set();
   function waited() {
     const next = cup ? screen === 'cup' && cup.step < 3 : screen === 'end'; if (!next) return null;
     const all = cup ? cup.people : people(); if (all.length < 2 && (party() || !Net.guests.length)) return null; // seul : rien à attendre
@@ -538,10 +539,12 @@
   }
   // L'hôte surveille la liste à chaque image, et ne la renvoie que si elle change
   function tellGate() {
-    const list = waited(), key = list ? JSON.stringify([Net.guests.length, list.map(p => [Net.guests.indexOf(p.g), p.name, p.c, p.ok])]) : ''; if (key === gateKey) return;
-    gateKey = key; gate = list && { list }; gateN++;
-    for (const g of Net.guests) if (!g.pad) Net.to(g, { k: 'g', n: gateN, list: list && list.map(p => ({ name: p.name, c: p.c, ok: p.ok })), you: list ? list.findIndex(p => p.g === g) : -1 });
-    drawGate(); if (list && list.every(p => p.ok)) { oks.clear(); if (cup) cupPlay(); else if (party()) rematch(); else launch(); }
+    const list = waited(), now = performance.now(), all = !!list && list.every(p => p.ok); if (!all) startAt = 0; else if (!startAt) startAt = now + 5000;
+    if (all && now >= startAt) { startAt = 0; oks.clear(); if (cup) cupPlay(); else if (party()) rematch(); else launch(); return; }
+    const sec = all ? Math.ceil((startAt - now) / 1000) : 0, key = list ? JSON.stringify([sec, Net.guests.length, list.map(p => [Net.guests.indexOf(p.g), p.name, p.c, p.ok])]) : ''; if (key === gateKey) return;
+    gateKey = key; gate = list && { list, sec }; gateN++;
+    for (const g of Net.guests) if (!g.pad) Net.to(g, { k: 'g', n: gateN, sec, list: list && list.map(p => ({ name: p.name, c: p.c, ok: p.ok })), you: list ? list.findIndex(p => p.g === g) : -1 });
+    drawGate();
   }
   function regate() { if (Net.role === 'guest') drawGate(); else { gateKey = '-'; tellGate(); } }
   // who : 'kb', le numéro d'une manette, ou l'invité ; sans v, l'appui change d'avis
@@ -559,8 +562,9 @@
   function drawGate() {
     const guest = Net.role === 'guest', l = gate ? gate.list : [], mine = guest ? l.filter((p, i) => i === gate.you) : l.filter(p => !p.g), left = l.filter(p => !p.ok).length;
     document.querySelectorAll('.gate').forEach(u => { u.textContent = ''; for (const p of l) { const e = document.createElement('li'), s = document.createElement('small'); e.className = p.ok ? 'ok' : ''; e.style.setProperty('--k', p.c); e.append(p.name); s.textContent = p.ok ? 'Prêt' : 'En attente'; e.append(s); u.append(e); } });
-    const text = !gate ? '' : guest && !mine.length ? 'Tu regardes le prochain match. Il part quand les joueurs sont prêts.' : mine.length && mine.every(p => p.ok) ? `On attend encore ${left} joueur${left > 1 ? 's' : ''}.` : 'Le match part quand tout le monde est prêt.';
-    document.querySelectorAll('.gateMsg').forEach(e => { e.textContent = text; });
+    const sec = gate ? gate.sec : 0; if (sec && sec !== beep) Audio2.play({ k: 'move' }); beep = sec;
+    const text = !gate ? '' : sec ? 'Le match commence dans ' : guest && !mine.length ? 'Tu regardes le prochain match. Il part quand les joueurs sont prêts.' : mine.length && mine.every(p => p.ok) ? `On attend encore ${left} joueur${left > 1 ? 's' : ''}.` : 'Le match part quand tout le monde est prêt.';
+    document.querySelectorAll('.gateMsg').forEach(e => { e.textContent = text; e.classList.toggle('count', !!sec); if (sec) { const n = document.createElement('b'); n.textContent = sec; e.append(n); } });
     if (gate) for (const id of ['again', 'cupGo', 'lobbyOk']) {
       const b = $(id), was = b.hidden; b.hidden = guest ? !mine.length : id === 'lobbyOk'; b.textContent = mine.length && mine.every(p => p.ok) ? 'Annuler' : 'Prêt';
       if (guest && was && !b.hidden && b.offsetParent && !sure) b.focus({ preventScroll: true });
@@ -688,7 +692,7 @@
       if (['lobby', 'end', 'online', 'cup', 'sides'].includes(screen)) show('play'); if (d.you < 0) banner('', 'Tu regardes ce match', 3);
     } else if (d.k === 'g') {
       if (!(d.n > gateN)) return; gateN = d.n; // messages dans le désordre : seul le plus récent compte
-      gate = Array.isArray(d.list) ? { you: d.you | 0, list: d.list.slice(0, 10).map(p => ({ name: Net.cleanName(p.name), c: /^#[0-9a-f]{3,6}$/i.test(p.c) ? p.c : '#fff', ok: !!p.ok })) } : null; drawGate();
+      gate = Array.isArray(d.list) ? { you: d.you | 0, sec: clamp(d.sec | 0, 0, 5), list: d.list.slice(0, 10).map(p => ({ name: Net.cleanName(p.name), c: /^#[0-9a-f]{3,6}$/i.test(p.c) ? p.c : '#fff', ok: !!p.ok })) } : null; drawGate();
     } else if (d.k === 'cup') {
       const side = t => clamp(t | 0, -1, 3), num = v => clamp(v | 0, 0, 99);
       showCup({ kits: d.kits.map(i => TEAMS[i] ? i : 0), step: num(d.step), res: d.res.map(q => q && [num(q[0]), num(q[1])]), pairs: d.pairs.map(q => [side(q[0]), side(q[1])]), who: d.who.map(l => l.slice(0, 5).map(Net.cleanName)), n: clamp(d.n | 0, 3, 5), win: d.win === undefined ? -1 : side(d.win) });

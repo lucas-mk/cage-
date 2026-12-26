@@ -321,7 +321,7 @@ body:not(.touch) :is(.wide,.mid){max-height:calc(100vh - 104px)}body:not(.touch)
 .gate{display:flex;min-height:0;flex-wrap:wrap;gap:8px;justify-content:center;margin:0;padding:0;list-style:none}.gate:empty,.gateMsg:empty,#endWait:empty,body:not(.guest) #lobby .gate{display:none}
 .gate li{display:flex;align-items:center;gap:8px;padding:6px 12px;border-left:8px solid var(--k);background:#0f1d3d;color:var(--soft);font-weight:700}.gate small{font-weight:500;color:inherit}
 .gate li.ok{background:var(--on);color:var(--onink)}
-.gateMsg{text-align:center}#lobby>.gate{order:2}
+.gateMsg{text-align:center}#lobby>:is(.gate,.gateMsg){order:2}.gateMsg.count{font-weight:700}.gateMsg b{display:inline-block;min-width:1em;font:var(--up) 34px/1 var(--font);color:var(--on);vertical-align:-4px}
 #end>*{flex:none}#end:has(.gate li){width:min(560px,94vw)}#stats b{white-space:nowrap}
 @media(max-height:800px){#end:has(.gate li){gap:7px;padding-block:18px}#end:has(.gate li) h1{margin:0;font-size:44px}#end:has(.gate li) #stats{margin:2px 0 6px;gap:2px 10px}}
 @media(max-height:480px){#end:has(.gate li){gap:5px;padding-block:10px}#end:has(.gate li) h1{font-size:28px}#end:has(.gate li) .play{position:sticky;bottom:0;z-index:1}.gate li{padding:3px 10px;font-size:14px}}
