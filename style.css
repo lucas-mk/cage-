@@ -331,3 +331,15 @@ body:not(.touch) :is(.wide,.mid){max-height:calc(100vh - 104px)}body:not(.touch)
 @media(min-width:701px){:is(#end,#cup):has(.gate li){--list:250px;padding-left:calc(var(--list) + 30px)}:is(#end,#cup) .gate:not(:empty){position:absolute;left:0;top:0;width:var(--list);min-height:100%;padding:24px 16px;background:#172c57;box-sizing:border-box}}
 @media(min-width:701px) and (max-height:480px){:is(#end,#cup):has(.gate li){--list:210px;padding-left:calc(var(--list) + 20px)}:is(#end,#cup) .gate:not(:empty){padding:10px;gap:4px}:is(#end,#cup) .gate li{padding:2px 8px}}
 .gate b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Compositions pendant l'entrée des équipes */
+#teams{position:absolute;left:50%;bottom:24px;width:min(1080px,94vw);transform:translate(-50%,24px);opacity:0;visibility:hidden;transition:opacity .2s,transform .3s cubic-bezier(.2,1.3,.5,1),visibility .3s;display:grid;grid-template-columns:1fr 1.25fr 1fr;background:var(--bg);border:var(--edge)}
+#teams.on{opacity:1;visibility:visible;transform:translate(-50%,0)}body[data-screen=pause] #teams{display:none}
+#teams .squad{padding:12px 16px;min-width:0;border-top:8px solid var(--k)}#teams h2{display:flex;align-items:baseline;gap:10px;font:var(--up) 28px/1 var(--font);color:var(--ink);white-space:nowrap}#teams h2 small{font:500 14px/1 Figtree,sans-serif;color:var(--soft);overflow:hidden;text-overflow:ellipsis;min-width:0;line-height:1.3}
+#teams ol{list-style:none;margin:8px 0 0;padding:0}#teams li{display:flex;align-items:center;gap:10px;padding:3px 0;font-size:19px;line-height:1.2}#teams li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#teams li.me b{color:var(--on)}
+#teams i{flex:none;display:grid;place-items:center;width:30px;height:26px;font:800 15px/1 Figtree,sans-serif}
+#teams .pitch{position:relative;margin:12px 0;min-height:130px;background:linear-gradient(#fff,#fff) 50%/3px 100% no-repeat,repeating-linear-gradient(90deg,#3fae2a 0 12.5%,#48bd31 12.5% 25%);border:3px solid #fff}
+#teams .pitch::after{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border:3px solid #fff;box-sizing:border-box}
+#teams .pitch i{position:absolute;z-index:1;margin:-14px;width:28px;height:28px;box-shadow:0 0 0 3px #16264a}#teams .pitch i.me{box-shadow:0 0 0 3px #16264a,0 0 0 6px var(--on)}
+@media(max-height:480px){#teams{bottom:8px;width:min(760px,96vw)}#teams .squad{padding:5px 10px;border-top-width:5px}#teams h2{font-size:18px}#teams h2 small{font-size:12px}#teams ol{margin-top:3px}#teams li{font-size:14px;padding:1px 0;gap:7px}#teams i{width:22px;height:17px;font-size:12px}#teams .pitch{margin:6px 0;min-height:84px}#teams .pitch::after{width:40px;height:40px;margin:-20px}#teams .pitch i{width:18px;height:18px;margin:-9px}}
+@media(orientation:portrait) and (max-width:700px){#teams{grid-template-columns:1fr 1fr;bottom:16px}#teams .pitch{grid-area:1/1/2/3;height:150px;margin:10px}#teams .squad{padding:8px 10px}#teams h2{flex-direction:column;gap:2px;font-size:22px}#teams h2 small{max-width:100%}#teams li{font-size:16px}}
+@media(prefers-reduced-motion:reduce){#teams{transition:none}}

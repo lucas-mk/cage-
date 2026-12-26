@@ -878,7 +878,7 @@
       if (e.k === 'super') { hype = 1; shake = 0.35; shook(1, 1, 350); banner('Super !', '', 0.8); }
       if (e.k === 'break') { shake = e.s ? 0.12 : 0.45; if (!e.s) shook(0.8, 0.8, 250); }
       if (e.k === 'ready' && mine.some(i => m.ctrl[i] && m.ctrl[i].t === e.team)) banner('', 'Super frappe prête : maintiens Tir à fond', 2.2);
-      if (e.k === 'entry') { hype = 0.8; banner(kit[0].n, `contre ${kit[1].n}`, m.entry ? m.entry.line - 0.6 : 2); }
+      if (e.k === 'entry') { hype = 0.8; if (!m.entry) banner(kit[0].n, `contre ${kit[1].n}`, 2); }
       if (e.k === 'skill') says[e.id] = { t: 0.9, s: e.name };
       if (e.k === 'ask') says[e.id] = { t: 1, s: e.s };
       if (e.k === 'whistle' && !m.score[0] && !m.score[1] && m.clock < 4 && mode !== 'guest') banner('Jouez !', '', 0.7);
@@ -932,8 +932,26 @@
 
   // Entrée des équipes : l'affichage du match attend le coup d'envoi
   let walkIn = false;
+  // Compositions pendant l'entrée : une liste par équipe, et tout le monde à sa place sur un petit terrain
+  function drawTeams() {
+    const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
+    const box = $('teams'), pitch = el('div', 'pitch'), sides = [0, 1].map(t => {
+      const k = kit[t], all = m.players.filter(p => p.team === t), who = m.ctrl.map((c, i) => c && c.t === t ? { c, i } : null).filter(Boolean), side = el('div', 'squad'), list = el('ol');
+      const lead = who.filter(w => !w.c.fixed).map(w => names[w.i]).filter(Boolean).join(', '), h = el('h2', '', k.n); if (lead || !who.length) h.append(el('small', '', lead || 'Ordinateur')); // qui dirige toute l'équipe
+      side.style.setProperty('--k', k.c); side.append(h, list);
+      for (const p of all) {
+        const w = who.find(q => q.c.fixed && q.c.star === p.id), me = !!w && mine.includes(w.i), c = p.gk ? k.gk[0] : k.c, dark = Teams.gap(c, '#ffffff') < 230, li = el('li', me ? 'me' : ''), n = el('i', '', p.num);
+        const f = p.gk ? null : Sim.SHAPES[m.solo ? m.size[t] : m.f][p.slot], x = f ? 27 + (f.d + 13) / 21 * 60 : 9, dot = el('i', me ? 'me' : '', p.num); // x : profondeur dans son camp, de sa cage au rond central
+        for (const e of [n, dot]) { e.style.background = c; e.style.color = dark ? '#16264a' : '#fff'; }
+        dot.style.left = (t ? 100 - x / 2 : x / 2) + '%'; dot.style.top = 50 + (f ? f.w * 100 : 0) + '%'; pitch.append(dot);
+        li.append(n, el('b', '', p.nick || (w && names[w.i]) || (w && me && opt.name) || 'Joueur')); list.append(li);
+      }
+      return side;
+    });
+    box.textContent = ''; box.append(sides[0], pitch, sides[1]);
+  }
   function intro() {
-    const v = m.phase === 'entry'; if (v === walkIn) return; walkIn = v; body.classList.toggle('entry', v); $('skip').style.display = v && mode !== 'guest' ? 'block' : 'none';
+    const v = m.phase === 'entry'; $('teams').classList.toggle('on', v && walkIn && m.pt > 0.4 && m.pt < m.entry.go + 0.3); if (v === walkIn) return; if (v) drawTeams(); walkIn = v; body.classList.toggle('entry', v); $('skip').style.display = v && mode !== 'guest' ? 'block' : 'none';
     if (v) $('skip').firstChild.data = 'Entrée des équipes';
     if (v) $('skip').children[0].textContent = Touch.on ? 'Touche pour passer' : `${keysOf().pass} pour passer`; else $('banner').classList.remove('on');
   }
