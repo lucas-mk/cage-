@@ -123,7 +123,7 @@
   function show(s) {
     if (screen === 'menu' && $('menu').contains(document.activeElement)) homeSel = document.activeElement.id;
     unask(); shownAt = performance.now(); screen = s; body.dataset.screen = s; size(); Touch.reset(); if (tabs[s]) openTab(s, tabs[s].at, false);
-    const f = { menu: homeSel, setup: 'go', mode: opt.solo ? 'modeSolo' : 'modeDuel', sides: Net.role === 'guest' ? '' : 'sidesGo', perso: 't-' + tabs.perso.at, train: 'dr' + (drill ? drill.i : Math.max(0, Drills.LIST.findIndex(x => !opt.drills[x.id]))), pause: 'resume', help: 'h-' + tabs.help.at, end: Net.role === 'guest' ? 'toMenu' : 'again', online: 'create', cup: Net.role === 'guest' ? 'cupQuit' : 'cupGo', lobby: Net.role === 'guest' ? ($('swap').hidden ? 'leave' : 'swap') : 'launch' }[s];
+    const f = { menu: homeSel, setup: 'go', mode: opt.solo ? 'modeSolo' : 'modeDuel', sides: Net.role === 'guest' ? '' : 'sidesGo', perso: 't-' + tabs.perso.at, train: 'dr' + (drill ? drill.i : Math.max(0, Drills.LIST.findIndex(x => !opt.drills[x.id]))), pause: 'resume', help: 'h-' + tabs.help.at, end: $('again').hidden ? 'toMenu' : 'again', online: 'create', cup: $('cupGo').hidden ? 'cupQuit' : 'cupGo', lobby: Net.role === 'guest' ? ($('swap').hidden ? 'leave' : 'swap') : 'launch' }[s];
     if (f) $(f).focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
   }
   const steps = {}, syncs = [], sync = () => syncs.forEach(f => f());
@@ -211,7 +211,7 @@
   $('closeSetup').onclick = toMenu;
   // Une seule brique allumée à la fois : la souris déplace la sélection, comme la manette
   document.querySelectorAll('.stack').forEach(el => el.addEventListener('pointermove', e => { const b = e.pointerType === 'mouse' && e.target.closest('.brick'); if (b && b !== document.activeElement) b.focus({ preventScroll: true }); }));
-  $('again').onclick = () => cup ? cupNext() : party() ? rematch() : launch();
+  $('again').onclick = () => gate ? press() : cup ? cupNext() : party() ? rematch() : launch();
   $('resides').onclick = () => openSides();
   $('resume').onclick = () => show('play');
   $('quit').onclick = () => leaveCup(quit); $('toMenu').onclick = () => leaveCup(toMenu);
@@ -318,7 +318,7 @@
       left(g) {
         const couch = g.pad && Net.guests.every(q => q.pad), on = g.slot >= 0 && m.ctrl[g.slot] && mode === 'host'; g.hold = { m, c: on ? m.ctrl[g.slot] : null, p: cup && cup.people.find(p => p.g === g) };
         if (on) { if (m.solo) Sim.bench(m, g.hold.c.pid, true); m.ctrl[g.slot] = null; banner('', g.name + (g.pad ? ' : téléphone déconnecté' : ' a quitté le match'), 2); }
-        if (cup) cup.people = cup.people.filter(p => p.g !== g); lobby();
+        if (cup) cup.people = cup.people.filter(p => p.g !== g); oks.clear(); lobby(); // quelqu'un part : chacun redit s'il est prêt
         if (on && couch && screen === 'play' && m.phase !== 'over') { pause(); $('pauseMsg').textContent = `Le téléphone de ${g.name} est déconnecté. Il reprend sa place en rouvrant la page ou en scannant ce code.`; }
         // Un joueur chacun : une équipe vide ne sera pas reprise par l'ordinateur, le match s'arrête là
         else if (on && m.solo && m.phase !== 'over' && [0, 1].some(t => !m.ctrl.some(c => c && c.t === t))) { if (replay) stopReplay(); m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); }
@@ -329,12 +329,12 @@
         if (cup && o && o.p) cup.people.push(o.p); $('pauseMsg').textContent = ''; Audio2.play({ k: 'ok' }); lobby(); tellPads();
       },
       nav(g, k) { body.classList.add('pad'); if (screen === 'sides') sideKey(k, g); else navigate(k, g); }, side(g, d) { if (stage2 === 'sides') shift(g, d); },
-      swap(g) { if (!playing && !opt.solo) { trade(g); lobby(); } }, emote(g, e) { emote(g.slot, e); }, pings() { pings = [0, ...Net.guests.map(g => g.ping)]; drawPings(); }, fail
+      ok(g, v) { setOk(g, v); }, swap(g) { if (!playing && !opt.solo) { trade(g); lobby(); } }, emote(g, e) { emote(g.slot, e); }, pings() { pings = [0, ...Net.guests.map(g => g.ping)]; drawPings(); }, fail
     });
   }
   $('join').onclick = () => {
     const code = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 5) { say('Le code fait 5 lettres.'); $('code').focus(); return; }
-    const name = myName(); wide(); busy(true); say('Connexion au match…'); you0 = lag = 0; pings = []; Net.join(code, name, opt.look, { data: receive, ping(p, all) { lag = p; pings = [0, ...all]; if (you0 > 0) pings[you0] = p; drawPings(); }, fail: failed });
+    const name = myName(); wide(); busy(true); say('Connexion au match…'); you0 = lag = gateN = 0; gate = null; pings = []; Net.join(code, name, opt.look, { data: receive, ping(p, all) { lag = p; pings = [0, ...all]; if (you0 > 0) pings[you0] = p; drawPings(); }, fail: failed });
   };
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('join').click(); });
   $('swap').onclick = () => { if (Net.role === 'host') { trade(me0); lobby(); } else Net.swap(); };
@@ -358,7 +358,7 @@
       if (!g.pad) continue; const c = mode === 'host' && g.slot >= 0 && m.ctrl[g.slot], on = !!c && screen === 'play', T = dressed()[g.team], pick = screen === 'sides';
       const s = { play: on, name: g.name, team: on ? kit[c.t].n : T ? T.n : pick ? 'Au milieu, tu regardes' : opt.solo || couchRoom() ? '' : 'Spectateur', kit: on ? kit[c.t].c : T ? T.c : '#bcd3f5', lobby: ['lobby', 'setup'].includes(screen), duel: !opt.solo && !!T && !couchRoom(), pick, back: ['help', 'pause', 'mode', 'sides'].includes(screen) };
       if (on) { const w = words(c); Object.assign(s, { hue: HUES[mine.indexOf(g.slot) % HUES.length], atk: w.atk, fete: w.fete, ready: m.sup[c.t] >= 1, replay: !!replay || m.phase === 'entry' }); }
-      else s.wait = playing && screen === 'play';
+      else { s.wait = playing && screen === 'play'; const r = gate && gate.list.find(p => p.key === g); if (r) s.ok = r.ok ? 2 : 1; }
       const j = JSON.stringify(s); if (j === g.sent) continue; g.sent = j;
       if (on && !g.on) { g.taps = {}; g.skill = null; g.hit = 0; } g.on = on; g.n = (g.n || 0) + 1; Net.to(g, { k: 'b', n: g.n, ...s });
     }
@@ -526,6 +526,48 @@
   // Mêmes joueurs, mêmes côtés ; si quelqu'un est arrivé ou parti, on repasse par les choix
   function rematch() { if (lastInn && persons().length === lastN && lastInn.every(p => !p.g || Net.guests.includes(p.g))) kick(lastInn, [opt.team, rivalKit], lastSolo); else playParty(); }
 
+  /* ---------- « Prêt » entre deux matchs à plusieurs ---------- */
+  // gate : ceux qu'on attend pour le match suivant (vide : pas d'attente). oks : ceux qui ont dit oui, chez l'hôte.
+  // key : l'invité, ou le premier appareil d'un joueur d'ici
+  let gate = null, gateKey = '', gateN = 0; const oks = new Set();
+  function waited() {
+    const next = cup ? screen === 'cup' && cup.step < 3 : screen === 'end'; if (!next) return null;
+    const all = cup ? cup.people : people(); if (all.length < 2 && (party() || !Net.guests.length)) return null; // seul : rien à attendre
+    const pr = cup && pair(cup.step), l = cup ? all.filter(p => pr.includes(p.team)) : all, kits = cup ? cup.kits.map(i => TEAMS[i]) : dressed();
+    return l.length ? l.map(p => { const key = p.g || (p.dev ? p.dev[0] : 'h'); return { key, g: p.g, dev: p.dev, name: p.g ? p.g.name : p.name, c: kits[p.team].c, ok: oks.has(key) }; }) : null;
+  }
+  // L'hôte surveille la liste à chaque image, et ne la renvoie que si elle change
+  function tellGate() {
+    const list = waited(), key = list ? JSON.stringify([Net.guests.length, list.map(p => [Net.guests.indexOf(p.g), p.name, p.c, p.ok])]) : ''; if (key === gateKey) return;
+    gateKey = key; gate = list && { list }; gateN++;
+    for (const g of Net.guests) if (!g.pad) Net.to(g, { k: 'g', n: gateN, list: list && list.map(p => ({ name: p.name, c: p.c, ok: p.ok })), you: list ? list.findIndex(p => p.g === g) : -1 });
+    drawGate(); if (list && list.every(p => p.ok)) { oks.clear(); if (cup) cupPlay(); else if (party()) rematch(); else launch(); }
+  }
+  function regate() { if (Net.role === 'guest') drawGate(); else { gateKey = '-'; tellGate(); } }
+  // who : 'kb', le numéro d'une manette, ou l'invité ; sans v, l'appui change d'avis
+  function setOk(who, v) {
+    const list = waited(); if (!list || performance.now() - shownAt < 1000) return; // un bouton pressé au coup de sifflet ne compte pas
+    const here = list.filter(p => !p.g), p = typeof who === 'object' ? list.find(q => q.g === who) : here.find(q => !q.dev || q.dev.includes(who)) || (who === 'kb' && (here.find(q => !q.ok) || here[0]));
+    if (!p || v === p.ok) return; if (p.ok) oks.delete(p.key); else oks.add(p.key); Audio2.play({ k: p.ok ? 'back' : 'ok' }); tellGate();
+  }
+  // Clic, Entrée ou doigt sur le bouton « Prêt » de cet écran
+  function press() {
+    if (Net.role !== 'guest') return setOk('kb'); const me = gate.list[gate.you];
+    if (me && performance.now() - shownAt > 1000) { Audio2.play({ k: me.ok ? 'back' : 'ok' }); Net.ok(!me.ok); }
+  }
+  $('lobbyOk').onclick = () => { if (gate) press(); };
+  function drawGate() {
+    const guest = Net.role === 'guest', l = gate ? gate.list : [], mine = guest ? l.filter((p, i) => i === gate.you) : l.filter(p => !p.g), left = l.filter(p => !p.ok).length;
+    document.querySelectorAll('.gate').forEach(u => { u.textContent = ''; for (const p of l) { const e = document.createElement('li'), s = document.createElement('small'); e.className = p.ok ? 'ok' : ''; e.style.setProperty('--k', p.c); e.append(p.name); s.textContent = p.ok ? 'Prêt' : 'En attente'; e.append(s); u.append(e); } });
+    const text = !gate ? '' : guest && !mine.length ? 'Tu regardes le prochain match. Il part quand les joueurs sont prêts.' : mine.length && mine.every(p => p.ok) ? `On attend encore ${left} joueur${left > 1 ? 's' : ''}.` : 'Le match part quand tout le monde est prêt.';
+    document.querySelectorAll('.gateMsg').forEach(e => { e.textContent = text; });
+    if (gate) for (const id of ['again', 'cupGo', 'lobbyOk']) {
+      const b = $(id), was = b.hidden; b.hidden = guest ? !mine.length : id === 'lobbyOk'; b.textContent = mine.length && mine.every(p => p.ok) ? 'Annuler' : 'Prêt';
+      if (guest && was && !b.hidden && b.offsetParent && !sure) b.focus({ preventScroll: true });
+    } else { $('lobbyOk').hidden = true; if (guest) $('again').hidden = $('cupGo').hidden = true; else { $('again').textContent = cup ? 'Suite du tournoi' : 'Revanche'; if (cup) $('cupGo').textContent = cupWord(cup.step); } }
+    if (guest) { $('endWait').textContent = gate ? '' : 'L’hôte lance la suite.'; if (gate && screen === 'cup') $('cupMsg').textContent = ''; }
+  }
+
   // Ping de chaque invité avec l'hôte, à côté de son nom ; l'hôte n'en a pas, le match tourne chez lui
   function drawPings() {
     document.querySelectorAll('#lobby .ping').forEach(e => { const p = pings[e.dataset.i]; e.textContent = (e.dataset.pad ? 'téléphone, ' : '') + (p ? `ping ${p} ms` : 'ping…'); e.dataset.q = !p ? '' : p < 60 ? 'ok' : p < 120 ? 'mid' : 'bad'; });
@@ -595,10 +637,12 @@
     if (Net.role === 'host') { Net.all(v); if (cup.step === 3) { playing = false; lobby(); } } showCup(v);
   }
   $('cupQuit').onclick = () => leaveCup(quit);
-  $('cupGo').onclick = () => {
+  const cupPlay = () => {
     if (cup.step === 3) { cupKits = draw4(); startCup(party() ? people() : cup.people, cupKits); return; }
     const p = pair(cup.step); kick(cup.people.filter(q => p.includes(q.team)).map(q => ({ ...q, team: p.indexOf(q.team) })), p.map(t => cup.kits[t]));
   };
+  $('cupGo').onclick = () => gate ? press() : cupPlay();
+  const cupWord = step => step === 3 ? 'Nouveau tournoi' : step === 2 ? 'Jouer la finale' : 'Jouer la demi-finale';
   function showCup(v) {
     const T = t => TEAMS[v.kits[t]] || TEAMS[0], won = v.win >= 0, el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
     $('cup').classList.toggle('final', won); $('cupTitle').textContent = won ? `${T(v.win).n} gagne la coupe !` : 'Tournoi'; $('bracket').textContent = '';
@@ -607,13 +651,13 @@
       v.pairs[i].forEach((t, k) => { const q = v.res[i], l = el('div', 'side' + (q && q[k] > q[1 - k] ? ' won' : '')), c = el('i'); if (t >= 0) c.style.background = T(t).c; const nm = el('b', '', t >= 0 ? T(t).n : 'À venir'); if (t >= 0 && v.who[t].length) nm.append(el('small', '', v.who[t].join(', '))); l.append(c, nm, el('strong', '', q ? q[k] : '')); box.append(l); });
       $('bracket').append(box);
     });
-    const host = Net.role !== 'guest'; $('cupGo').hidden = !host; $('cupGo').textContent = won ? 'Nouveau tournoi' : v.step === 2 ? 'Jouer la finale' : 'Jouer la demi-finale';
+    const host = Net.role !== 'guest'; $('cupGo').hidden = !host; $('cupGo').textContent = cupWord(v.step);
     $('cupMsg').textContent = won ? (v.who[v.win].length ? 'Bravo ' + v.who[v.win].join(', ') + ' !' : 'L’ordinateur soulève la coupe, cette fois.') : host ? '' : 'L’hôte lance le prochain match.';
     if (won) {
       const list = Teams.lineup(T(v.win), v.n, false).map((p, i) => ({ team: 0, kit: T(v.win), i, gk: !i, num: p.num, look: p.look, ce: 1 + i % 4 }));
       makeStage(list, true); Audio2.start(); Audio2.play({ k: 'cup' });
     }
-    show('cup');
+    oks.clear(); show('cup'); regate();
   }
 
   /* ---------- synchronisation ---------- */
@@ -639,8 +683,12 @@
       if (screen === 'online' || screen === 'sides') { show('lobby'); say(''); } drawLobby(d.you);
     } else if (d.k === 'go') {
       const hum = d.humans.slice(0, 10).map(t => t ? 1 : 0); if (d.solo && [0, 1].some(t => { const n = hum.filter(h => h === t).length; return n < 1 || n > 5; })) return; buf = []; sent = []; skew = null; off = { x: 0, z: 0 }; lastS = null; gacc = 0;
+      gate = null; drawGate();
       newMatch({ mode: 'guest', n: clamp(d.n | 0, 3, 5), minutes: +d.minutes || 3, level: 1, humans: hum, names: d.names.map(Net.cleanName), looks: Array.isArray(d.looks) ? d.looks.slice(0, 10) : [], place: d.place, mini: d.mini, solo: !!d.solo, own: !!d.own, kits: d.kits.map(i => TEAMS[i] ? i : 0), mine: d.you >= 0 ? [d.you] : [] });
       if (['lobby', 'end', 'online', 'cup', 'sides'].includes(screen)) show('play'); if (d.you < 0) banner('', 'Tu regardes ce match', 3);
+    } else if (d.k === 'g') {
+      if (!(d.n > gateN)) return; gateN = d.n; // messages dans le désordre : seul le plus récent compte
+      gate = Array.isArray(d.list) ? { you: d.you | 0, list: d.list.slice(0, 10).map(p => ({ name: Net.cleanName(p.name), c: /^#[0-9a-f]{3,6}$/i.test(p.c) ? p.c : '#fff', ok: !!p.ok })) } : null; drawGate();
     } else if (d.k === 'cup') {
       const side = t => clamp(t | 0, -1, 3), num = v => clamp(v | 0, 0, 99);
       showCup({ kits: d.kits.map(i => TEAMS[i] ? i : 0), step: num(d.step), res: d.res.map(q => q && [num(q[0]), num(q[1])]), pairs: d.pairs.map(q => [side(q[0]), side(q[1])]), who: d.who.map(l => l.slice(0, 5).map(Net.cleanName)), n: clamp(d.n | 0, 3, 5), win: d.win === undefined ? -1 : side(d.win) });
@@ -698,6 +746,7 @@
     }
     if (k === 'back') { Audio2.play({ k: 'back' }); if (screen === 'perso') leavePerso(); else if (screen === 'help') show(back); else if (screen === 'setup') toMenu(); else if (screen === 'pause') show('play'); else if (screen === 'online') toMenu(); else if (screen === 'mode') modeBack(); else if (screen === 'train') leaveTrain(); return; }
     const root = $(sure ? 'sure' : screen), list = [...root.querySelectorAll('button,input,[role=spinbutton]')].filter(b => b.offsetParent && !b.disabled && b.tabIndex >= 0), a = document.activeElement;
+    if (k === 'ok' && gate && Net.role !== 'guest' && a.classList.contains('okgo') && list.includes(a)) { Audio2.start(); return setOk(who); } // chacun répond pour soi
     if (k === 'ok') { Audio2.start(); if (list.includes(a)) a.click(); return; }
     if (screen === 'help' && !sure) { // haut et bas font défiler ; tout en bas, on arrive sur « Fermer »
       const box = root.querySelector('.scroll'), end = box.scrollTop + box.clientHeight >= box.scrollHeight - 2, on = a.id === 'closeHelp';
@@ -725,6 +774,7 @@
     Audio2.start();
     if (e.code === 'Escape') { if (screen === 'play') { Audio2.play({ k: 'back' }); pause(); } else navigate('back'); return; }
     if (screen === 'play') { if (!e.repeat && mode !== 'guest' && ['Enter', 'KeyJ'].includes(e.code)) { if (replay) endReplay(); else if (m.phase === 'entry') endIntro(); } if (e.code === 'Tab') e.preventDefault(); return; }
+    if (e.repeat && e.code === 'Enter' && gate) { e.preventDefault(); return; } // Entrée restée enfoncée : un seul « Prêt »
     const k = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code];
     if (e.target.getAttribute && e.target.getAttribute('role') === 'spinbutton' && ['Enter', 'Space'].includes(e.code)) { e.preventDefault(); navigate('ok'); return; }
     if (k && !(e.target.tagName === 'INPUT' && (k === 'left' || k === 'right'))) navigate(k);
@@ -868,8 +918,8 @@
     $('endTitle').textContent = mine.length !== 1 || !me ? `Victoire ${kit[w].n}` : me.t === w ? 'Gagné !' : 'Perdu';
     $('endScore').textContent = `${kit[0].n} ${a}, ${kit[1].n} ${b}`;
     $('stats').innerHTML = [['Tirs', S[0].shots, S[1].shots], ['Tirs cadrés', S[0].on, S[1].on], ['Possession', pc(0), pc(1)], ['Passes réussies', ps(0), ps(1)], ['Ballons récupérés', S[0].tackles, S[1].tackles]].map(r => `<b>${r[1]}</b><span>${r[0]}</span><b>${r[2]}</b>`).join('');
-    $('again').hidden = guest; $('again').textContent = cup ? 'Suite du tournoi' : 'Revanche'; $('resides').hidden = guest || !!cup || !(m.own || (party() && persons().length > 2)); $('toLobby').hidden = guest || !!cup; $('toLobby').textContent = party() ? 'Régler le match' : 'Retour au salon'; $('endWait').textContent = guest ? 'L’hôte lance la suite.' : ''; $('toMenu').textContent = Net.role && !party() ? 'Quitter' : 'Retour au menu';
-    playing = !!cup && Net.role === 'host'; if (Net.role === 'host') lobby(); show('end');
+    $('again').hidden = guest; $('resides').hidden = guest || !!cup || !(m.own || (party() && persons().length > 2)); $('toLobby').hidden = guest || !!cup; $('toLobby').textContent = party() ? 'Régler le match' : 'Retour au salon'; $('endWait').textContent = guest ? 'L’hôte lance la suite.' : ''; $('toMenu').textContent = Net.role && !party() ? 'Quitter' : 'Retour au menu';
+    playing = !!cup && Net.role === 'host'; if (Net.role === 'host') lobby(); oks.clear(); show('end'); regate();
   }
   $('toLobby').onclick = () => { if (party()) return backToSetup(); cup = null; playing = false; demo(); show('lobby'); lobby(); };
   function startReplay(rate) { for (const g of Net.guests) g.hit = 0; replay = { v: ring, t: 0, rate }; body.classList.add('replay'); Touch.reset(); $('skip').firstChild.data = 'Ralenti'; $('skip').children[0].textContent = mode === 'guest' ? '' : Touch.on ? 'Touche pour passer' : `${keysOf().pass} pour passer`; $('skip').style.display = 'block'; $('banner').classList.remove('on'); }
@@ -1001,7 +1051,7 @@
   function tick(dt, blind) {
     if (screen === 'sides' && Net.role !== 'guest' && devices()) lobby();
     for (const [k, who] of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
-    if (Net.role === 'host') tellPads();
+    if (Net.role !== 'guest') tellGate(); if (Net.role === 'host') tellPads();
     if (screen === 'menu') { const n = Input.pads().length, d = !n && Touch.on ? 'Au doigt : stick à gauche, boutons à droite.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
     hints(); if (screen === 'help') drawCmds();
     if (screen === 'perso') { time += dt; if (dirty || !stage || stage.cup) { dirty = false; makeStage([{ team: 0, kit: TEAMS[opt.team], i: 0, gk: false, num: opt.look.nb, look: opt.look }]); } stage.a[0].ce = opt.look.ce + 1; drawStage(dt); return; }

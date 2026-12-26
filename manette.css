@@ -16,7 +16,7 @@ body.manette{--u:clamp(.86px,min(100vh/318,100vw/660),1.5px);--w:150;touch-actio
 #cross button[aria-label]::before{content:"";display:block;width:15px;height:25px;margin:auto;background:currentColor;clip-path:polygon(100% 0,100% 100%,67% 100%,67% 80%,33% 80%,33% 60%,0 60%,0 40%,33% 40%,33% 20%,67% 20%,67% 0)}
 #cross [data-n=right]::before{transform:scaleX(-1)}#cross [data-n=up]::before{transform:rotate(90deg)}#cross [data-n=down]::before{transform:rotate(-90deg)}
 #backBtn{min-width:140px;min-height:52px;font-size:20px}
-@media(orientation:landscape){.manette[data-screen=remote] #remote{display:grid;grid-template-columns:1fr auto;grid-template-rows:1fr auto auto auto auto 1fr;gap:12px 32px}#who{grid-area:2/1}#hint{grid-area:3/1;justify-self:center}#swapTeam{grid-area:4/1;justify-self:center}#backBtn{grid-area:5/1;justify-self:center}#cross{grid-area:1/2/7/3;align-self:center}}
+@media(orientation:landscape){.manette[data-screen=remote] #remote{display:grid;grid-template-columns:1fr auto;grid-template-rows:1fr auto auto auto auto 1fr;gap:12px 32px}#who{grid-area:2/1}#hint{grid-area:3/1;justify-self:center}#swapTeam,#okBtn{grid-area:4/1;justify-self:center}#backBtn{grid-area:5/1;justify-self:center}#cross{grid-area:1/2/7/3;align-self:center}}
 
 /* En match : la manette vient de style.css */
 .manette[data-screen=play] #chip{display:flex;align-items:center;gap:9px;position:fixed;left:50%;transform:translateX(-50%);top:calc(68px + env(safe-area-inset-top));font-size:16px;pointer-events:none;white-space:nowrap}
