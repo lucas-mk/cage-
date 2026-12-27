@@ -34,6 +34,7 @@
   // Ce qu'on dit quand on abandonne, selon la cause
   const WHY = {
     'peer-unavailable': 'Ce match n’existe plus. Scanne le QR code affiché sur l’ordinateur.',
+    closed: 'Le match a été fermé sur l’ordinateur. Pour rejouer, scanne le nouveau QR code.',
     version: 'Le jeu a été mis à jour. Recharge la page sur l’ordinateur, puis scanne le nouveau QR code.',
     // Certains Wi-Fi empêchent leurs propres appareils de se parler, alors que la 4G passe
     slow: 'Ton téléphone n’arrive pas à joindre l’ordinateur. Coupe son Wi-Fi pour passer en 4G ou 5G, puis réessaie.',
@@ -42,7 +43,7 @@
   function fail(t, why, how) {
     if (!wanted) return;
     // On insiste avant d'abandonner, plus longtemps si on était déjà en jeu ; inutile quand la réponse ne changera pas
-    const on = !!s || played, max = ['version', 'full', 'other', 'browser-incompatible'].includes(why) ? 0 : why === 'peer-unavailable' ? (on ? 3 : 0) : on ? 8 : why === 'slow' ? 1 : 2;
+    const on = !!s || played, max = ['version', 'full', 'other', 'closed', 'browser-incompatible'].includes(why) ? 0 : why === 'peer-unavailable' ? (on ? 3 : 0) : on ? 8 : why === 'slow' ? 1 : 2;
     s = null; Touch.reset(); if (tries++ < max) { $('off').hidden = !on; retry = setTimeout(connect, Math.min(3000, 400 * tries)); return; }
     wanted = played = false; tries = 0; $('off').hidden = true; $('go').disabled = false; show('enter');
     const net = (navigator.connection || {}).type || '';

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=e4a821f4">
+<link rel="stylesheet" href="style.css?v=2e628134">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -133,7 +133,7 @@
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <p id="version">Version du 26 décembre à 20:41</p>
+  <p id="version">Version du 27 décembre à 18:48</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -167,6 +167,7 @@
   </div>
   <div class="sides"><div><h2 id="side0">Ton équipe</h2><ul id="roster0"></ul></div><div><h2 id="side1">Adversaires</h2><ul id="roster1"></ul></div><div><h2 id="side2"></h2><ul id="roster2"></ul></div><div><h2 id="side3"></h2><ul id="roster3"></ul></div></div>
   <p id="watchers"></p>
+  <p class="series"></p>
   <p id="lobbyMsg" role="status"></p>
   <ul class="gate guestonly" aria-label="Joueurs attendus"></ul>
   <p class="gateMsg guestonly" role="status"></p>
@@ -185,6 +186,7 @@
 <section id="end" class="panel mid">
   <h1 id="endTitle"></h1>
   <p id="endScore"></p>
+  <p class="series"></p>
   <div id="stats"></div>
   <p id="endWait"></p>
   <ul class="gate" aria-label="Joueurs attendus"></ul>
@@ -195,6 +197,7 @@
   <button id="toMenu">Retour au menu</button>
 </section>
 
+<div id="veil" role="status" hidden><strong></strong><span></span></div>
 <div id="hints" aria-hidden="true"></div>
 <div id="sure" class="bricks" role="alertdialog" aria-labelledby="sureTitle" aria-describedby="sureText" hidden>
   <div class="mid">
@@ -218,7 +221,7 @@
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=14b2757d"></script>
-<script src="js/main.js?v=0fd80e29"></script>
+<script src="js/net.js?v=22ba5110"></script>
+<script src="js/main.js?v=430a01bf"></script>
 </body>
 </html>
