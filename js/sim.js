@@ -12,7 +12,7 @@ const Sim = (() => {
     5: { L: 65, W: 40, gw: 5.6 }
   };
   // Terrains : gravité, freinage du ballon au sol, rebond
-  const PLACES = [{ g: 15, roll: 1, bounce: 0.52 }, { g: 15, roll: 0.8, bounce: 0.58 }, { g: 15, roll: 1.7, bounce: 0.36 }, { g: 5.5, roll: 0.75, bounce: 0.68 }];
+  const PLACES = [{ g: 15, roll: 1, bounce: 0.52 }, { g: 15, roll: 0.8, bounce: 0.58 }, { g: 15, roll: 1.7, bounce: 0.36 }, { g: 5.5, roll: 0.75, bounce: 0.68 }], NIGHT = 4; // NIGHT : le parc de nuit, mêmes réglages que le parc
   // Petites cages : pas de gardien, but de 2,2 m sur 1,2 m. zone = demi-cercle où personne n'entre, sauf pour un ballon qui y traîne
   const MINI = { gw: 2.2, gh: 1.2, zone: 3 };
   const GH = 2.3, NET = 1.5;
@@ -1506,6 +1506,6 @@ const Sim = (() => {
     q.wx = inp.mx * v; q.wz = inp.mz * v; drive(q, dt, q.ball ? 0.93 : 1); q.x += q.vx * dt; q.z += q.vz * dt;
   }
 
-  return { SHAPES, DT, R, CHARGE, RED, NET, SIZES, glide, create, adopt, bench, stage, skip, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
+  return { NIGHT, SHAPES, DT, R, CHARGE, RED, NET, SIZES, glide, create, adopt, bench, stage, skip, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
