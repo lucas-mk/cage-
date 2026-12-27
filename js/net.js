@@ -1,11 +1,14 @@
 /* Jeu en ligne de navigateur à navigateur (WebRTC, mis en relation par PeerJS).
    L'hôte fait tourner le match et envoie des photos de l'état ; les invités n'envoient que leurs commandes.
    Un invité dont la liaison tombe la refait tout seul (retry) et retrouve sa place grâce à son identifiant.
+   Si l'hôte s'en va, un invité prend le relais à l'adresse suivante (gen + 1) et les autres l'y rejoignent.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 33, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 34, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
+  let gen = 0, door = null, orphan = 0; // gen : combien de fois le match a changé d'hôte ; door : l'adresse d'origine, reprise pour que le code marche toujours
+  const addr = k => PRE + code + (k ? '-' + k : '');
   const HOLD = 25000, MUTE = 5000; // ce qu'un invité coupé essaie de revenir, et le silence de l'hôte qui vaut coupure (ms)
   let peer = null, role = null, code = '', guests = [], link = null, h = {}, timer = 0, ping = 0, rtts = [], seq = 0;
   // Les relais fournis avec PeerJS n'existent plus : la liaison est toujours directe
@@ -28,12 +31,12 @@ const Net = (() => {
   const put = (c, d) => { try { if (c && c.open) c.send(d); } catch (e) { /* le canal vient de se fermer */ } };
 
   function leave() {
-    clearTimeout(timer); clearInterval(ping); const p = peer; bye();
+    clearTimeout(timer); clearInterval(ping); const p = peer, q = door; bye(true); door = null; gen = orphan = 0;
     peer = null; role = null; guests = []; pads.clear(); link = null; code = ''; away = 0; cut = null;
-    if (p) setTimeout(() => p.destroy(), 300); // le temps que l'au revoir parte
+    for (const o of [p, q]) if (o) setTimeout(() => o.destroy(), 300); // le temps que l'au revoir parte
   }
   // Un départ voulu se dit : l'autre côté n'attend pas un retour
-  function bye() { if (role === 'host') for (const g of guests) put(g.c, { k: 'no', why: 'closed' }); else if (role === 'guest' && cut) put(link, { k: 'bye' }); }
+  function bye(quit) { if (role === 'host') { const w = h.will && guests.some(g => !g.pad) ? h.will(quit) : null; for (const g of guests) put(g.c, { k: 'no', why: 'closed', ...(g.pad ? {} : { h: w }) }); } else if (role === 'guest' && cut) put(link, { k: 'bye' }); }
   addEventListener('pagehide', () => { if (role === 'host') bye(); }); // un invité qui recharge la page, lui, va revenir
   function host(handlers) {
     leave(); role = 'host'; h = handlers; let tries = 0, opened = false;
@@ -42,16 +45,31 @@ const Net = (() => {
       const p = peer = new Peer(PRE + code, opts());
       p.on('open', () => { if (p !== peer || opened) return; opened = true; h.open(code); });
       p.on('error', e => { if (p !== peer || opened) return; /* salon ouvert : une panne du service n'y change rien, il se raccroche ci-dessous */ if (e.type === 'unavailable-id' && tries++ < 4) { p.destroy(); open(); } else if (!['peer-unavailable', 'webrtc'].includes(e.type)) fail(e.type); });
-      p.on('disconnected', () => { if (p === peer && !p.destroyed) setTimeout(() => { if (p === peer && p.disconnected && !p.destroyed) p.reconnect(); }, 2000); });
-      p.on('connection', accept);
+      wire(p);
     };
     open();
   }
+  function wire(p) {
+    const on = () => (p === peer || p === door) && !p.destroyed;
+    p.on('disconnected', () => { if (on()) setTimeout(() => { if (on() && p.disconnected) p.reconnect(); }, 2000); });
+    p.on('connection', accept);
+  }
+  // Le nouvel hôte reprend aussi l'adresse d'origine dès qu'elle se libère : le lien d'invitation reste bon
+  function porter() {
+    const p = door = new Peer(PRE + code, opts()); wire(p);
+    p.on('error', e => { if (p !== door || e.type !== 'unavailable-id') return; p.destroy(); setTimeout(() => { if (p === door && role === 'host') porter(); }, 3000); });
+  }
+  // Hôte qui a perdu tout le monde sans au revoir : c'est peut-être lui qui a été coupé, et le match continue ailleurs
+  setInterval(() => {
+    if (role !== 'host' || !orphan || performance.now() - orphan > 180000 || guests.some(g => !g.pad) || !peer || !peer.open) return;
+    const p = peer, k = gen + 1, c = p.connect(addr(k), { serialization: 'json', reliable: false }); if (!c) return;
+    c.on('open', () => { if (p === peer) h.deposed(code, k); else c.close(); }); setTimeout(() => { if (!c.open) c.close(); }, 6000);
+  }, 3500);
   function accept(c) {
     let g = null;
     const drop = () => {
       if (g && g.c !== c) return; const i = guests.indexOf(g); // ce téléphone est déjà revenu par une autre liaison
-      if (i >= 0) { guests.splice(i, 1); h.left(g); }
+      if (i >= 0) { guests.splice(i, 1); if (!g.pad && !g.gone) orphan = performance.now(); h.left(g); }
     };
     c.on('data', d => {
       if (!d || typeof d !== 'object' || (g && g.c !== c)) return; // ce téléphone est passé sur une autre liaison
@@ -64,7 +82,7 @@ const Net = (() => {
           const old = same.c; g = same; Object.assign(g, { c, late: [], name: cleanName(d.name), inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, bits: 0, hit: 0, ping: 0, seen: performance.now() });
           if (here) { put(old, { k: 'no', why: g.pad ? 'other' : 'twin' }); setTimeout(() => old.close(), 500); } else guests.push(g); h.back(g, here); return;
         }
-        g = { c, pad: !!d.pad, bits: 0, hit: 0, name: cleanName(d.name), look: d.look, team: 0, inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, ping: 0, slot: -1, seen: performance.now() };
+        g = { c, id, lite: !!d.lite, pad: !!d.pad, bits: 0, hit: 0, name: cleanName(d.name), look: d.look, team: 0, inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, ping: 0, slot: -1, seen: performance.now() };
         if (id) pads.set(id, g); guests.push(g); h.joined(g);
       }
       if (!g) return;
@@ -90,33 +108,50 @@ const Net = (() => {
     if (g.pad && performance.now() - g.seen > 400) g.inp = Sim.emptyInput(); // téléphone muet : on lâche tout
     const o = { ...g.inp, skill: g.skill }; for (const k in g.taps) o[k] = true; g.taps = {}; g.skill = null; return o;
   }
-  // extra.retry : après une coupure, on insiste HOLD ms avant d'abandonner (la page du téléphone gère les siennes)
+  // extra.retry : après une coupure, on insiste HOLD ms avant d'abandonner (la page du téléphone gère les siennes).
+  // extra.back : on était déjà dans ce match (page rechargée, hôte remplacé), on insiste dès le départ
   let away = 0, heard = 0, cut = null;
   const FINAL = ['version', 'full', 'other', 'twin', 'closed', 'browser-incompatible'];
   function join(to, name, look, handlers, extra) {
     leave(); role = 'guest'; h = handlers; code = to; seq = 0; rtts = [];
-    const { retry, ...more } = extra || {};
-    // Cette tentative est finie : on abandonne, ou on recommence un instant plus tard
+    const { retry, back, at, ...more } = extra || {}; gen = at || 0;
+    let to2 = gen, gone = 0, missing = 0, slows = 0; // to2 : l'adresse appelée ; gone : depuis quand l'hôte est tenu pour parti
+    const quiet = () => { clearTimeout(timer); clearInterval(ping); const p = peer; peer = null; link = null; if (p) p.destroy(); };
+    // Cette tentative est finie : on abandonne, on recommence un instant plus tard, ou on prend la place de l'hôte
     const lost = why => {
-      if (!retry || FINAL.includes(why) || (!away && !(link && link.hot)) || (away && performance.now() > away)) return fail(away && !FINAL.includes(why) ? 'lost' : why);
-      if (!away) { away = performance.now() + HOLD; h.away(true); }
-      clearTimeout(timer); clearInterval(ping); const p = peer; peer = null; link = null; if (p) p.destroy();
-      timer = setTimeout(dial, 700);
+      const now = performance.now(), hot = !!(link && link.hot), heir = retry && h.heir ? h.heir() : null, handover = why === 'closed' && heir;
+      if (!retry || (FINAL.includes(why) && !handover) || (!away && !hot && !back) || (away && now > away)) return fail(away && !FINAL.includes(why) && !(back && !heir) ? 'lost' : why);
+      if (hot) { gone = missing = slows = 0; if (heir) gen = heir.gen; to2 = gen; }
+      if (handover) gone = gone || now;
+      else if (heir && to2 === gen && !gone) { // le service répond, mais plus l'hôte
+        if (why === 'peer-unavailable') { missing = missing || now; if (now - missing > 3500) gone = now; } else if (why === 'slow' && step.startsWith('appel') && ++slows > 1) gone = now;
+      }
+      if (!away) away = now + (heir ? 50000 : HOLD); h.away(true, !!gone);
+      quiet(); const mine = gone && now - gone >= heir.rank * 5000;
+      to2 = gone || (heir && !hot && to2 === gen) ? gen + 1 : gen; timer = setTimeout(mine ? claim : dial, mine ? 50 : 700);
+    };
+    const claim = () => {
+      mark('relais'); const p = peer = new Peer(addr(gen + 1), opts()); timer = setTimeout(() => p === peer && lost('claim'), 6000);
+      p.on('error', e => { if (p !== peer || role !== 'guest') return; if (e.type === 'unavailable-id') { gone = performance.now(); quiet(); timer = setTimeout(dial, 100); } else lost(e.type); });
+      p.on('open', () => {
+        if (p !== peer || role !== 'guest') return; clearTimeout(timer); role = 'host'; gen++; guests = []; pads.clear(); link = null; away = 0; cut = null; orphan = 0; wire(p);
+        h = h.crown(s => { const g = { pad: false, bits: 0, hit: 0, inp: Sim.emptyInput(), taps: {}, skill: null, seq: 0, ping: 0, seen: 0, c: null, ...s }; pads.set(g.id, g); return g; }); porter();
+      });
     };
     const dial = () => {
       mark('service'); const p = peer = new Peer(opts());
-      timer = setTimeout(() => p === peer && lost('slow'), away ? 7000 : 15000);
+      timer = setTimeout(() => p === peer && lost('slow'), away ? (h.heir && h.heir() ? 4000 : 5500) : 15000);
       p.on('error', e => { if (p === peer && (!link || !link.open)) lost(e.type); });
       p.on('open', () => {
         if (p !== peer || link) return;
-        mark('appel'); const c = link = p.connect(PRE + to, { serialization: 'json', reliable: false });
+        mark('appel'); const c = link = p.connect(addr(to2), { serialization: 'json', reliable: false });
         c.on('iceStateChanged', v => { if (p === peer && !c.open) mark('appel ' + v); });
         c.on('open', () => {
           if (p !== peer) return; clearTimeout(timer); mark('ouverte'); heard = performance.now(); put(c, { k: 'hi', v: V, name, look, ...more });
           const ask = () => put(c, { k: 'p', t: performance.now(), r: rtts.length ? Math.max(1, Math.round(median(rtts))) : 0 }); ask(); ping = setInterval(ask, 1000);
         });
         c.on('data', d => {
-          if (p !== peer || !d) return; heard = performance.now(); if (d.k === 'no') return lost(d.why);
+          if (p !== peer || !d) return; heard = performance.now(); if (d.k === 'no') { if (d.h) h.data(d.h); return lost(d.why); }
           c.hot = true; if (away) { away = 0; rtts = []; h.away(false); }
           if (d.k === 'p') { rtts = [...rtts, performance.now() - d.t].slice(-5); h.ping(Math.max(1, Math.round(median(rtts))), Array.isArray(d.l) ? d.l.map(v => Math.round(num(v, 0, 9999))) : []); } else h.data(d);
         });
@@ -143,6 +178,6 @@ const Net = (() => {
   }
   return {
     host, join, leave, take, input, cleanName, swap: () => put(link, { k: 't' }), ok: v => put(link, { k: 'o', v }), side: d => put(link, { k: 'c', d }), emote: e => put(link, { k: 'e', e }), nav: d => put(link, { k: 'n', d }), all,  to: (g, d) => put(g.c, d),
-    get role() { return role; }, get guests() { return guests; }, get code() { return code; }
+    get role() { return role; }, get guests() { return guests; }, get code() { return code; }, get gen() { return gen; }, get seats() { return [...pads.values()].filter(g => !g.pad); }
   };
 })();
