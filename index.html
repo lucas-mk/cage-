@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=2e628134">
+<link rel="stylesheet" href="style.css?v=263288c3">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -133,7 +133,7 @@
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <p id="version">Version du 27 décembre à 19:16</p>
+  <p id="version">Version du 27 décembre à 19:46</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -161,6 +161,7 @@
   <div class="row duel"><h2>Joueurs</h2><div class="opts" id="l-n"></div></div>
   <div class="row duel"><h2>Cages</h2><div class="opts" id="l-mini"></div></div>
   <div class="row duel cupline"><h2>Formule</h2><div class="opts" id="l-cup"></div></div>
+  <div class="row" id="bestRow"><h2>Série</h2><div class="opts" id="l-best"></div></div>
   <div class="row"><h2>Durée</h2><div class="opts" id="l-min"></div></div>
   <div class="row"><h2>Terrain</h2><div class="opts" id="l-place"></div></div>
   <div class="row duel"><h2>Ordinateur</h2><div class="opts" id="l-lv"></div></div>
@@ -168,6 +169,7 @@
   <div class="sides"><div><h2 id="side0">Ton équipe</h2><ul id="roster0"></ul></div><div><h2 id="side1">Adversaires</h2><ul id="roster1"></ul></div><div><h2 id="side2"></h2><ul id="roster2"></ul></div><div><h2 id="side3"></h2><ul id="roster3"></ul></div></div>
   <p id="watchers"></p>
   <p class="series"></p>
+  <p class="series scorers"></p>
   <p id="lobbyMsg" role="status"></p>
   <ul class="gate guestonly" aria-label="Joueurs attendus"></ul>
   <p class="gateMsg guestonly" role="status"></p>
@@ -187,6 +189,7 @@
   <h1 id="endTitle"></h1>
   <p id="endScore"></p>
   <p class="series"></p>
+  <p class="series scorers"></p>
   <div id="stats"></div>
   <p id="endWait"></p>
   <ul class="gate" aria-label="Joueurs attendus"></ul>
@@ -221,7 +224,7 @@
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=127f5410"></script>
-<script src="js/main.js?v=6c833f42"></script>
+<script src="js/net.js?v=f0b1d082"></script>
+<script src="js/main.js?v=2d83b808"></script>
 </body>
 </html>
