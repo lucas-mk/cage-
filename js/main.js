@@ -33,7 +33,7 @@
   const pickRival = () => opt.rival >= 0 && opt.rival !== opt.team ? opt.rival : Teams.rival(opt.team);
   // o : humains (équipe de chacun), noms, couleurs, « mine », les joueurs de cet écran, et « hands », ceux tenus par cet ordinateur (les autres jouent au téléphone)
   function newMatch(o) {
-    clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = Teams.dress(o.kits); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
+    clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, Sim.NIGHT); emos = {}; kit = Teams.dress(o.kits); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
     m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined, entry: o.mode !== 'demo' && o.drill === undefined }); m.all = m.ctrl.slice(); for (const g of Net.guests) g.hit = 0;
     drill = o.drill === undefined ? null : Drills.create(m, o.drill); body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match';
     // Le personnage de chaque humain prend la place d'un joueur ; seul dans son équipe, tous fêtent les buts à sa façon
@@ -151,7 +151,7 @@
   stepper('o-n', 'Joueurs', NS, 'n', soon); choices('l-n', NS, 'n', () => lobby());
   stepper('o-vs', 'Ordinateur', LV, 'vs', () => {}); choices('l-lv', LV, 'vs', () => lobby());
   stepper('o-min', 'Durée', MINS, 'min', () => {}); choices('l-min', MINS, 'min', () => lobby());
-  const PL = [[0, 'Parc'], [1, 'Toit'], [2, 'Plage'], [3, 'Lune']];
+  const PL = [[0, 'Parc'], [Sim.NIGHT, 'Parc de nuit'], [1, 'Toit'], [2, 'Plage'], [3, 'Lune']];
   const GO = [[0, 'Avec gardien'], [1, 'Petites, sans gardien']];
   stepper('o-mini', 'Cages', GO, 'mini', soon); choices('l-mini', GO, 'mini', () => lobby());
   stepper('o-place', 'Terrain', PL, 'place', soon); choices('l-place', PL, 'place', () => lobby());
@@ -370,7 +370,7 @@
   function crown(seat) {
     const w = will, at = performance.now(), int = (v, a, b) => clamp(v | 0, a, b), num = v => +v || 0; will = null; willKey = ''; cutOff = back2 = still = false; veil(); body.classList.remove('guest'); if (replay) stopReplay();
     if (!ownOpt) ownOpt = Object.fromEntries(LEGACY.map(k => [k, opt[k]]));
-    const o = w.opt; Object.assign(opt, { n: int(o.n, 3, 5), min: num(o.min) || 3, vs: int(o.vs, 0, 2), place: int(o.place, 0, 3), mini: int(o.mini, 0, 1), cup: int(o.cup, 0, 1), best: [3, 5].includes(o.best) ? o.best : 0, solo: int(o.solo, 0, 1), fill: int(o.fill, 0, 1), team: TEAMS[o.team] ? o.team : 0, rival: TEAMS[o.rival] ? o.rival : -1 }); sync();
+    const o = w.opt; Object.assign(opt, { n: int(o.n, 3, 5), min: num(o.min) || 3, vs: int(o.vs, 0, 2), place: int(o.place, 0, Sim.NIGHT), mini: int(o.mini, 0, 1), cup: int(o.cup, 0, 1), best: [3, 5].includes(o.best) ? o.best : 0, solo: int(o.solo, 0, 1), fill: int(o.fill, 0, 1), team: TEAMS[o.team] ? o.team : 0, rival: TEAMS[o.rival] ? o.rival : -1 }); sync();
     rivalKit = TEAMS[w.rk] ? w.rk : pickRival(); cupKits = Array.isArray(w.ck) && w.ck.length === 4 ? w.ck.map(i => TEAMS[i] ? i : 0) : draw4(); stage2 = w.stage === 'sides' ? 'sides' : 'lobby'; goId = w.goId | 0; oks.clear(); startAt = 0; gate = null; gateKey = '-'; gateN += 1000; heldN += 1000; held = null; heldKey = ''; evq = []; party0();
     const live = mode === 'guest' && !!lastS && !!lastGo && lastGo.id === goId, me = w.ppl.find(p => p.id === seatId) || {}, by = {};
     champ = cleanChamp(w.champ); goals = Object.fromEntries((Array.isArray(w.goals) ? w.goals : []).slice(0, 30).map(q => [Net.cleanName(q[0]), int(q[1], 0, 999)]));
@@ -720,7 +720,7 @@
     $('join2').textContent = me0.on ? 'Ne pas jouer sur l’ordinateur' : 'Jouer aussi sur l’ordinateur';
     const cups = room.kits.length > 2, rule = solo ? `Un joueur chacun : chaque personne garde son joueur, ${room.fill ? 'l’ordinateur complète les équipes' : 'l’ordinateur n’en dirige aucun'}. On choisit les côtés juste après.` : cups ? 'Tournoi : chacun dirige toute une équipe, l’ordinateur prend les autres.' : '1 contre 1 : chacun dirige toute son équipe. S’il manque quelqu’un, l’ordinateur prend sa place ; les autres regardent.';
     $('lobbyHint').textContent = Net.role === 'host' ? 'Donne ce code à tes amis. ' + rule
-      : `${rule} ${solo && !room.fill ? '' : `${room.n} contre ${room.n}, ${room.mini ? 'petites cages sans gardien' : 'avec gardien'}. `}${room.min} minutes, ${room.best ? `premier à ${room.best} victoires, ` : ''}terrain ${(PL[room.place] || PL[0])[1]}. ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte lance la suite quand tout le monde est là.'}`;
+      : `${rule} ${solo && !room.fill ? '' : `${room.n} contre ${room.n}, ${room.mini ? 'petites cages sans gardien' : 'avec gardien'}. `}${room.min} minutes, ${room.best ? `premier à ${room.best} victoires, ` : ''}terrain ${nameOf(PL, room.place)}. ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte lance la suite quand tout le monde est là.'}`;
     for (const t of [0, 1, 2, 3]) {
       const last = solo ? 1 : room.kits.length; $('side' + t).parentNode.hidden = t >= last; if (t >= last) continue; // un joueur chacun : une seule liste, sans équipes
       const T = dressed()[t]; $('side' + t).textContent = solo ? 'Dans le salon' : T.n; $('side' + t).style.setProperty('--k', solo ? '#5b7dc0' : T.c); const u = $('roster' + t); u.textContent = '';
