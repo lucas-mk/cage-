@@ -22,6 +22,7 @@ Entraînement : dix exercices courts (passes, tirs, frappe enroulée, balle piqu
 Tournoi : deux demi-finales et une finale, seul, à deux ou en ligne ; les matchs sans humain sont simulés.
 À plusieurs : un écran demande le mode. « 1 contre 1 » : chacun dirige toute son équipe. « Un joueur chacun » : chacun garde son joueur et choisit son côté (manette, clavier, téléphone ou en ligne), 5 au maximum par équipe. « Places vides » décide du reste : « Personne » (équipes inégales possibles, petites cages, terrain à la taille des équipes, `solo` dans `js/sim.js`) ou « L’ordinateur », qui complète au format réglé (`own`).
 Entre deux matchs à plusieurs, l’écran de fin (ou le tableau du tournoi) attend que chaque joueur du match suivant appuie sur « Prêt », avec sa manette, son clavier, son téléphone ou à distance ; quand tous l’ont fait, un compte à rebours de 5 secondes lance le match ; si l’un d’eux annule ou s’en va, il s’arrête.
+Coupure en ligne : l’invité se reconnecte tout seul pendant 25 s et reprend son joueur, que l’ordinateur dirige entre-temps ; recharger la page y ramène aussi. En « Un joueur chacun », si l’équipe se retrouve vide, le match s’arrête 20 s pour l’attendre (`WAIT`, `held` dans `js/main.js`). Qui arrive en cours de match le regarde jusqu’au suivant. L’affichage de l’invité recule de 50 à 200 ms selon la régularité de la liaison (`needs`, `delay`). Le lien d’invitation fait entrer directement quand on a déjà un nom.
 En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le code aux autres.
 
 - `js/sim.js` : règles, physique, ordinateur (sans rendu, tourne sous Node)
@@ -29,7 +30,7 @@ En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le co
 - `js/drills.js` : exercices de l’entraînement (consignes, mise en place, réussite ou raté)
 - `js/crowd.js` : public, fumigènes et petits papiers
 - `js/voxel.js` : décor et joueurs, `js/kit3d.js` : outils 3D et animation
-- `js/net.js` : liaison entre navigateurs (WebRTC via PeerJS), l'hôte fait tourner le match
+- `js/net.js` : liaison entre navigateurs (WebRTC via PeerJS), l’hôte fait tourner le match ; reconnexion d’un invité (`retry`) et saut de photos quand la liaison est engorgée (`all`)
 - `js/main.js` : écrans, caméra, ralenti, salon, synchronisation ; `js/input.js` : manettes et clavier ; `js/audio.js` : sons
 - `js/touch.js` : manette à l’écran (deux sticks, ✕ ○ □ △, L1, R1), commune au jeu sur téléphone et à la page du QR code
 - `manette.html`, `manette.css`, `js/manette.js` : page ouverte par le QR code, un invité sans image (`g.pad` dans `js/net.js`) ; `js/emotes.js` : émotes communes aux deux pages

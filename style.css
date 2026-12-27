@@ -343,3 +343,9 @@ body:not(.touch) :is(.wide,.mid){max-height:calc(100vh - 104px)}body:not(.touch)
 @media(max-height:480px){#teams{bottom:8px;width:min(760px,96vw)}#teams .squad{padding:5px 10px;border-top-width:5px}#teams h2{font-size:18px}#teams h2 small{font-size:12px}#teams ol{margin-top:3px}#teams li{font-size:14px;padding:1px 0;gap:7px}#teams i{width:22px;height:17px;font-size:12px}#teams .pitch{margin:6px 0;min-height:84px}#teams .pitch::after{width:40px;height:40px;margin:-20px}#teams .pitch i{width:18px;height:18px;margin:-9px}}
 @media(orientation:portrait) and (max-width:700px){#teams{grid-template-columns:1fr 1fr;bottom:16px}#teams .pitch{grid-area:1/1/2/3;height:150px;margin:10px}#teams .squad{padding:8px 10px}#teams h2{flex-direction:column;gap:2px;font-size:22px}#teams h2 small{max-width:100%}#teams li{font-size:16px}}
 @media(prefers-reduced-motion:reduce){#teams{transition:none}}
+/* En ligne : liaison coupée ou joueur attendu, par-dessus tous les écrans ; victoires de la soirée */
+#veil{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:30;width:max-content;max-width:92vw;box-sizing:border-box;padding:16px 26px;background:var(--bg);border:var(--edge);border-radius:var(--r);text-align:center;pointer-events:none}
+#veil strong{display:block;font:var(--up) calc(38px*var(--size))/1.05 var(--font);color:var(--on)}#veil span{display:block;margin-top:6px;font-weight:700}
+body:not([data-screen=play]) #veil{top:12px}
+.series{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--soft);font-weight:700}.series:empty{display:none}.series span{color:var(--ink)}.series b{color:var(--on)}#end .series{justify-content:center}
+#net{white-space:nowrap}
