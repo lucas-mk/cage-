@@ -349,3 +349,9 @@ body:not(.touch) :is(.wide,.mid){max-height:calc(100vh - 104px)}body:not(.touch)
 body:not([data-screen=play]) #veil{top:12px}
 .series{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--soft);font-weight:700}.series:empty{display:none}.series span{color:var(--ink)}.series b{color:var(--on)}#end .series{justify-content:center}
 #net{white-space:nowrap}
+/* Série gagnée : le panneau de fin se range en bas, sous le podium */
+#end.champ{top:auto;bottom:16px;transform:translateX(-50%);width:min(640px,94vw);max-height:62vh;padding:16px 24px;gap:8px}#end.champ :is(#stats,#endScore){display:none}#end.champ h1{font-size:40px;margin:0;text-align:center}
+body:not(.touch) #end.champ{bottom:60px}@media(max-height:480px){#end.champ{bottom:6px!important;padding-block:8px}#end.champ h1{font-size:26px}#end.champ .scorers{display:none}}
+@media(min-width:701px){#end.champ:has(.gate li){width:min(820px,96vw)}}
+@media(max-height:480px){#end.champ{flex-direction:row;flex-wrap:wrap;gap:6px 10px}#end.champ>:is(h1,p,ul){flex:1 0 100%}#end.champ>button{flex:1}}
+@media(min-height:481px){body[data-screen=end] #end.champ{flex-direction:row;flex-wrap:wrap}#end.champ>:is(h1,p,ul,#again){flex:1 0 100%}#end.champ>button{flex:1 0 auto}body #end.champ h1{font-size:32px}}
