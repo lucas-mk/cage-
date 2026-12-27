@@ -9,7 +9,8 @@
   if (!opt.nat) { opt.team = opt.team > 5 ? opt.team - 6 : 0; opt.rival = opt.rival > 5 ? opt.rival - 6 : -1; opt.nat = 1; }
   if (!TEAMS[opt.team]) opt.team = 0; if (!TEAMS[opt.rival]) opt.rival = -1;
   if (opt.vs === 3) opt.vs = 1; // ancien réglage « 2 joueurs »
-  const save = () => { try { localStorage.setItem('cage-options', JSON.stringify(opt)); } catch (e) { /* stockage indisponible */ } };
+  let ownOpt = null; // mes réglages, mis de côté quand je reprends le match d'un autre
+  const save = () => { try { localStorage.setItem('cage-options', JSON.stringify(ownOpt ? { ...opt, ...ownOpt } : opt)); } catch (e) { /* stockage indisponible */ } };
 
   opt.look = Kit.cleanLook(opt.look || { sk: 0, hs: 4, hc: 4, ac: 0, bt: 3, ce: 0, nb: 10 });
 
@@ -33,7 +34,7 @@
   // o : humains (équipe de chacun), noms, couleurs, « mine », les joueurs de cet écran, et « hands », ceux tenus par cet ordinateur (les autres jouent au téléphone)
   function newMatch(o) {
     clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, 3); emos = {}; kit = Teams.dress(o.kits); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
-    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined, entry: o.mode !== 'demo' && o.drill === undefined }); for (const g of Net.guests) g.hit = 0;
+    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined, entry: o.mode !== 'demo' && o.drill === undefined }); m.all = m.ctrl.slice(); for (const g of Net.guests) g.hit = 0;
     drill = o.drill === undefined ? null : Drills.create(m, o.drill); body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match';
     // Le personnage de chaque humain prend la place d'un joueur ; seul dans son équipe, tous fêtent les buts à sa façon
     looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; l = Kit.cleanLook(l); if (c.fixed || o.drill !== undefined) { looks[c.star] = l; m.players[c.star].num = l.nb; m.players[c.star].own = true; } for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
@@ -196,10 +197,10 @@
     document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screenLock()).catch(() => {});
   };
   const screenLock = () => { const o = window.screen.orientation; if (o && o.lock) o.lock('landscape').catch(() => {}); };
-  const toMenu = () => { if (mode !== 'demo') homeSel = 'play'; cup = null; stage2 = 'lobby'; locals = []; lastInn = null; Net.leave(); veil(); hashTo(''); held = null; body.classList.remove('guest', 'couch', 'scan'); demo(); show('menu'); };
+  const toMenu = () => { if (mode !== 'demo') homeSel = 'play'; Net.leave(); cup = null; stage2 = 'lobby'; locals = []; lastInn = null; will = regroup = null; if (ownOpt) { Object.assign(opt, ownOpt); ownOpt = null; sync(); } veil(); hashTo(''); held = null; body.classList.remove('guest', 'couch', 'scan'); demo(); show('menu'); };
   // Quitter un match joué à plusieurs ici ramène au réglage : personne n'a à se reconnecter
   const leaveCup = f => cup && cup.step < 3 ? ask('Quitter le tournoi ?', 'Les résultats seront perdus.', f) : f();
-  const leaveLobby = () => Net.role === 'guest' ? ask('Quitter le salon ?', 'Il te faudra le code pour revenir.', toMenu) : ask('Fermer le salon ?', Net.guests.length ? 'Tes invités seront déconnectés.' : 'Son code ne marchera plus.', toMenu);
+  const leaveLobby = () => Net.role === 'guest' ? ask('Quitter le salon ?', 'Il te faudra le code pour revenir.', toMenu) : ask('Fermer le salon ?', Net.guests.some(g => !g.pad) ? 'Tes amis continuent sans toi : l’un d’eux prend le relais.' : Net.guests.length ? 'Tes invités seront déconnectés.' : 'Son code ne marchera plus.', toMenu);
   // Après un match : retour au salon ou au réglage s'il y en a un, sinon au menu
   const leaveEnd = () => { if (cup) leaveCup(quit); else if (!$('toLobby').hidden) $('toLobby').click(); else if (Net.role === 'guest') leaveLobby(); else toMenu(); };
   const quit = () => party() && persons().length > 1 ? backToSetup() : toMenu();
@@ -311,7 +312,7 @@
   // Identifiant de cet onglet : l'hôte lui rend sa place après une coupure ou un rechargement
   const seatId = (() => { const make = () => [...crypto.getRandomValues(new Uint8Array(12))].map(v => v.toString(16).padStart(2, '0')).join(''); try { let id = sessionStorage.getItem('cage-place'); if (!id) sessionStorage.setItem('cage-place', id = make()); return id; } catch (e) { return make(); } })();
   // Le code du match reste dans l'adresse tant qu'on y est : recharger la page y ramène
-  const hashTo = c => { try { if (location.hash.slice(1) !== c) history.replaceState(null, '', location.pathname + location.search + (c ? '#' + c : '')); } catch (e) { /* fichier local */ } };
+  const hashTo = c => { try { if (location.hash.slice(1) !== c) history.replaceState(null, '', location.pathname + location.search + (c ? '#' + c : '')); sessionStorage.setItem('cage-salle', c); } catch (e) { /* fichier local */ } };
   // Message par-dessus tous les écrans : liaison coupée, ou match arrêté pour attendre quelqu'un
   const veil = (t = '', s = '') => { const v = $('veil'); v.hidden = !t; if (v.children[0].textContent !== t) v.children[0].textContent = t; if (v.children[1].textContent !== s) v.children[1].textContent = s; };
   $('create').onclick = () => {
@@ -319,8 +320,10 @@
   };
   function openRoom(plays, fail) {
     me0.team = 0; me0.won = 0; me0.on = plays; stage2 = 'lobby'; if (plays) locals = []; playing = false; rivalKit = pickRival(); cupKits = draw4();
-    Net.host({
-      open() { busy(false); body.classList.remove('guest'); drawQR(); $('launch').disabled = false; if (screen === 'online') { show('lobby'); say(''); } partySay(''); lobby(); },
+    Net.host(hostSide(fail));
+  }
+  const hostSide = fail => ({
+      open() { if (!couchRoom()) hashTo(Net.code); busy(false); body.classList.remove('guest'); drawQR(); $('launch').disabled = false; if (screen === 'online') { show('lobby'); say(''); } partySay(''); lobby(); },
       joined(g) { g.team = -1; if (g.pad) { if (!g.look) g.look = randomLook(); if (g.name === 'Joueur') g.name = 'Joueur ' + (Net.guests.indexOf(g) + 1 + (couchRoom() ? locals.length : 0)); } Audio2.play({ k: 'ok' }); lobby(); tellPads(); live(g); },
       left(g) {
         const couch = g.pad && Net.guests.every(q => q.pad), on = g.slot >= 0 && m.ctrl[g.slot] && mode === 'host'; g.hold = { m, c: on ? m.ctrl[g.slot] : null, p: cup && cup.people.find(p => p.g === g), team: g.team, at: performance.now() };
@@ -339,9 +342,66 @@
         Audio2.play({ k: 'ok' }); if (!empty()) held = null; gateKey = '-'; lobby(); tellPads(); live(g);
       },
       nav(g, k) { body.classList.add('pad'); if (screen === 'sides') sideKey(k, g); else navigate(k, g); }, side(g, d) { if (stage2 === 'sides') shift(g, d); },
-      ok(g, v) { setOk(g, v); }, swap(g) { if (!playing && !opt.solo) { trade(g); lobby(); } }, emote(g, e) { emote(g.slot, e); }, pings() { pings = [0, ...Net.guests.map(g => g.ping)]; drawPings(); }, fail
-    });
+      ok(g, v) { setOk(g, v); }, swap(g) { if (!playing && !opt.solo) { trade(g); lobby(); } }, emote(g, e) { emote(g.slot, e); }, pings() { pings = [0, ...Net.guests.map(g => g.ping)]; drawPings(); }, fail,
+      will: makeWill, deposed(code, at) { cup = null; held = regroup = null; stage2 = 'lobby'; enter(code, { back: true, at }); banner('', 'Le match a continué sans toi, tu y retournes', 3); }
+  });
+  /* ---------- relève de l'hôte ---------- */
+  // will : ce qu'il faut pour reprendre le match, envoyé chaque seconde par l'hôte s'il a changé. rank : l'ordre de relève, ordinateurs d'abord
+  const LEGACY = ['n', 'min', 'vs', 'place', 'mini', 'cup', 'solo', 'fill', 'team', 'rival'];
+  let will = null, willKey = '', willT = 0, regroup = null;
+  function makeWill(quit) {
+    const on = mode === 'host' && playing, seats = Net.seats, d = owner(), first = on && lastInn ? lastInn.findIndex(p => !p.g) : -1;
+    const row = (id, name, look, team, won, slot) => ({ id, name, look, team, won: won | 0, slot });
+    return {
+      k: 'h', gen: Net.gen, goId, over: mode === 'host' && m.counted ? goId : 0, opt: Object.fromEntries(LEGACY.map(k => [k, opt[k]])), rk: rivalKit, ck: cupKits, stage: stage2, playing, clock: on ? Math.round(m.clock) : 0, stats: on ? m.stats : null,
+      rank: Net.guests.filter(g => !g.pad && g.id).sort((a, b) => a.lite - b.lite).map(g => g.id),
+      ppl: [...(quit ? [] : [row(seatId, Net.cleanName(opt.name), opt.look, opt.solo ? (d ? d.team : -1) : me0.on ? me0.team : -1, me0.won, first)]), ...seats.map(g => row(g.id, g.name, g.look, g.team, g.won, on ? g.slot : -1))],
+      cup: cup && { kits: cup.kits, res: cup.res, step: cup.step, n: cup.n, ppl: [...cup.people, ...seats.filter(g => g.hold && g.hold.p && !Net.guests.includes(g)).map(g => g.hold.p)].filter(p => p.g ? p.g.id : !quit).map(p => ({ id: p.g ? p.g.id : seatId, team: p.team })) }
+    };
   }
+  function sendWill() {
+    const now = performance.now(); if (now - willT < 1000) return; willT = now; if (!Net.guests.some(g => !g.pad)) { willKey = ''; return; }
+    const w = makeWill(), key = JSON.stringify(w); if (key !== willKey) { willKey = key; Net.all(w); }
+  }
+  // Cet écran devient l'hôte : il remet en place le salon, les places et le match qu'il avait sous les yeux
+  function crown(seat) {
+    const w = will, at = performance.now(), int = (v, a, b) => clamp(v | 0, a, b), num = v => +v || 0; will = null; willKey = ''; cutOff = back2 = still = false; veil(); body.classList.remove('guest'); if (replay) stopReplay();
+    if (!ownOpt) ownOpt = Object.fromEntries(LEGACY.map(k => [k, opt[k]]));
+    const o = w.opt; Object.assign(opt, { n: int(o.n, 3, 5), min: num(o.min) || 3, vs: int(o.vs, 0, 2), place: int(o.place, 0, 3), mini: int(o.mini, 0, 1), cup: int(o.cup, 0, 1), solo: int(o.solo, 0, 1), fill: int(o.fill, 0, 1), team: TEAMS[o.team] ? o.team : 0, rival: TEAMS[o.rival] ? o.rival : -1 }); sync();
+    rivalKit = TEAMS[w.rk] ? w.rk : pickRival(); cupKits = Array.isArray(w.ck) && w.ck.length === 4 ? w.ck.map(i => TEAMS[i] ? i : 0) : draw4(); stage2 = w.stage === 'sides' ? 'sides' : 'lobby'; goId = w.goId | 0; oks.clear(); startAt = 0; gate = null; gateKey = '-'; gateN += 1000; heldN += 1000; held = null; heldKey = ''; evq = []; party0();
+    const live = mode === 'guest' && !!lastS && !!lastGo && lastGo.id === goId, me = w.ppl.find(p => p.id === seatId) || {}, by = {};
+    me0.on = true; me0.team = int(me.team ?? -1, -1, 3); me0.won = int(me.won, 0, 999);
+    locals = []; padsOn = ''; devices(); const dev = Input.used === 'pad' && locals[1] || locals[0]; if (opt.solo) { dev.team = me0.team; dev.at = ++order; }
+    for (const p of w.ppl.slice(0, 12)) if (p.id !== seatId) by[p.id] = seat({ id: String(p.id).slice(0, 40), name: Net.cleanName(p.name), look: Kit.cleanLook(p.look), team: int(p.team, -1, 3), won: int(p.won, 0, 999), slot: live ? int(p.slot, -1, 9) : -1 });
+    const who = (id, team, i) => id === seatId ? { team, name: Net.cleanName(opt.name), look: opt.look, g: null, ...(opt.solo ? { dev: dev.dev } : {}) } : by[id] ? { team, name: by[id].name, look: by[id].look, g: by[id] } : null;
+    cup = w.cup ? { kits: w.cup.kits.map(i => TEAMS[i] ? i : 0), res: w.cup.res.map(q => q && [int(q[0], 0, 99), int(q[1], 0, 99)]), step: int(w.cup.step, 0, 3), n: int(w.cup.n, 3, 5), people: [] } : null;
+    const inCup = {}; if (cup) for (const p of w.cup.ppl) { const q = who(p.id, int(p.team, 0, 3)); if (!q) continue; if (q.g) inCup[p.id] = q; else cup.people.push(q); }
+    for (const id in by) { const g = by[id]; g.hold = { m, c: live && g.slot >= 0 ? m.all[g.slot] || null : null, p: inCup[id], team: g.team, at }; }
+    if (live) {
+      const slot = i => w.ppl.find(p => p.slot === i), mine0 = m.all.findIndex((c, i) => slot(i) && slot(i).id === seatId);
+      lastInn = lastGo.humans.map((t, i) => { const p = slot(i); return p ? who(p.id, t ? 1 : 0) : null; }).filter(Boolean); lastSolo = !!lastGo.own;
+      mode = 'host'; m.counted = w.over === goId; const on = m.phase !== 'over', S = Array.isArray(w.stats) && w.stats.map(q => ({ shots: num(q.shots), on: num(q.on), pass: num(q.pass), ok: num(q.ok), poss: num(q.poss), tackles: num(q.tackles) }));
+      if (on) {
+        m.ctrl = m.all.map((c, i) => i === mine0 ? c : null); mine = hands = mine0 >= 0 ? [mine0] : []; devs = []; wait = hands.map(() => null); const v = buf[buf.length - 1], u = buf[buf.length - 2];
+        if (v) { Sim.adopt(m, v, u, { level: opt.vs, stats: S || undefined, clock: num(w.clock), humans: lastGo.humans }); }
+        ring = []; acc = 0; stop = 0; regroup = { at, until: at + 9000, ids: w.rank.filter(id => by[id]).map(id => by[id]) };
+      } else m.phase = 'over';
+      prev = cur = on ? Sim.view(m) : cur; snapN = (lastS.n | 0) + 1000; snapN += snapN % 2;
+    } else if (mode === 'guest') demo();
+    if (live && screen === 'end') settle();
+    playing = cup ? cup.step < 3 : live && m.phase !== 'over'; you0 = 0; hashTo(Net.code); drawQR(); $('launch').disabled = false; busy(false);
+    if (cup) lastCup = cupView();
+    if (screen === 'cup' && cup) showCup(lastCup); else if (screen === 'end' && live) { endButtons(); show('end'); } else if (['online', 'lobby', 'sides', 'end', 'cup'].includes(screen) || !live) { if (!live && ['play', 'pause'].includes(screen) || ['online', 'end', 'cup'].includes(screen)) show('lobby'); else show(stage2 === 'sides' ? 'sides' : screen === 'sides' ? 'lobby' : screen); }
+    lobby(); regate(); if (screen === 'lobby') say('L’hôte est parti, tu prends le relais. Le code reste le même.');
+    return hostSide(failed);
+  }
+  const party0 = () => body.classList.remove('couch', 'scan');
+  // Fin du regroupement : ceux qui manquent sont remplacés, ou attendus si leur équipe est vide
+  function regrouped() {
+    const gone = regroup.ids; regroup = null; if (m.solo) m.all.forEach((c, i) => { if (!m.ctrl[i]) Sim.bench(m, c.star, true); });
+    if (empty()) { const g = Net.seats.find(q => q.hold && q.hold.c && !Net.guests.includes(q) && !m.ctrl.some(c => c && c.t === q.hold.c.t)); if (g) held = { g, until: performance.now() + WAIT }; else forfeit(); }
+  }
+
   /* ---------- coupures et arrivées en cours de match ---------- */
   // lastGo : le match en cours, à renvoyer à qui arrive ou revient. held : match arrêté en attendant le retour d'un joueur
   const WAIT = 20000; let lastGo = null, held = null, goId = 0, back2 = false, cutOff = false, heldKey = '';
@@ -350,20 +410,35 @@
   // Celui qui revient retrouve son joueur ; celui qui arrive regarde en attendant le prochain
   function live(g) {
     if (g.pad || !playing) return;
+    if (heldKey) heldKey = '?'; // le message d'attente repart, pour lui aussi
     if (mode === 'host' && lastGo && ['play', 'pause', 'help'].includes(screen)) Net.to(g, { ...lastGo, you: g.slot }); else if (screen === 'cup' && lastCup) Net.to(g, lastCup);
   }
   // Vrai tant que le match attend quelqu'un
   function holding() {
+    if (regroup) { const now = performance.now(); if (now > regroup.until || (now - regroup.at > 2500 && regroup.ids.every(g => Net.guests.includes(g)))) regrouped(); }
     if (held && (!empty() || mode !== 'host')) held = null; if (held && performance.now() > held.until) forfeit();
-    const sec = held ? Math.ceil((held.until - performance.now()) / 1000) : 0, key = held ? held.g.name + sec : ''; if (key !== heldKey) { heldKey = key; const w = { k: 'w', n: ++heldN, name: held ? held.g.name : '', sec }; Net.all(w); waitFor(w); }
-    return !!held;
+    const sec = held ? Math.ceil((held.until - performance.now()) / 1000) : 0, key = regroup ? 're' : held ? held.g.name + sec : ''; if (key !== heldKey) { heldKey = key; const w = { k: 'w', n: ++heldN, name: regroup ? Net.cleanName(opt.name) : held ? held.g.name : '', sec, re: regroup ? 1 : 0 }; Net.all(w); waitFor(w); }
+    return !!held || !!regroup;
   }
   let heldN = 0;
-  const waitFor = d => { if (d.name) veil(`On attend ${d.name}`, `Sa connexion a coupé. Sans son retour, le match s’arrête dans ${d.sec} s.`); else veil(); };
+  const waitFor = d => { if (d.re) veil('On reprend', mode === 'host' ? 'L’hôte est parti, tu prends le relais.' : `L’hôte est parti, ${d.name} prend le relais.`); else if (d.name) veil(`On attend ${d.name}`, `Sa connexion a coupé. Sans son retour, le match s’arrête dans ${d.sec} s.`); else veil(); };
   $('join').onclick = () => {
     const code = $('code').value.toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 5) { say('Le code fait 5 lettres.'); $('code').focus(); return; }
-    const name = myName(); wide(); busy(true); say('Connexion au match…'); you0 = lag = gateN = 0; gate = null; pings = []; goId = heldN = 0; back2 = still = false; Net.join(code, name, opt.look, { data: receive, away(v) { back2 = true; cutOff = v; sent = []; if (v) veil('Connexion perdue', 'On te remet dans le match…'); else { still = false; veil(); hashTo(code); } }, ping(p, all) { lag = p; pings = [0, ...all]; if (you0 > 0) pings[you0] = p; drawPings(); }, fail: failed }, { id: seatId, retry: true });
+    let was = ''; try { was = sessionStorage.getItem('cage-salle'); } catch (e) { /* stockage indisponible */ }
+    wide(); say('Connexion au match…'); enter(code, { back: was === code });
   };
+  function enter(code, more) {
+    const name = myName(); busy(true); you0 = lag = gateN = 0; gate = null; pings = []; goId = heldN = 0; back2 = !!more.at; still = false; will = null;
+    Net.join(code, name, opt.look, {
+      data: receive, heir: () => will && { gen: will.gen | 0, rank: will.rank.includes(seatId) ? will.rank.indexOf(seatId) : will.rank.length + 1 }, crown,
+      away(v, gone) {
+        cutOff = v; sent = []; if (!v) { still = false; veil(); hashTo(code); return; }
+        if (will) { back2 = true; if (gone) veil('L’hôte est parti', 'Un autre joueur prend le relais…'); else veil('Connexion perdue', 'On te remet dans le match…'); }
+        else if (mode === 'guest' || screen !== 'online') { back2 = true; veil('Connexion perdue', 'On te remet dans le match…'); }
+      },
+      ping(p, all) { lag = p; pings = [0, ...all]; if (you0 > 0) pings[you0] = p; drawPings(); }, fail: failed
+    }, { id: seatId, lite, retry: true, ...more });
+  }
   // Coller toute l'invitation marche aussi bien que taper les 5 lettres
   const codeIn = t => { const q = /#([a-z]{5})\b/i.exec(t) || /\bcode\s+([a-z]{5})\b/i.exec(t) || /^\s*([a-z]{5})\s*$/i.exec(t); return q ? q[1].toUpperCase() : ''; };
   $('code').addEventListener('paste', e => { const c = codeIn((e.clipboardData && e.clipboardData.getData('text')) || ''); if (c) { e.preventDefault(); $('code').value = c; $('join').focus(); } });
@@ -652,7 +727,7 @@
     stage2 = 'lobby'; lastInn = inn; lastN = persons().length; lastSolo = each;
     if (Net.role === 'host') {
       playing = true; for (const g of Net.guests) g.slot = -1; inn.forEach((p, i) => { if (p.g) { p.g.slot = i; p.g.taps = {}; p.g.skill = null; } });
-      lobby(); lastGo = { k: 'go', ...o, id: ++goId }; held = null; for (const g of Net.guests) if (!g.pad) Net.to(g, { ...lastGo, you: g.slot });
+      lobby(); lastGo = { k: 'go', ...o, id: ++goId }; held = null; willT = 0; for (const g of Net.guests) if (!g.pad) Net.to(g, { ...lastGo, you: g.slot });
     }
     newMatch({ ...o, mode: Net.role === 'host' ? 'host' : 'local', level: opt.vs, mine: slots(p => !p.g || p.g.pad), hands: slots(p => !p.g), devs: inn.filter(p => !p.g && p.dev).map(p => p.dev) }); snapN = 0; show('play');
   }
@@ -679,10 +754,10 @@
     while (q.phase !== 'over' && q.clock < 600) { Sim.step(q); q.ev.length = 0; if (q.phase === 'goal' && q.pt > 0.2) Sim.resume(q); }
     if (q.score[0] === q.score[1]) q.score[Math.random() < 0.5 ? 0 : 1]++; return q.score.slice();
   }
+  const cupView = () => { const v = { k: 'cup', kits: cup.kits, step: cup.step, res: cup.res, pairs: [0, 1, 2].map(pair), who: [0, 1, 2, 3].map(t => cup.people.filter(p => p.team === t).map(p => p.name)), n: cup.n }; if (cup.step === 3) { const [a, b] = cup.res[2]; v.win = v.pairs[2][a > b ? 0 : 1]; } return v; };
   function cupNext() {
     while (cup.step < 3 && !cup.people.some(p => pair(cup.step).includes(p.team))) cup.res[cup.step++] = simulate();
-    const v = { k: 'cup', kits: cup.kits, step: cup.step, res: cup.res, pairs: [0, 1, 2].map(pair), who: [0, 1, 2, 3].map(t => cup.people.filter(p => p.team === t).map(p => p.name)), n: cup.n };
-    if (cup.step === 3) { const [a, b] = cup.res[2]; v.win = v.pairs[2][a > b ? 0 : 1]; }
+    const v = cupView();
     lastCup = v; if (Net.role === 'host') { Net.all(v); if (cup.step === 3) { playing = false; lobby(); } } showCup(v);
   }
   let lastCup = null;
@@ -729,18 +804,20 @@
   function receive(d) {
     if (d.k === 'l' && Array.isArray(d.list)) {
       room = { ...d, wins: (Array.isArray(d.wins) ? d.wins : []).slice(0, 12).map(q => [Net.cleanName(q[0]), clamp(q[1] | 0, 0, 999)]), list: d.list.slice(0, 20).map(p => ({ name: Net.cleanName(p.name), team: clamp(p.team | 0, -1, 3), off: !!p.off, pad: !!p.pad, key: String(p.key), sub: String(p.sub || '').slice(0, 14) })) }; busy(false); hashTo(Net.code); body.classList.add('guest'); you0 = d.you | 0; drawSeries();
-      if (back2 && !d.playing && mode === 'guest' && screen !== 'end') { demo(); show('lobby'); } if (!cutOff) back2 = false; // le match a fini sans nous
+      if (back2 && !d.playing && (mode === 'guest' || mode === 'host') && screen !== 'end') { demo(); show('lobby'); } if (!cutOff) back2 = false; // le match a fini sans nous
       if (d.stage === 'sides') { if (['online', 'lobby', 'end'].includes(screen)) { was = {}; if (mode !== 'demo') demo(); sideSay(''); show('sides'); } drawSides(); return; }
       if (screen === 'online' || screen === 'sides') { show('lobby'); say(''); } drawLobby(d.you);
     } else if (d.k === 'go') {
       const hum = d.humans.slice(0, 10).map(t => t ? 1 : 0); if (d.solo && [0, 1].some(t => { const n = hum.filter(h => h === t).length; return n < 1 || n > 5; })) return;
+      { const { you, ...rest } = d; lastGo = { ...rest, humans: hum }; }
       const same = mode === 'guest' && d.id === goId && (mine.length ? mine[0] : -1) === d.you && m.phase !== 'over'; goId = d.id | 0; // retour dans le match qu'on avait à l'écran : rien à refaire
       buf = []; sent = []; skew = null; needs = []; off = { x: 0, z: 0 }; gacc = 0; if (same) return; lastS = null;
       gate = null; drawGate();
       newMatch({ mode: 'guest', n: clamp(d.n | 0, 3, 5), minutes: +d.minutes || 3, level: 1, humans: hum, names: d.names.map(Net.cleanName), looks: Array.isArray(d.looks) ? d.looks.slice(0, 10) : [], place: d.place, mini: d.mini, solo: !!d.solo, own: !!d.own, kits: d.kits.map(i => TEAMS[i] ? i : 0), mine: d.you >= 0 ? [d.you] : [] });
       if (['lobby', 'end', 'online', 'cup', 'sides'].includes(screen)) show('play'); if (d.you < 0) banner('', 'Tu regardes ce match', 3);
+    } else if (d.k === 'h') { if (d.opt && Array.isArray(d.rank) && Array.isArray(d.ppl)) will = d;
     } else if (d.k === 'w') {
-      if (d.n > heldN) { heldN = d.n; still = !!d.name; waitFor({ name: d.name && Net.cleanName(d.name), sec: clamp(d.sec | 0, 0, 60) }); }
+      if (d.n > heldN) { heldN = d.n; still = !!d.name; waitFor({ re: !!d.re, name: d.name && Net.cleanName(d.name), sec: clamp(d.sec | 0, 0, 60) }); }
     } else if (d.k === 'g') {
       if (!(d.n > gateN)) return; gateN = d.n; // messages dans le désordre : seul le plus récent compte
       gate = Array.isArray(d.list) ? { you: d.you | 0, sec: clamp(d.sec | 0, 0, 5), list: d.list.slice(0, 10).map(p => ({ name: Net.cleanName(p.name), c: /^#[0-9a-f]{3,6}$/i.test(p.c) ? p.c : '#fff', ok: !!p.ok })) } : null; drawGate();
@@ -977,16 +1054,25 @@
     const h = m.phase === 'entry' || (m.phase === 'goal' && m.party && m.pt > 1.6 && m.ctrl.some(c => c && c.t === m.goalTeam && v.p[c.pid] && v.p[c.pid].a === 'cele')), b = Math.floor(time / 0.42);
     if (h && b !== beat) Audio2.play({ k: 'beat', up: b % 2 }); beat = b;
   }
+  // Résultat du match, compté une seule fois même si l'hôte change entre-temps
+  function settle() {
+    if (m.counted) return; m.counted = true; const [a, b] = m.score, w = a > b ? 0 : 1; if (cup) cup.res[cup.step++] = m.score.slice();
+    if (Net.role === 'host' && !party() && a !== b) for (const p of lastInn || []) if (p.team === w) { const d = !p.g && opt.solo && p.dev && locals.find(q => q.dev[0] === p.dev[0]), q = p.g || (d && d !== owner() ? d : me0); q.won = (q.won || 0) + 1; }
+  }
+  function endButtons() {
+    const guest = Net.role === 'guest';
+    $('again').hidden = guest; $('resides').hidden = guest || !!cup || !(m.own || (party() && persons().length > 2)); $('toLobby').hidden = guest || !!cup; $('toLobby').textContent = party() ? 'Régler le match' : 'Retour au salon'; $('endWait').textContent = guest ? 'L’hôte lance la suite.' : ''; $('toMenu').textContent = Net.role && !party() ? 'Quitter' : 'Retour au menu';
+  }
   function ending(of) {
     if (of !== m || mode === 'demo' || screen === 'cup') return;
-    if (cup) cup.res[cup.step++] = m.score.slice();
+    settle();
     const [a, b] = m.score, S = m.stats, tot = S[0].poss + S[1].poss || 1, pc = i => Math.round(S[i].poss / tot * 100) + ' %', ps = i => S[i].pass ? Math.round(S[i].ok / S[i].pass * 100) + ' %' : '0 %';
-    const w = a > b ? 0 : 1, me = m.ctrl[mine[0]], guest = Net.role === 'guest';
+    // Égalité : l'autre équipe est partie, celle qui reste gagne
+    const w = a === b ? (m.ctrl.some(c => c && c.t === 0) ? 0 : 1) : a > b ? 0 : 1, me = m.ctrl[mine[0]], guest = Net.role === 'guest';
     $('endTitle').textContent = mine.length !== 1 || !me ? `Victoire ${kit[w].n}` : me.t === w ? 'Gagné !' : 'Perdu';
     $('endScore').textContent = `${kit[0].n} ${a}, ${kit[1].n} ${b}`;
     $('stats').innerHTML = [['Tirs', S[0].shots, S[1].shots], ['Tirs cadrés', S[0].on, S[1].on], ['Possession', pc(0), pc(1)], ['Passes réussies', ps(0), ps(1)], ['Ballons récupérés', S[0].tackles, S[1].tackles]].map(r => `<b>${r[1]}</b><span>${r[0]}</span><b>${r[2]}</b>`).join('');
-    $('again').hidden = guest; $('resides').hidden = guest || !!cup || !(m.own || (party() && persons().length > 2)); $('toLobby').hidden = guest || !!cup; $('toLobby').textContent = party() ? 'Régler le match' : 'Retour au salon'; $('endWait').textContent = guest ? 'L’hôte lance la suite.' : ''; $('toMenu').textContent = Net.role && !party() ? 'Quitter' : 'Retour au menu';
-    if (Net.role === 'host' && !party() && a !== b) for (const p of lastInn || []) if (p.team === w) { const d = !p.g && opt.solo && p.dev && locals.find(q => q.dev[0] === p.dev[0]), q = p.g || (d && d !== owner() ? d : me0); q.won = (q.won || 0) + 1; }
+    endButtons();
     playing = !!cup && Net.role === 'host'; if (Net.role === 'host') lobby(); oks.clear(); show('end'); regate();
   }
   $('toLobby').onclick = () => { if (party()) return backToSetup(); cup = null; playing = false; demo(); show('lobby'); lobby(); };
@@ -1152,7 +1238,7 @@
     if (heldKey && mode !== 'host') { heldKey = ''; veil(); }
     if (screen === 'sides' && Net.role !== 'guest' && devices()) lobby();
     for (const [k, who] of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
-    if (Net.role !== 'guest') tellGate(); if (Net.role === 'host') tellPads();
+    if (Net.role !== 'guest') tellGate(); if (Net.role === 'host') { tellPads(); sendWill(); }
     if (screen === 'menu') { const n = Input.pads().length, d = !n && Touch.on ? 'Au doigt : stick à gauche, boutons à droite.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
     hints(); if (screen === 'help') drawCmds();
     if (screen === 'perso') { time += dt; if (dirty || !stage || stage.cup) { dirty = false; makeStage([{ team: 0, kit: TEAMS[opt.team], i: 0, gk: false, num: opt.look.nb, look: opt.look }]); } stage.a[0].ce = opt.look.ce + 1; drawStage(dt); return; }

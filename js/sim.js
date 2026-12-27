@@ -1471,6 +1471,20 @@ const Sim = (() => {
     else kickoff(m, 1 - m.goalTeam);
   }
 
+  // Un invité reprend le match de l'hôte parti : tout ce que l'image montrait devient l'état du jeu.
+  // v et u : les deux dernières photos reçues, w leur heure ; level, stats et clock viennent de l'ancien hôte
+  function adopt(m, v, u, { level = 1, stats, clock = 10, humans = [] }) {
+    const b = m.ball, own = b.owner; m.open = true; m.clock = clock; if (stats) m.stats = stats; m.lv = [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level] || LEVELS[1]);
+    for (const c of m.ctrl) if (c) Object.assign(c, { charge: null, buf: null, prev: {}, dead: {}, press: false });
+    if (m.phase === 'entry') { skip(m); return; }
+    const dt = u && v.w > u.w ? Math.max(0.02, (v.w - u.w) / 1000) : 0, sp = (a, c) => dt ? clamp((a - c) / dt, -30, 30) : 0;
+    v.p.forEach((q, i) => { const p = m.players[i]; Object.assign(p, { x: q.x, y: 0, z: q.z, h: q.h, ph: q.ph, vx: Math.cos(q.h) * q.v, vz: Math.sin(q.h) * q.v, wx: 0, wz: 0, act: null, noBall: 0 }); });
+    v.s.forEach((q, i) => { if (m.crew[i]) Object.assign(m.crew[i], { x: q.x, z: q.z, h: q.h }); }); if (m.ref && v.r) Object.assign(m.ref, { x: v.r.x, z: v.r.z, h: v.r.h });
+    if (m.phase === 'goal') { resume(m); return; } if (m.phase === 'kickoff') { kickoff(m, own ? own.team : 0); return; }
+    Object.assign(b, { x: v.b.x, y: Math.max(R, v.b.y), z: v.b.z, target: null, shot: null, curve: null, net: false, hold: 0, owner: own, last: own, vx: 0, vy: 0, vz: 0 });
+    if (!own && u) Object.assign(b, { vx: sp(v.b.x, u.b.x), vy: sp(v.b.y, u.b.y), vz: sp(v.b.z, u.b.z) });
+  }
+
   // Photo de l'instant, seule chose que lit le rendu (et le ralenti)
   function view(m) {
     const b = m.ball;
@@ -1492,6 +1506,6 @@ const Sim = (() => {
     q.wx = inp.mx * v; q.wz = inp.mz * v; drive(q, dt, q.ball ? 0.93 : 1); q.x += q.vx * dt; q.z += q.vz * dt;
   }
 
-  return { SHAPES, DT, R, CHARGE, RED, NET, SIZES, glide, create, bench, stage, skip, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
+  return { SHAPES, DT, R, CHARGE, RED, NET, SIZES, glide, create, adopt, bench, stage, skip, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
