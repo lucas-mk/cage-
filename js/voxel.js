@@ -96,7 +96,7 @@ const Voxel = (() => {
     const soil = mesh(new T.PlaneGeometry(260, 200), new T.MeshLambertMaterial({ color: W.soil }), 0, place === 1 ? -22 : -0.05, 0, false, true); soil.rotation.x = -PI / 2; root.add(soil);
     // Couloir autour du terrain, fermé par un muret bas
     const OUT = Sim.OUT, lane = mesh(new T.PlaneGeometry(m.L + 2 * OUT, m.W + 2 * OUT), new T.MeshLambertMaterial({ color: [night ? '#a8694f' : '#c9805a', '#6d6590', '#e6c98a', '#959ab0'][place] }), 0, -0.02, 0, false, true); lane.rotation.x = -PI / 2; root.add(lane);
-    const rim = []; for (let x = -hx - OUT - 0.25; x <= hx + OUT + 0.3; x += 0.5) { if (Math.abs(x) > 2.7) rim.push([x, 0.3, -hz - OUT - 0.25, '#e9edf2']); rim.push([x, 0.02, hz + OUT + 0.25, '#e9edf2']); } for (let z = -hz - OUT + 0.25; z < hz + OUT; z += 0.5) for (const s of [-1, 1]) rim.push([s * (hx + OUT + 0.25), 0.3, z, '#e9edf2']);
+    const rim = []; for (let x = -hx - OUT - 0.25; x <= hx + OUT + 0.3; x += 0.5) { if (Math.abs(x) > (m.law ? 6.6 : 2.7)) rim.push([x, 0.3, -hz - OUT - 0.25, '#e9edf2']); rim.push([x, 0.02, hz + OUT + 0.25, '#e9edf2']); } for (let z = -hz - OUT + 0.25; z < hz + OUT; z += 0.5) for (const s of [-1, 1]) rim.push([s * (hx + OUT + 0.25), 0.3, z, '#e9edf2']);
     cubes(rim, [0.5, 0.6, 0.5]);
     // Clôture de briques colorées, par panneaux destructibles : le cinquième champ relie chaque brique à son panneau
     const wall = [], BR = ['#ff6257', '#ffd046', '#3fb0ff', '#ffffff'], put = (x, z, h, k, id) => { for (let j = 0; j < h; j++) wall.push(Object.assign([x, 0.25 + j * 0.5, z, h > 1 && j === h - 1 ? '#ffffff' : BR[(k >> 2) % 4]], { id })); };
@@ -179,6 +179,22 @@ const Voxel = (() => {
     // Tunnel des joueurs au milieu de la tribune du fond, un montant aux couleurs de chaque équipe
     const free = q => q[2] > -hz - OUT - 5.6 && q[2] < -hz - OUT && Math.abs(q[0]) < 3; for (const l of [st, seats]) l.splice(0, l.length, ...l.filter(q => !free(q)));
     { const v = new Vox().fill(-5, 0, 0, 10, 7, 10, (x, y, z) => { const a = x < 5 ? 0 : 1, inn = x > 1 && x < 8 && y < 5; if (inn) return z ? null : '#0d1120'; if (z < 9) return (x > 0 && x < 9 && y < 6) ? '#1b2136' : '#aeb9c7'; return y === 6 ? '#ffffff' : kit ? (y + x) % 2 ? kit[a].c : kit[a].s : '#3fb0ff'; }); root.add(mesh(v.geo(0.5, 0, 0, -hz - OUT - 5, R), V, 0, 0, 0, true, true)); }
+    // Prisons : une cage par équipe de chaque côté du tunnel, à la place des premiers rangs. La grille s'ouvre quand quelqu'un entre ou sort
+    const CX = Sim.CELL, pens = []; // ouvertes sur le dessus et claires au fond, pour qu'on voie le prisonnier
+    if (m.law) {
+      for (const l of [st, seats]) l.splice(0, l.length, ...l.filter(q => !(q[2] > -hz - OUT - 3.2 && q[2] < -hz - OUT && Math.abs(q[0]) < 6.9)));
+      for (const t of [0, 1]) {
+        const s = t ? 1 : -1, K1 = kit ? kit[t].c : BR[t * 2], G = '#4a5268', g = grp(root, s * CX, 0, -hz - OUT);
+        const v = new Vox().fill(-8, 0, -11, 16, 1, 11, '#7d8597').fill(-8, 1, -11, 16, 11, 1, (x, y) => (x + (y >> 1 & 1) * 2) % 4 === 0 || y % 2 === 0 ? '#c9cfdb' : '#e6eaf1').fill(-8, 12, -11, 16, 1, 1, G).fill(-8, 12, -1, 16, 1, 1, G).fill(-8, 12, -10, 1, 1, 9, G).fill(7, 12, -10, 1, 1, 9, G).fill(-8, 13, -1, 16, 2, 1, (x, y) => (x >> 1) % 2 ? K1 : '#ffffff').fill(-6, 1, -10, 12, 2, 2, '#8a5a36');
+        for (const x of [-8, 7]) { v.fill(x, 1, -1, 1, 11, 1, G); for (let z = -9; z < -1; z += 3) v.fill(x, 1, z, 1, 11, 1, G); }
+        g.add(mesh(v.geo(0.22, 0, 0, 0, R, 0.03), V, 0, 0, 0, true, true));
+        // Barreaux fins et sans ombre portée : on voit qui est derrière
+        const grille = (n, lock) => { const w = new Vox(), P = '#dfe5ef'; for (let x = 0; x < n; x += 4) w.fill(x, 2, 0, 1, 22, 1, P); for (const y of [2, 9, 23]) w.fill(0, y, 0, n, 1, 1, P); if (lock) w.fill(0, 7, 0, 3, 4, 2, '#ffd046'); return mesh(w.geo(0.11, 0, 0, -0.055, R, 0.03), V, 0, 0, 0, false); };
+        const fix = grille(13), d = grp(g, 1.54, 0, -0.11), w = grille(15, true); fix.position.set(-1.54, 0, -0.11); w.position.x = -1.65; g.add(fix); d.add(w); pens.push({ d, k: 0 });
+      }
+    }
+    // Grille ouverte tant qu'un joueur passe la porte
+    const jail = (v, dt) => pens.forEach((c, t) => { const on = v.p.some((p, i) => m.players[i].team === t && (p.a === 'cuff' || p.a === 'free') && p.z < -hz - 0.5); c.k += ((on ? 1 : 0) - c.k) * (1 - Math.exp(-dt * 12)); c.d.rotation.y = c.k * 1.9; });
     cubes(st, [1, 0.8, 1]); cubes(st.filter(q => q[1] > 0.5).map(q => [q[0], q[1] / 2 - 0.2, q[2], '#aeb9c7']), [1, 2.4, 1], false);
     const crowd = Crowd.build(root, m, { V: night ? new T.MeshLambertMaterial({ vertexColors: true, color: '#8f9cd0' }) : V, Vox, R, seats, SKIN, HAIR, kit, place, lite, calm, land: (mat, c) => mark(mat, c) });
     const sway = [], blink = [];
@@ -189,7 +205,7 @@ const Voxel = (() => {
         const pw = Math.round(w * 12), t = tex(pw, 12, c => { for (let i = 0; i * 80 < pw; i++) { const k = i % 2; c.fillStyle = k ? (kit ? kit[(i >> 1) % 2].c : '#3fb0ff') : '#16264a'; c.fillRect(i * 80, 0, 80, 12); c.fillStyle = k ? (kit ? kit[(i >> 1) % 2].s : '#fff') : '#ffe9b0'; c.font = 'bold 10px monospace'; c.textBaseline = 'middle'; c.textAlign = 'center'; c.fillText(k && kit ? String(kit[(i >> 1) % 2].n || '').toUpperCase() : word.slice(0, k ? 5 : 14), i * 80 + 40, 6.5, 76); } });
         t.magFilter = T.NearestFilter; const o = mesh(new T.PlaneGeometry(w, 1), new T.MeshBasicMaterial({ map: t, color: night ? '#ffffff' : '#d8d2cc' }), x, 0.55, z, false); o.rotation.y = ry; root.add(o);
       };
-      const half = hx + OUT - 2.9; led(half, -(2.9 + half / 2), zb + 0.06, 0); led(half, 2.9 + half / 2, zb + 0.06, 0); led(m.W + 2 * OUT, -hx - OUT - 0.06 + 0.12, 0, PI / 2); led(m.W + 2 * OUT, hx + OUT - 0.06, 0, -PI / 2);
+      const from = m.law ? 6.7 : 2.9, half = hx + OUT - from; led(half, -(from + half / 2), zb + 0.06, 0); led(half, from + half / 2, zb + 0.06, 0); led(m.W + 2 * OUT, -hx - OUT - 0.06 + 0.12, 0, PI / 2); led(m.W + 2 * OUT, hx + OUT - 0.06, 0, -PI / 2);
       // Mur du fond coiffé d'une guirlande de fanions
       const back = [], pen = [], C2 = kit ? [kit[1].c, kit[1].s, kit[0].c, kit[0].s] : BR; for (let x = -hx - 4; x <= hx + 4; x += 1) { if (Math.abs(x) < 2.8) continue; for (let y = 0; y < 3; y++) back.push([x, 5.0 + y * 0.6, zb - 7.2, y === 2 ? '#f4f0ea' : night ? '#2a3a6c' : '#33508f']); }
       cubes(back, [1, 0.6, 0.6]);
@@ -371,15 +387,23 @@ const Voxel = (() => {
     // Arbitre : maillot rayé noir et blanc, le reste en noir, un sifflet à la bouche quand il siffle
     const referee = () => {
       const r = player(0, { c: '#17171c', s: '#17171c', r: '#ffffff' }, 0, false, '', { sk: 2, hs: 0, hc: 0, ac: 0, bt: 5 });
-      r.pipe = mesh(new Vox().fill(0, 0, 0, 1, 1, 2, '#ffd046').geo(S, -S / 2, 0, 0, R), V, 0, 0.1, 0.26); r.head.add(r.pipe); r.q = [0, 0, 0]; r.at = 0; return r;
+      r.pipe = mesh(new Vox().fill(0, 0, 0, 1, 1, 2, '#ffd046').geo(S, -S / 2, 0, 0, R), V, 0, 0.1, 0.26); r.head.add(r.pipe); r.q = [0, 0, 0]; r.at = 0;
+      r.card = mesh(box(0.3, 0.42, 0.05), new T.MeshLambertMaterial({ color: '#ffd21f', emissive: '#5a4400' }), 0, -0.45, 0); r.arms[1].b.add(r.card); r.card.visible = false; return r;
     };
     const judge = (r, v, time, keep) => {
       r.g.visible = !!v; if (!v) { r.bm.visible = false; return; }
-      pose(r, { ...v, a: v.a === 'boom' || v.a === 'hold' ? v.a : null }, time, keep); const f = 1 - Math.exp(-clamp01(time - r.at) * 14); r.at = time; r.pipe.visible = v.a === 'blow' || v.a === 'end';
-      ['blow', 'point', 'end'].forEach((k, i) => { r.q[i] += ((v.a === k) - r.q[i]) * f; });
+      pose(r, { ...v, a: v.a === 'boom' || v.a === 'hold' ? v.a : null }, time, keep); const f = 1 - Math.exp(-clamp01(time - r.at) * 14); r.at = time; const show = v.a === 'yellow' || v.a === 'red'; r.pipe.visible = v.a === 'blow' || v.a === 'end' || show;
+      r.card.visible = show; if (show) { r.card.material.color.set(v.a === 'red' ? '#ff2a1f' : '#ffd21f'); r.card.material.emissive.set(v.a === 'red' ? '#7a0a05' : '#6a5000'); }
+      ['blow', 'point', 'end'].forEach((k, i) => { r.q[i] += ((v.a === k || (!i && show)) - r.q[i]) * f; });
       const [up, to, end] = r.q, turn = (l, x, z, k) => { l.a.rotation.x += (x - l.a.rotation.x) * k; l.a.rotation.z += (z - l.a.rotation.z) * k; l.b.rotation.x *= 1 - k; };
       turn(r.arms[1], 0, r.arms[1].s * 2.95, up); turn(r.arms[1], -1.5, 0, to); r.arms.forEach(l => turn(l, 0, l.s * 2.6, end));
     };
+    // Arbitre assistant : le même maillot, une casquette jaune et un drapeau, qu'il range pour emmener un joueur
+    const helper = () => {
+      const r = player(1, { c: '#17171c', s: '#17171c', r: '#ffffff' }, 1, false, '', { sk: 1, hs: 0, hc: 2, ac: 1, bt: 1 });
+      r.flag = mesh(new Vox().fill(0, -10, 0, 1, 11, 1, '#e8dcc6').fill(1, -10, 0, 6, 5, 1, (x, y) => (x >> 1) + (y >> 1) & 1 ? '#ff3b30' : '#ffd046').geo(0.09, -0.045, -0.3, -0.045, R), V); r.arms[1].b.add(r.flag); return r;
+    };
+    const assist = (r, v, time, keep) => { r.g.visible = !!v; if (!v) return; pose(r, v, time, keep); r.flag.visible = !v.a; };
     const bv = new Vox(); for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) for (let z = -3; z <= 3; z++) { const d = Math.hypot(x, y, z); if (d < 3.4) { const e = [Math.abs(x), Math.abs(y), Math.abs(z)].sort(); bv.set(x, y, z, (e[2] === 3 && e[0] + e[1] <= 1) || (e[0] === 2 && e[2] === 2) ? '#23232e' : '#ffffff'); } }
     const ball = grp(scene); ball.add(mesh(bv.fine().geo(0.033, -0.033, -0.033, -0.033, R, 0.02), V));
 
@@ -443,7 +467,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, crowd, player, crew, sweeper, referee, judge, title, trophy, confetti, pose, smash, fence, gate, lamp, flame, dust, post: post_, dispose() { rt.dispose(); b1.dispose(); b2.dispose(); m1.dispose(); m2.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; sway.forEach((f, i) => { f.rotation.z = Math.sin(t * 2.1 + i * 1.7) * 0.22; f.rotation.y = Math.sin(t * 1.3 + i) * 0.35; }); for (const [im, l] of blink) { l.forEach((q, i) => { const on = Math.sin(t * 1.7 + i * 2.4) > 0.55 ? 1 : 0; im.setMatrixAt(i, M4.makeScale(0.11 * on, 0.11 * on, 0.11 * on).setPosition(q[0], q[1] + 0.75, q[2] + 0.3)); }); im.instanceMatrix.needsUpdate = true; } wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
+    let last = 0; return { ball, crowd, player, crew, sweeper, referee, judge, helper, assist, jail, title, trophy, confetti, pose, smash, fence, gate, lamp, flame, dust, post: post_, dispose() { rt.dispose(); b1.dispose(); b2.dispose(); m1.dispose(); m2.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; sway.forEach((f, i) => { f.rotation.z = Math.sin(t * 2.1 + i * 1.7) * 0.22; f.rotation.y = Math.sin(t * 1.3 + i) * 0.35; }); for (const [im, l] of blink) { l.forEach((q, i) => { const on = Math.sin(t * 1.7 + i * 2.4) > 0.55 ? 1 : 0; im.setMatrixAt(i, M4.makeScale(0.11 * on, 0.11 * on, 0.11 * on).setPosition(q[0], q[1] + 0.75, q[2] + 0.3)); }); im.instanceMatrix.needsUpdate = true; } wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
   }
   return { build };
 })();
