@@ -124,8 +124,7 @@ const Audio2 = (() => {
     ui: () => { modes(WOOD, 2.4, 0.07, 0.05); tone('triangle', 440, 560, 0.12, 0.05); },
     back: () => { modes(WOOD, 1.9, 0.07, 0.05); tone('triangle', 480, 320, 0.13, 0.07); },
     ok: () => { modes(WOOD, 2.4, 0.08, 0.06); [440, 660, 880].forEach((f, i) => tone('triangle', f, f, 0.17, 0.09, i * 0.055)); },
-    stop: () => whistle(1),
-    card: e => { if (e.c) sigh(0.6, 0.35); },
+    card: e => { whistle(1); if (e.c) sigh(0.6, 0.35); },
     jail: () => { hiss(2400, 0.8, 0.3, 0.05); modes(METAL, 0.62, 0.42, 0.9); tone('sine', 120, 45, 0.6, 0.16); modes(METAL, 1.3, 0.16, 0.25, 0.2); }, // la grille claque, puis le verrou
     free: () => { modes(METAL, 0.9, 0.2, 0.5); [523, 784].forEach((f, i) => tone('triangle', f, f, 0.15, 0.1, 0.08 + i * 0.08)); },
     whistle: () => whistle(1), gold: () => whistle(2), end: () => { whistle(3); roarOr(0.6, 0.9); sample(buf.applause, 0.8, 1.1); },

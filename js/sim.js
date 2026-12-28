@@ -526,67 +526,17 @@ const Sim = (() => {
   }
 
   /* ---------- fautes, cartons et prison (arbitre sévère) ---------- */
-  // Faute : un tacle glissé sur un joueur sans ballon, ou par derrière quand il prend l'homme avant le ballon. Le jeu s'arrête le temps d'une courte scène, puis reprend où il en était.
+  // Faute : un tacle glissé sur un joueur sans ballon, ou par derrière quand il prend l'homme avant le ballon. Le jeu ne s'arrête jamais.
   // L'arbitre ne siffle que ce qu'il voit : devant lui, à moins de SIGHT mètres, et s'il n'a pas éclaté. Premier carton jaune ; au deuxième, prison pendant JAIL secondes de jeu
   const JAIL = 30, SIGHT = 30, CONE = 1.45, LINE = 1.5, CELL = 4.7; // LINE : place de l'assistant derrière la clôture du fond ; CELL : distance de chaque prison au tunnel
   const cell = (m, p) => ({ x: -dirOf(p.team) * CELL + [0, -0.75, 0.75, -0.4][p.jail.n % 4], z: -m.W / 2 - OUT - (p.jail.n > 2 ? 1.5 : 0.75) });
   function foul(m, p, q) {
-    if (!m.law || p.gk || p.jail || m.cut) return; const r = m.ref;
+    if (!m.law || p.gk || p.jail) return; const r = m.ref;
     if (r.act || hyp(p.x - r.x, p.z - r.z) > SIGHT || Math.abs(wrap(Math.atan2(p.z - r.z, p.x - r.x) - r.h)) > CONE) { m.ev.push({ k: 'sly', id: p.id }); return; }
     p.card++; const red = p.card > 1, jail = red && field(m, p.team).length > 1; // une équipe garde toujours au moins un joueur de champ
-    gain(m, q.team, red && !jail ? 1 : 0.25); if (red && !jail) p.card = 1;
-    m.cut = { id: p.id, red, jail, t: 0, s: 0, p: { x: p.x, z: p.z, h: p.h } }; if (jail) arrest(m, p);
+    r.show = { t: 0, red }; gain(m, q.team, red && !jail ? 1 : 0.25); if (red && !jail) p.card = 1;
+    m.ev.push({ k: 'card', id: p.id, c: red ? 1 : 0, j: jail ? 1 : 0 }); if (jail) arrest(m, p);
   }
-  const shown = (m, c) => { c.told = true; m.ref.show = { t: 0, red: c.red }; m.ev.push({ k: 'card', id: c.id, c: c.red ? 1 : 0, j: c.jail ? 1 : 0 }); };
-
-  /* ---------- scène d'un carton ---------- */
-  // Étapes : 0 coup de sifflet, image figée ; 1 le carton ; 2 l'assistant emmène l'exclu ; 3 la prison ; 4 tout le monde est de nouveau en place, un court temps avant la reprise
-  // Pendant la scène, seuls le fautif, l'arbitre et l'assistant bougent. Le ballon, les autres, le chrono et les peines en cours ne bougent pas
-  const ENDS = { card: [0.45, 2.05, 2.05, 2.05, 2.7], jail: [0.45, 1.75, 2.75, 4.4, 5.05] };
-  const place = (o, x, z, h, v = 0, dt = 0) => { Object.assign(o, { x, z, h, y: 0, vx: Math.cos(h) * v, vz: Math.sin(h) * v }); o.ph += v * dt * 2.1; };
-  // Fin de la scène, à son terme ou parce qu'on la passe
-  function settle(m) {
-    const c = m.cut, p = m.players[c.id], r = m.ref; if (c.done) return; c.done = true; c.s = 4; c.t = ENDS[c.jail ? 'jail' : 'card'][3];
-    if (!c.told) shown(m, c); r.show = null; if (c.r) Object.assign(r, c.r, { vx: 0, vz: 0 }); if (c.k) Object.assign(m.cop, c.k, { vx: 0, vz: 0 });
-    if (p.out) return; // parti pendant la scène
-    if (!c.jail) { Object.assign(p, c.p, { y: 0, vx: 0, vz: 0, act: null }); return; }
-    if (p.jail && p.jail.st !== 'cell') { p.jail.st = 'cell'; p.jail.left = JAIL; m.ev.push({ k: 'jail', id: p.id }); }
-    if (p.jail) { const q = cell(m, p); place(p, q.x, q.z, Math.PI / 2); act(p, 'cell', 1e9); }
-  }
-  function scene(m, dt) {
-    const c = m.cut, p = m.players[c.id], r = m.ref, k = m.cop, E = ENDS[c.jail ? 'jail' : 'card'], north = -Math.PI / 2;
-    c.t += dt; if (p.out || (c.jail && !p.jail)) settle(m);
-    if (!c.done && c.t >= E[3]) settle(m);
-    if (!c.done) for (const q of m.players) if (q !== p && !q.out && q.act && (q.act.k === 'boom' || q.act.k === 'fall')) q.act.t = Math.min(q.act.t + dt, Math.max(q.act.t, q.act.dur * 0.95)); // la victime finit d'éclater pendant l'arrêt, pas après
-    if (c.done) {
-      if (c.t < E[4]) return;
-      m.cut = null; m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' });
-      for (const q of m.ctrl) if (q) { q.charge = q.buf = null; q.dead = Object.fromEntries(BTN.map(b => [b, true])); } // un bouton encore enfoncé ne joue pas le ballon
-      return;
-    }
-    const s = c.t < E[0] ? 0 : c.t < E[1] ? 1 : c.t < E[2] ? 2 : 3, first = s !== c.s; c.s = s; if (!s) return;
-    if (s === 1) {
-      if (first) { // assez loin des clôtures pour que la caméra voie tout ; l'arbitre se met du côté opposé à la sortie
-        c.x = clamp(p.x, -m.L / 2 + 4, m.L / 2 - 4); c.z = clamp(p.z, -m.W / 2 + 3, m.W / 2 - 7); c.d = c.x > -dirOf(p.team) * CELL ? -1 : 1;
-        c.r = { x: r.x, z: r.z, h: r.h }; c.k = { x: k.x, z: k.z, h: k.h, y: k.y }; r.act = null; act(p, 'nab', 1e9); place(k, c.x - c.d * 0.4, c.z - 7, Math.PI / 2);
-      }
-      place(p, c.x, c.z, c.d > 0 ? Math.PI * 0.86 : Math.PI * 0.14); place(r, c.x - c.d * 1.7, c.z, c.d > 0 ? 0.35 : Math.PI - 0.35);
-      if (!c.told && c.t > E[0] + 0.2) shown(m, c);
-      if (c.jail && c.t > E[1] - 0.75) { walk(k, c.x - c.d * 0.75, c.z - 0.2, 10, dt, Math.PI / 2); hop(m, k); }
-    } else if (s === 2) {
-      if (first) { p.jail.st = 'walk'; act(p, 'cuff', 1e9); }
-      const h = c.d > 0 ? 0 : Math.PI, v = 5, x = c.x + c.d * v * (c.t - E[1]); place(p, x, c.z, h, v, dt); place(k, x - c.d * 0.75, c.z, h, v, dt);
-    } else {
-      const q = cell(m, p); if (first) { c.x = -dirOf(p.team) * CELL; c.z = -m.W / 2 - OUT; r.show = null; place(p, q.x, c.z + 2.4, north); }
-      if (p.jail.st === 'walk') {
-        const z = p.z - 4.6 * dt; place(p, q.x, Math.max(q.z, z), north, 4.6, dt); place(k, q.x + (c.x < 0 ? 1.5 : -1.5) * clamp((c.z + 2.4 - z) / 2, 0, 1), Math.max(c.z + 0.7, z + 0.75), north, 4.6, dt);
-        if (z <= q.z) { p.jail.st = 'cell'; p.jail.left = JAIL; act(p, 'cell', 1e9); m.ev.push({ k: 'jail', id: p.id }); }
-      } else { place(p, q.x, q.z, Math.PI / 2); place(k, k.x, k.z, c.x < 0 ? -2.2 : -0.9); }
-    }
-  }
-  const skipCut = m => { if (m.phase === 'card' && !m.cut.done) settle(m); };
-  // Ce qui passerait entre la caméra et la scène n'est pas montré
-  const masks = (c, o) => c.s === 3 ? Math.abs(o.x - c.x) < 4 && o.z > c.z + 0.1 && o.z < c.z + 5 : Math.abs(o.x - c.x) < 7 && o.z > c.z - 1.6 && o.z < c.z + 9;
   function arrest(m, p) {
     const b = m.ball, used = m.players.filter(q => q.team === p.team && q.jail).map(q => q.jail.n); let n = 0; while (used.includes(n)) n++;
     if (b.owner === p) { b.owner = null; b.last = p; b.hold = 0; } if (b.target === p) b.target = null;
@@ -616,7 +566,7 @@ const Sim = (() => {
     }
   }
   // Son geste : bras levé et sifflet au coup d'envoi, bras vers le centre après un but, deux bras en l'air à la fin
-  const signal = m => m.phase === 'card' && !m.cut.s ? 'blow' : m.ref.show && m.phase !== 'over' ? (m.ref.show.red ? 'red' : 'yellow') : m.phase === 'kickoff' || (m.phase === 'play' && m.pt < 0.45 && m.clock > 0.5) ? 'blow' : m.phase === 'goal' && m.pt < 2.2 ? 'point' : m.phase === 'over' && m.pt < 4 ? 'end' : null;
+  const signal = m => m.ref.show && m.phase !== 'over' ? (m.ref.show.red ? 'red' : 'yellow') : m.phase === 'kickoff' || (m.phase === 'play' && m.pt < 0.45 && m.clock > 0.5) ? 'blow' : m.phase === 'goal' && m.pt < 2.2 ? 'point' : m.phase === 'over' && m.pt < 4 ? 'end' : null;
 
   function release(m, p) {
     const b = m.ball;
@@ -1512,7 +1462,6 @@ const Sim = (() => {
     const dt = DT, b = m.ball;
     if (!m.open) { m.open = true; for (const t of [0, 1]) litter(m, t, 2); if (m.entry) m.ev.push({ k: 'entry' }); }
     if (m.phase === 'entry') { m.pt += dt; entering(m, dt); return; }
-    if (m.phase === 'card') { m.pt += dt; scene(m, dt); return; }
     m.clock += dt; m.pt += dt; crew(m, dt); referee(m, dt); police(m, dt);
     if (m.phase === 'over') { for (const p of m.players) { p.wx = p.wz = 0; moveP(m, p, dt); } if (!b.owner) stepBall(m, b, dt, true); else carry(m, dt); return; }
     if (m.phase === 'kickoff') {
@@ -1558,7 +1507,7 @@ const Sim = (() => {
     for (const p of m.players) moveP(m, p, dt);
     collide(m); for (const p of m.players) if (!p.jail) solid(m, p, 0.3, p.x, p.z);
     if (b.owner) carry(m, dt); else { const ox = b.x, oz = b.z; stepBall(m, b, dt, true); bump(m, ox, oz); }
-    if (b.net) { goal(m); if (m.cut) { shown(m, m.cut); m.cut = null; } return; } // but sur la même image : pas de scène, l'assistant fait son travail pendant la fête
+    if (b.net) { goal(m); return; }
     decor(m);
     // Ballon oublié derrière la clôture : il revient sur le terrain
     m.lost = !b.owner && reg(m, b.x, b.z) >= 0 ? (m.lost || 0) + dt : 0;
@@ -1569,7 +1518,6 @@ const Sim = (() => {
       if (m.score[0] !== m.score[1]) { if (!b.shot) { m.phase = 'over'; m.pt = 0; m.ev.push({ k: 'end' }); litter(m, m.score[0] > m.score[1] ? 0 : 1, 3); } }
       else if (!m.gold) { m.gold = true; m.ev.push({ k: 'gold' }); }
     }
-    if (m.cut) { if (m.phase === 'play') { m.phase = 'card'; m.pt = 0; m.ev.push({ k: 'stop' }); } else { shown(m, m.cut); m.cut = null; } } // au coup de sifflet final, pas de scène
   }
 
   // À appeler quand la célébration (et le ralenti) sont terminés
@@ -1584,7 +1532,6 @@ const Sim = (() => {
   function adopt(m, v, u, { level = 1, stats, clock = 10, humans = [] }) {
     const b = m.ball, own = b.owner; m.open = true; m.clock = clock; if (stats) m.stats = stats; m.lv = [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level] || LEVELS[1]);
     for (const c of m.ctrl) if (c) Object.assign(c, { charge: null, buf: null, prev: {}, dead: {}, press: false });
-    m.cut = null; if (m.phase === 'card') { m.phase = 'play'; m.pt = 0; }
     if (m.phase === 'entry') { skip(m); return; }
     const dt = u && v.w > u.w ? Math.max(0.02, (v.w - u.w) / 1000) : 0, sp = (a, c) => dt ? clamp((a - c) / dt, -30, 30) : 0;
     v.p.forEach((q, i) => { const p = m.players[i]; Object.assign(p, { x: q.x, y: 0, z: q.z, h: q.h, ph: q.ph, vx: Math.cos(q.h) * q.v, vz: Math.sin(q.h) * q.v, wx: 0, wz: 0, act: null, noBall: 0 }); });
@@ -1599,9 +1546,8 @@ const Sim = (() => {
 
   // Photo de l'instant, seule chose que lit le rendu (et le ralenti)
   function view(m) {
-    const b = m.ball, c = m.phase === 'card' && m.cut, on = c && c.s > 0 && c.s < 4; // on : un gros plan est à l'écran
-    const still = (o, q) => masks(c, o) ? { ...q, y: -50, v: 0, a: null } : ({ ...q, y: q.a === 'boom' ? q.y : 0, v: 0, a: q.a === 'boom' || q.a === 'cell' ? q.a : null });
-    const v = {
+    const b = m.ball;
+    return {
       b: { x: b.x, y: b.y, z: b.z, f: b.shot && b.shot.sup ? 1 : !b.owner && hyp(b.vx, b.vz) > 19 ? 2 : 0 },
       p: m.players.map(p => ({
         x: p.x, y: p.y, z: p.z, h: p.h, v: hyp(p.vx, p.vz), ph: p.ph,
@@ -1610,11 +1556,8 @@ const Sim = (() => {
       })),
       s: m.crew.map(w => ({ x: w.x, y: w.y, z: w.z, h: w.h, v: hyp(w.vx, w.vz), ph: w.ph, a: w.act ? w.act.k : w.st === 'flee' ? 'panic' : w.st === 'work' && w.sweep ? 'sweep' : null, t: w.act ? w.act.t / w.act.dur : 0, d: w.act ? w.act.d || 1 : 1 })),
       r: m.ref && { x: m.ref.x, y: 0, z: m.ref.z, h: m.ref.h, v: hyp(m.ref.vx, m.ref.vz), ph: m.ref.ph, a: m.ref.act ? 'boom' : m.ref.hold ? 'hold' : signal(m), t: m.ref.act ? m.ref.act.t / m.ref.act.dur : 0, d: m.ref.act ? m.ref.act.d : 1 },
-      k: m.cop && { x: m.cop.x, y: m.cop.y, z: m.cop.z, h: m.cop.h, v: hyp(m.cop.vx, m.cop.vz), ph: m.cop.ph, a: m.players.some(p => p.jail && p.jail.st === 'walk') ? 'push' : null, t: 0, d: 1 },
-      c: c ? { s: c.s, id: c.id, x: c.x || 0, z: c.z || 0, d: c.d || 1 } : null
+      k: m.cop && { x: m.cop.x, y: m.cop.y, z: m.cop.z, h: m.cop.h, v: hyp(m.cop.vx, m.cop.vz), ph: m.cop.ph, a: m.players.some(p => p.jail && p.jail.st === 'walk') ? 'push' : null, t: 0, d: 1 }
     };
-    if (on) { v.p = v.p.map((q, i) => i === c.id || m.players[i].out ? q : still(m.players[i], q)); v.s = v.s.map((q, i) => still(m.crew[i], q)); if (masks(c, b)) v.b.y = -50; if (c.s === 3 && masks(c, m.ref)) v.r.y = -50; }
-    return v;
   }
 
   // Déplacement seul d'un joueur, pour l'anticiper sur l'écran d'un joueur connecté à distance
@@ -1623,6 +1566,6 @@ const Sim = (() => {
     q.wx = inp.mx * v; q.wz = inp.mz * v; drive(q, dt, q.ball ? 0.93 : 1); q.x += q.vx * dt; q.z += q.vz * dt;
   }
 
-  return { NIGHT, CELL, SHAPES, DT, R, CHARGE, RED, NET, SIZES, glide, create, adopt, bench, stage, skip, skipCut, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
+  return { NIGHT, CELL, SHAPES, DT, R, CHARGE, RED, NET, SIZES, glide, create, adopt, bench, stage, skip, OUT, TH, panel, panelAt, reg, step, resume, view, emptyInput, clamp, wrap };
 })();
 if (typeof module !== 'undefined') module.exports = Sim;
