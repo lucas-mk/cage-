@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=263288c3">
+<link rel="stylesheet" href="style.css?v=963e7aba">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -16,6 +16,7 @@
   <div id="score"><b id="n0"></b><i id="k0"></i><strong id="s0">0</strong><strong id="s1">0</strong><i id="k1"></i><b id="n1"></b><time id="clock">3:00</time></div>
   <div id="coach"><small id="coachN"></small><b id="coachT"></b><p id="coachP" aria-live="polite"></p><div id="coachD"></div></div>
   <div id="sup"><i></i><i></i></div>
+  <div id="jail"></div>
   <canvas id="radar" width="340" height="220" aria-hidden="true"></canvas>
   <div id="pad" aria-hidden="true"></div>
   <div id="emoKeys" aria-hidden="true"></div>
@@ -56,6 +57,7 @@
   <div id="o-vs"></div>
   <div id="o-min"></div>
   <div id="o-place"></div>
+  <div id="o-law"></div>
   <div id="o-team"></div>
   <div id="o-rival"></div>
   <button class="brick" id="addOne" aria-expanded="false" aria-controls="party"><span>Ajouter un joueur<small></small></span></button>
@@ -133,7 +135,7 @@
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <p id="version">Version du 27 décembre à 20:24</p>
+  <p id="version">Version du 28 décembre à 16:32</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -164,6 +166,7 @@
   <div class="row" id="bestRow"><h2>Série</h2><div class="opts" id="l-best"></div></div>
   <div class="row"><h2>Durée</h2><div class="opts" id="l-min"></div></div>
   <div class="row"><h2>Terrain</h2><div class="opts" id="l-place"></div></div>
+  <div class="row"><h2>Arbitre</h2><div class="opts" id="l-law"></div></div>
   <div class="row duel"><h2>Ordinateur</h2><div class="opts" id="l-lv"></div></div>
   </div>
   <div class="sides"><div><h2 id="side0">Ton équipe</h2><ul id="roster0"></ul></div><div><h2 id="side1">Adversaires</h2><ul id="roster1"></ul></div><div><h2 id="side2"></h2><ul id="roster2"></ul></div><div><h2 id="side3"></h2><ul id="roster3"></ul></div></div>
@@ -212,19 +215,19 @@
 </div>
 
 <script src="js/three.min.js?v=ccabb6c3"></script>
-<script src="js/sim.js?v=dd53eba9"></script>
+<script src="js/sim.js?v=d196ff31"></script>
 <script src="js/teams.js?v=d3551e7c"></script>
 <script src="js/drills.js?v=c5491946"></script>
-<script src="js/kit3d.js?v=718fec4c"></script>
+<script src="js/kit3d.js?v=8f6b2176"></script>
 <script src="js/crowd.js?v=49b2fbf6"></script>
-<script src="js/voxel.js?v=2a0f7d58"></script>
-<script src="js/audio.js?v=3840137e"></script>
+<script src="js/voxel.js?v=e2e3f188"></script>
+<script src="js/audio.js?v=63753f7b"></script>
 <script src="js/touch.js?v=0200a418"></script>
 <script src="js/input.js?v=cf1bce0d"></script>
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=9af8d250"></script>
-<script src="js/main.js?v=b8fd147f"></script>
+<script src="js/net.js?v=a053bf46"></script>
+<script src="js/main.js?v=a18152fe"></script>
 </body>
 </html>

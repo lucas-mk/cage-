@@ -108,6 +108,10 @@ const Kit = (() => {
       const k = ease(clamp(Math.min(t * 8, (1 - t) * 4), 0, 1)); r.body.rotation.x = 1.42 * k; r.body.position.y = 0.2 * k; r.head.rotation.x = -0.7 * k; A.forEach(l => { l.a.rotation.set(-2.9 * k, 0, -l.s * 0.12 * k); l.b.rotation.x = -0.1; });
     } else if (a === 'call') { A[0].a.rotation.set(0, 0, -2.75 + Math.sin(time * 12) * 0.2); A[0].b.rotation.x = 0; // il lève le bras pour demander le ballon
     } else if (a === 'fall') { const k = ease(clamp(Math.min(t * 5, (1 - t) * 4), 0, 1)); r.body.rotation.x = 1.4 * k; r.body.position.y = 0.2 * k; A.forEach(l => l.a.rotation.set(-2.4 * k, 0, l.s * 0.4)); }
+    else if (a === 'nab') A.forEach(l => { l.a.rotation.set(-0.35, 0, l.s * 2.5); l.b.rotation.x = -0.5; }); // carton rouge : les mains en l'air
+    else if (a === 'cuff') { A.forEach(l => { l.a.rotation.set(0.75, 0, -l.s * 0.3); l.b.rotation.x = -0.4; }); r.torso.rotation.x += 0.1; r.head.rotation.x = 0.4; } // emmené, mains dans le dos
+    else if (a === 'push') A.forEach(l => { l.a.rotation.set(-1.45, 0, -l.s * 0.12); l.b.rotation.x = -0.1; });
+    else if (a === 'cell') { const k = Math.max(0, Math.sin(time * 0.9 + (v.c || 0) * 1.7)) * Math.sin(time * 19); A.forEach(l => { l.a.rotation.set(-1.35, 0, l.s * 0.12); l.b.rotation.x = -0.25; }); r.torso.rotation.x = 0.12 + k * 0.07; r.head.rotation.set(0.05, k * 0.25, 0); } // accroché aux barreaux, qu'il secoue par moments
     else if (a === 'dive') {
       const k = ease(clamp(Math.min(t * 6, (1 - t) * 5), 0, 1)), side = -v.d * Math.sin(yaw(v.h));
       r.body.rotation.z = -side * 1.4 * k; r.body.position.y = 0.2 * k; A.forEach(l => { l.a.rotation.set(0, 0, l.s * (PI - 0.25) * k); l.b.rotation.x = 0; });
