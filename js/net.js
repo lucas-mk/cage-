@@ -4,7 +4,7 @@
    Si l'hôte s'en va, un invité prend le relais à l'adresse suivante (gen + 1) et les autres l'y rejoignent.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 37, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 38, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let gen = 0, door = null, orphan = 0; // gen : combien de fois le match a changé d'hôte ; door : l'adresse d'origine, reprise pour que le code marche toujours
