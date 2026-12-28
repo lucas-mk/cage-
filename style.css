@@ -363,7 +363,7 @@ body:not(.touch) #end.champ{bottom:60px}@media(max-height:480px){#end.champ{bott
 .tag.card span::before{content:"";display:inline-block;width:9px;height:12px;margin-right:5px;background:#ffd21f;border:2px solid #16264a;vertical-align:-1px}
 body.touch #jail{left:calc(var(--l) + env(safe-area-inset-left));top:96px}body.touch #jail div{font-size:13px}body.touch #jail :is(b,span){padding:4px 7px}
 body.entry #jail,body.train #jail{display:none}
-/* Scène d'un carton : bandes noires, l'affichage du match se cache */
+/* Scène d'une exclusion : bandes noires, l'affichage du match se cache */
 #hud::before,#hud::after{content:"";position:absolute;left:0;right:0;height:9vh;background:#0b1020;transform:scaleY(0);transition:transform .18s}
 #hud::before{top:0;transform-origin:top}#hud::after{bottom:0;transform-origin:bottom}
 body.cut #hud::before,body.cut #hud::after{transform:none}

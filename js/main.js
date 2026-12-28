@@ -860,7 +860,7 @@
       d.c.forEach((c, i) => { if (!c) { m.ctrl[i] = null; return; } const q = m.ctrl[i]; if (!q || !m.players[c[0]]) return; q.pid = c[0]; q.attack = !!c[1]; q.charge = c[2] ? { k: c[2], t: c[3] } : null; q.press = !!c[7]; q.tgt = c[8] | 0; });
       d.p.forEach((p, i) => { m.players[i].stam = +p[9]; });
       if (Array.isArray(d.jl) && m.law) d.jl.slice(0, m.players.length).forEach((q, i) => { const p = m.players[i]; p.jail = Array.isArray(q) ? { st: STAGE[q[0]] || 'cell', left: clamp(+q[1] || 0, 0, 60), n: clamp(q[2] | 0, 0, 4) } : null; p.card = p.jail ? 2 : clamp(q | 0, 0, 1); });
-      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2], f: d.b[3] }, p: d.p.map((p, i) => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8], c: i % 5 })), s: (Array.isArray(d.sw) ? d.sw : []).slice(0, 2).map(p => ({ x: +p[0], y: +p[1], z: +p[2], h: +p[3], v: +p[4], ph: +p[5], a: p[6] || null, t: +p[7], d: +p[8] })), r: Array.isArray(d.rf) ? { x: +d.rf[0], y: +d.rf[8] || 0, z: +d.rf[1], h: +d.rf[2], v: +d.rf[3], ph: +d.rf[4], a: d.rf[5] || null, t: +d.rf[6] || 0, d: +d.rf[7] || 1 } : null, k: Array.isArray(d.cp) ? { x: +d.cp[0], y: +d.cp[1], z: +d.cp[2], h: +d.cp[3], v: +d.cp[4], ph: +d.cp[5], a: d.cp[6] || null, t: 0, d: 1 } : null, c: Array.isArray(d.ct) ? { s: clamp(d.ct[0] | 0, 0, 4), id: clamp(d.ct[1] | 0, 0, m.players.length - 1), x: +d.ct[2] || 0, z: +d.ct[3] || 0, d: d.ct[4] < 0 ? -1 : 1 } : null };
+      const v = { w: d.w, b: { x: d.b[0], y: d.b[1], z: d.b[2], f: d.b[3] }, p: d.p.map((p, i) => ({ x: p[0], y: p[1], z: p[2], h: p[3], v: p[4], ph: p[5], a: p[6] || null, t: p[7], d: p[8], c: i % 5 })), s: (Array.isArray(d.sw) ? d.sw : []).slice(0, 2).map(p => ({ x: +p[0], y: +p[1], z: +p[2], h: +p[3], v: +p[4], ph: +p[5], a: p[6] || null, t: +p[7], d: +p[8] })), r: Array.isArray(d.rf) ? { x: +d.rf[0], y: +d.rf[8] || 0, z: +d.rf[1], h: +d.rf[2], v: +d.rf[3], ph: +d.rf[4], a: d.rf[5] || null, t: +d.rf[6] || 0, d: +d.rf[7] || 1 } : null, k: Array.isArray(d.cp) ? { x: +d.cp[0], y: +d.cp[1], z: +d.cp[2], h: +d.cp[3], v: +d.cp[4], ph: +d.cp[5], a: d.cp[6] || null, t: 0, d: 1 } : null, c: Array.isArray(d.ct) ? { s: clamp(d.ct[0] | 0, 0, 2), id: clamp(d.ct[1] | 0, 0, m.players.length - 1), x: +d.ct[2] || 0, z: +d.ct[3] || 0, d: d.ct[4] < 0 ? -1 : 1 } : null };
       buf.push(v); if (buf.length > 40) buf.shift();
       if (d.ph === 'play' || (d.ph === 'goal' && d.pt < 0.7)) { ring.push(v); if (ring.length > 65) ring.shift(); } else if (d.ph === 'kickoff') { ring = []; if (replay) stopReplay(); }
       events();
@@ -1148,9 +1148,9 @@
   }
   function endIntro() { Sim.skip(m); acc = 0; prev = cur = Sim.view(m); intro(); if (mode === 'host') { snapN += snapN % 2; broadcast(); } }
 
-  // Scène d'un carton : bandes noires, affichage du match caché, et le même bouton que le ralenti pour la passer
+  // Scène d'une exclusion : bandes noires, affichage du match caché, et le même bouton que le ralenti pour la passer
   let onCut = false, shot = 0; // shot : étape de la scène déjà cadrée
-  const cutting = () => m.phase === 'card' && !!cur.c && cur.c.s < 4;
+  const cutting = () => m.phase === 'card' && !!cur.c && cur.c.s < 2;
   function cutBars() {
     const v = cutting(); if (v === onCut) return; onCut = v; body.classList.toggle('cut', v); $('skip').style.display = v && mode !== 'guest' ? 'block' : 'none';
     if (v) { for (const g of Net.guests) g.hit = 0; $('skip').firstChild.data = 'Carton'; $('skip').children[0].textContent = Touch.on ? 'Touche pour passer' : `${keysOf().pass} pour passer`; } else $('banner').classList.remove('on');
@@ -1183,7 +1183,7 @@
     const dx = b.x - lastB.x, dz = b.z - lastB.z, d = Math.hypot(dx, dz); lastB.x = b.x; lastB.z = b.z;
     if (d > 1e-4 && d < 3) st.ball.rotateOnWorldAxis(v3.set(dz / d, 0, -dx / d), d / 0.2);
     st.tick(time); st.crowd.tick(time, dt, m, b, keep, !!drill); st.flame(b); st.dust(v, dt, keep); st.smash(m.broken); st.fence(m.dmg); st.gate(m.phase === 'entry' ? clamp(m.pt * 3, 0, 1) * clamp((m.entry.go + 0.6 - m.pt) * 3, 0, 1) : 0); st.lamp(m.phase === 'goal' && (!replay || Math.abs(b.x) > m.L / 2) ? (m.goalTeam ? -1 : 1) : 0, calm ? 0 : time);
-    marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over' && !(v.c && v.c.s > 0 && v.c.s < 4) && !(m.phase === 'entry' && m.pt < m.entry.line); if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
+    marks.forEach((g, i) => { const c = m.ctrl[i]; g.visible = !!c && !replay && m.phase !== 'over' && !(v.c && v.c.s === 1) && !(m.phase === 'entry' && m.pt < m.entry.line); if (c) { const p = v.p[c.pid]; g.position.set(p.x, 0, p.z); } });
     { const c = m.ctrl[mine[0]], q = c && !replay && m.phase === 'play' && c.tgt >= 0 && v.p[c.tgt]; aimRing.visible = !!q; if (q) { aimRing.position.set(q.x, 0, q.z); aimRing.scale.setScalar(1 + Math.sin(time * 9) * 0.12); } }
     // Caméra
     let tx, ty, tz, lx, ly, lz, fov = 30, k = 1 - Math.exp(-dt * 5);
@@ -1195,12 +1195,9 @@
       const a = calm ? 0.4 : time * 0.12; tx = Math.sin(a) * 9 + b.x * 0.3; ty = 8; tz = m.W / 2 + 14; lx = b.x * 0.55; ly = 0.6; lz = b.z * 0.4 - 2; k = 1 - Math.exp(-dt * 1.5);
     } else if (replay) {
       const s = m.goalTeam ? -1 : 1; tx = mix(b.x, s * m.L / 2, 0.4); ty = 5.5; tz = m.W / 2 + 7; lx = mix(b.x, s * m.L / 2, 0.1); ly = 1; lz = b.z * 0.6; fov = 24; k = replay.t < 3 ? 1 : 1 - Math.exp(-dt * 6);
-    } else if (v.c && v.c.s > 0 && v.c.s < 4) { // carton : l'arbitre et le fautif, puis l'exclu qu'on emmène, puis la prison
-      const c = v.c, p = v.p[c.id]; k = 1; let half = 0.2;
-      if (c.s === 1) { lx = c.x - c.d * 0.85; ly = 1.35; lz = c.z; tx = lx + c.d * 1.6; ty = 1.5; tz = c.z + 7; }
-      else if (c.s === 2) { lx = p.x - c.d * 0.2; ly = 1.1; lz = p.z; tx = lx + c.d * 2.6; ty = 1.6; tz = p.z + 7; }
-      else { lx = c.x; ly = 1.25; lz = c.z; tx = c.x * 0.86; ty = 2.2; tz = c.z + 3.6; half = 0.52; }
-      fov = Math.atan(half * Math.max(1, 1.5 / (vw / vh))) * 360 / Math.PI;
+    } else if (v.c && v.c.s === 1) { // carton rouge : l'arbitre et le fautif
+      const c = v.c; k = 1; lx = c.x - c.d * 0.85; ly = 1.35; lz = c.z; tx = lx + c.d * 1.6; ty = 1.5; tz = c.z + 7;
+      fov = Math.atan(0.2 * Math.max(1, 1.5 / (vw / vh))) * 360 / Math.PI;
     } else if (m.phase === 'entry' && m.pt < m.entry.go) { // face au tunnel, puis recul devant les équipes qui s'alignent
       const E = m.entry, a = Kit.ease(clamp((m.pt - 0.5) / (E.line - 0.5), 0, 1)), wide = 2.6 + Math.max(...m.size) * 1.15, D = Math.max(9.5, wide / (0.268 * (vw / vh))), slide = clamp((m.pt - E.line) / 1.3, 0, 1);
       lx = calm ? 0 : mix(0, mix(-0.5, 0.5, slide), a); lz = mix(-m.W / 2 - Sim.OUT, E.z, a); ly = mix(1.7, 1.75, a); tx = calm ? 0 : mix(2.6, mix(-1.8, 1.8, slide), a); ty = mix(1.7, 2.5, a); tz = calm ? E.z + D : mix(-m.W / 2 + 6.5, E.z + D, a);

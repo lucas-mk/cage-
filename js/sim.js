@@ -526,7 +526,7 @@ const Sim = (() => {
   }
 
   /* ---------- fautes, cartons et prison (arbitre sévère) ---------- */
-  // Faute : un tacle glissé sur un joueur sans ballon, ou par derrière quand il prend l'homme avant le ballon. Le jeu s'arrête le temps d'une courte scène, puis reprend où il en était.
+  // Faute : un tacle glissé sur un joueur sans ballon, ou par derrière quand il prend l'homme avant le ballon. Un jaune n'arrête pas le jeu ; une exclusion l'arrête un instant (scene), puis il reprend où il en était.
   // L'arbitre ne siffle que ce qu'il voit : devant lui, à moins de SIGHT mètres, et s'il n'a pas éclaté. Premier carton jaune ; au deuxième, prison pendant JAIL secondes de jeu
   const JAIL = 30, SIGHT = 30, CONE = 1.45, LINE = 1.5, CELL = 4.7; // LINE : place de l'assistant derrière la clôture du fond ; CELL : distance de chaque prison au tunnel
   const cell = (m, p) => ({ x: -dirOf(p.team) * CELL + [0, -0.75, 0.75, -0.4][p.jail.n % 4], z: -m.W / 2 - OUT - (p.jail.n > 2 ? 1.5 : 0.75) });
@@ -535,58 +535,39 @@ const Sim = (() => {
     if (r.act || hyp(p.x - r.x, p.z - r.z) > SIGHT || Math.abs(wrap(Math.atan2(p.z - r.z, p.x - r.x) - r.h)) > CONE) { m.ev.push({ k: 'sly', id: p.id }); return; }
     p.card++; const red = p.card > 1, jail = red && field(m, p.team).length > 1; // une équipe garde toujours au moins un joueur de champ
     gain(m, q.team, red && !jail ? 1 : 0.25); if (red && !jail) p.card = 1;
-    m.cut = { id: p.id, red, jail, t: 0, s: 0, p: { x: p.x, z: p.z, h: p.h } }; if (jail) arrest(m, p);
+    const c = { id: p.id, red, jail, t: 0, s: 0, p: { x: p.x, z: p.z, h: p.h } }; if (jail) { m.cut = c; arrest(m, p); } else shown(m, c);
   }
   const shown = (m, c) => { c.told = true; m.ref.show = { t: 0, red: c.red }; m.ev.push({ k: 'card', id: c.id, c: c.red ? 1 : 0, j: c.jail ? 1 : 0 }); };
 
-  /* ---------- scène d'un carton ---------- */
-  // Étapes : 0 coup de sifflet, image figée ; 1 le carton ; 2 l'assistant emmène l'exclu ; 3 la prison ; 4 tout le monde est de nouveau en place, un court temps avant la reprise
-  // Pendant la scène, seuls le fautif, l'arbitre et l'assistant bougent. Le ballon, les autres, le chrono et les peines en cours ne bougent pas
-  const ENDS = { card: [0.45, 2.05, 2.05, 2.05, 2.7], jail: [0.45, 1.75, 2.75, 4.4, 5.05] };
-  const place = (o, x, z, h, v = 0, dt = 0) => { Object.assign(o, { x, z, h, y: 0, vx: Math.cos(h) * v, vz: Math.sin(h) * v }); o.ph += v * dt * 2.1; };
+  /* ---------- scène d'une exclusion ---------- */
+  // Étapes : 0 coup de sifflet, image figée ; 1 le carton rouge en gros plan ; 2 retour au jeu, un court temps avant la reprise. L'assistant vient ensuite chercher l'exclu en plein match
+  // Pendant la scène, seuls le fautif et l'arbitre bougent. Le ballon, les autres, le chrono et les peines en cours ne bougent pas
+  const ENDS = [0.2, 1.3, 1.6];
+  const place = (o, x, z, h) => Object.assign(o, { x, z, h, y: 0, vx: 0, vz: 0 });
   // Fin de la scène, à son terme ou parce qu'on la passe
   function settle(m) {
-    const c = m.cut, p = m.players[c.id], r = m.ref; if (c.done) return; c.done = true; c.s = 4; c.t = ENDS[c.jail ? 'jail' : 'card'][3];
-    if (!c.told) shown(m, c); r.show = null; if (c.r) Object.assign(r, c.r, { vx: 0, vz: 0 }); if (c.k) Object.assign(m.cop, c.k, { vx: 0, vz: 0 });
-    if (p.out) return; // parti pendant la scène
-    if (!c.jail) { Object.assign(p, c.p, { y: 0, vx: 0, vz: 0, act: null }); return; }
-    if (p.jail && p.jail.st !== 'cell') { p.jail.st = 'cell'; p.jail.left = JAIL; m.ev.push({ k: 'jail', id: p.id }); }
-    if (p.jail) { const q = cell(m, p); place(p, q.x, q.z, Math.PI / 2); act(p, 'cell', 1e9); }
+    const c = m.cut, p = m.players[c.id], r = m.ref; if (c.done) return; c.done = true; c.s = 2; c.t = ENDS[1];
+    if (!c.told) shown(m, c); r.show = null; if (c.r) place(r, c.r.x, c.r.z, c.r.h);
+    if (!p.out && p.jail) place(p, c.p.x, c.p.z, c.p.h);
   }
   function scene(m, dt) {
-    const c = m.cut, p = m.players[c.id], r = m.ref, k = m.cop, E = ENDS[c.jail ? 'jail' : 'card'], north = -Math.PI / 2;
-    c.t += dt; if (p.out || (c.jail && !p.jail)) settle(m);
-    if (!c.done && c.t >= E[3]) settle(m);
-    if (!c.done) for (const q of m.players) if (q !== p && !q.out && q.act && (q.act.k === 'boom' || q.act.k === 'fall')) q.act.t = Math.min(q.act.t + dt, Math.max(q.act.t, q.act.dur * 0.95)); // la victime finit d'éclater pendant l'arrêt, pas après
+    const c = m.cut, p = m.players[c.id], r = m.ref; c.t += dt;
+    if (!c.done && (c.t >= ENDS[1] || p.out || !p.jail)) settle(m); // out : parti pendant la scène
     if (c.done) {
-      if (c.t < E[4]) return;
+      if (c.t < ENDS[2]) return;
       m.cut = null; m.phase = 'play'; m.pt = 0; m.ev.push({ k: 'whistle' });
       for (const q of m.ctrl) if (q) { q.charge = q.buf = null; q.dead = Object.fromEntries(BTN.map(b => [b, true])); } // un bouton encore enfoncé ne joue pas le ballon
       return;
     }
-    const s = c.t < E[0] ? 0 : c.t < E[1] ? 1 : c.t < E[2] ? 2 : 3, first = s !== c.s; c.s = s; if (!s) return;
-    if (s === 1) {
-      if (first) { // assez loin des clôtures pour que la caméra voie tout ; l'arbitre se met du côté opposé à la sortie
-        c.x = clamp(p.x, -m.L / 2 + 4, m.L / 2 - 4); c.z = clamp(p.z, -m.W / 2 + 3, m.W / 2 - 7); c.d = c.x > -dirOf(p.team) * CELL ? -1 : 1;
-        c.r = { x: r.x, z: r.z, h: r.h }; c.k = { x: k.x, z: k.z, h: k.h, y: k.y }; r.act = null; act(p, 'nab', 1e9); place(k, c.x - c.d * 0.4, c.z - 7, Math.PI / 2);
-      }
-      place(p, c.x, c.z, c.d > 0 ? Math.PI * 0.86 : Math.PI * 0.14); place(r, c.x - c.d * 1.7, c.z, c.d > 0 ? 0.35 : Math.PI - 0.35);
-      if (!c.told && c.t > E[0] + 0.2) shown(m, c);
-      if (c.jail && c.t > E[1] - 0.75) { walk(k, c.x - c.d * 0.75, c.z - 0.2, 10, dt, Math.PI / 2); hop(m, k); }
-    } else if (s === 2) {
-      if (first) { p.jail.st = 'walk'; act(p, 'cuff', 1e9); }
-      const h = c.d > 0 ? 0 : Math.PI, v = 5, x = c.x + c.d * v * (c.t - E[1]); place(p, x, c.z, h, v, dt); place(k, x - c.d * 0.75, c.z, h, v, dt);
-    } else {
-      const q = cell(m, p); if (first) { c.x = -dirOf(p.team) * CELL; c.z = -m.W / 2 - OUT; r.show = null; place(p, q.x, c.z + 2.4, north); }
-      if (p.jail.st === 'walk') {
-        const z = p.z - 4.6 * dt; place(p, q.x, Math.max(q.z, z), north, 4.6, dt); place(k, q.x + (c.x < 0 ? 1.5 : -1.5) * clamp((c.z + 2.4 - z) / 2, 0, 1), Math.max(c.z + 0.7, z + 0.75), north, 4.6, dt);
-        if (z <= q.z) { p.jail.st = 'cell'; p.jail.left = JAIL; act(p, 'cell', 1e9); m.ev.push({ k: 'jail', id: p.id }); }
-      } else { place(p, q.x, q.z, Math.PI / 2); place(k, k.x, k.z, c.x < 0 ? -2.2 : -0.9); }
-    }
+    for (const q of m.players) if (q !== p && !q.out && q.act && (q.act.k === 'boom' || q.act.k === 'fall')) q.act.t = Math.min(q.act.t + dt, Math.max(q.act.t, q.act.dur * 0.95)); // la victime finit d'éclater pendant l'arrêt, pas après
+    if (c.s || c.t < ENDS[0]) return;
+    // Assez loin des clôtures pour que la caméra voie tout
+    c.s = 1; c.x = clamp(p.x, -m.L / 2 + 4, m.L / 2 - 4); c.z = clamp(p.z, -m.W / 2 + 3, m.W / 2 - 7); c.d = r.x > p.x ? -1 : 1; c.r = { x: r.x, z: r.z, h: r.h }; r.act = null;
+    place(p, c.x, c.z, c.d > 0 ? Math.PI * 0.86 : Math.PI * 0.14); place(r, c.x - c.d * 1.7, c.z, c.d > 0 ? 0.35 : Math.PI - 0.35); shown(m, c);
   }
   const skipCut = m => { if (m.phase === 'card' && !m.cut.done) settle(m); };
   // Ce qui passerait entre la caméra et la scène n'est pas montré
-  const masks = (c, o) => c.s === 3 ? Math.abs(o.x - c.x) < 4 && o.z > c.z + 0.1 && o.z < c.z + 5 : Math.abs(o.x - c.x) < 7 && o.z > c.z - 1.6 && o.z < c.z + 9;
+  const masks = (c, o) => Math.abs(o.x - c.x) < 7 && o.z > c.z - 1.6 && o.z < c.z + 9;
   function arrest(m, p) {
     const b = m.ball, used = m.players.filter(q => q.team === p.team && q.jail).map(q => q.jail.n); let n = 0; while (used.includes(n)) n++;
     if (b.owner === p) { b.owner = null; b.last = p; b.hold = 0; } if (b.target === p) b.target = null;
@@ -1599,7 +1580,7 @@ const Sim = (() => {
 
   // Photo de l'instant, seule chose que lit le rendu (et le ralenti)
   function view(m) {
-    const b = m.ball, c = m.phase === 'card' && m.cut, on = c && c.s > 0 && c.s < 4; // on : un gros plan est à l'écran
+    const b = m.ball, c = m.phase === 'card' && m.cut, on = c && c.s === 1; // on : un gros plan est à l'écran
     const still = (o, q) => masks(c, o) ? { ...q, y: -50, v: 0, a: null } : ({ ...q, y: q.a === 'boom' ? q.y : 0, v: 0, a: q.a === 'boom' || q.a === 'cell' ? q.a : null });
     const v = {
       b: { x: b.x, y: b.y, z: b.z, f: b.shot && b.shot.sup ? 1 : !b.owner && hyp(b.vx, b.vz) > 19 ? 2 : 0 },
@@ -1613,7 +1594,7 @@ const Sim = (() => {
       k: m.cop && { x: m.cop.x, y: m.cop.y, z: m.cop.z, h: m.cop.h, v: hyp(m.cop.vx, m.cop.vz), ph: m.cop.ph, a: m.players.some(p => p.jail && p.jail.st === 'walk') ? 'push' : null, t: 0, d: 1 },
       c: c ? { s: c.s, id: c.id, x: c.x || 0, z: c.z || 0, d: c.d || 1 } : null
     };
-    if (on) { v.p = v.p.map((q, i) => i === c.id || m.players[i].out ? q : still(m.players[i], q)); v.s = v.s.map((q, i) => still(m.crew[i], q)); if (masks(c, b)) v.b.y = -50; if (c.s === 3 && masks(c, m.ref)) v.r.y = -50; }
+    if (on) { v.p = v.p.map((q, i) => i === c.id || m.players[i].out ? q : still(m.players[i], q)); v.s = v.s.map((q, i) => still(m.crew[i], q)); if (masks(c, b)) v.b.y = -50; }
     return v;
   }
 
