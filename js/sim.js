@@ -40,7 +40,7 @@ const Sim = (() => {
   const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0, duo: 1, mate: true };
   const SQUAD = { ...MATE, speed: 0.93, steal: 0.7, tackle: 0.4, read: 0.35, gk: 0.86, room: 1.3 }; // à onze, dix partenaires aussi forts étoufferaient l'adversaire
   // Secondes pour atteindre le trait blanc : très court, le bon dosage se joue à quelques centièmes. Au-delà, zone rouge de 90 % : geste surdosé
-  const RED = 0.9, CHARGE = { shoot: 0.15, lob: 0.16, thru: 0.15 };
+  const RED = 0.9, CHARGE = { shoot: 0.15, lob: 0.16, thru: 0.15, pass: 0.2 };
   const DIP = 1.9; // ballons lobés : ils retombent plus vite, pour arriver tôt sans perdre de hauteur
   const TOL = 4 * Math.PI / 180;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw'];
@@ -49,6 +49,7 @@ const Sim = (() => {
   const hyp = Math.hypot;
   const rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
   const gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) / 0.75;
+  const PI2 = Math.PI / 2;
   const wrap = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
   const segDist = (px, pz, ax, az, bx, bz) => {
     const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1e-6;
@@ -79,7 +80,7 @@ const Sim = (() => {
       ball: { x: 0, y: R, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, owner: null, last: null, target: null, shot: null, curve: null, net: false, hold: 0 },
       path: []
     };
-    m.props = propsOf(m); m.dirt = []; m.fair = !drill; // dirt : endroits salis par les tacles et les explosions
+    m.chain = [[], []]; m.props = propsOf(m); m.dirt = []; m.fair = !drill; // dirt : endroits salis par les tacles et les explosions
     m.crew = [-1, 1].map((s, i) => ({ i, st: 'wait', x: s * 6, z: -m.W / 2 - 2.2, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: i * 2, act: null, wait: 14 + i * 7, busy: 0, calm: 0, slow: 0 }));
     m.ref = drill ? null : { x: 2.2, z: -4.6, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: 0, act: null, go: false, show: null };
     m.law = law && !drill; if (m.law) for (const w of m.crew) w.x = (w.i ? 1 : -1) * 10; m.cop = m.law ? { x: 8, z: -m.W / 2 - LINE, y: 0, vx: 0, vz: 0, h: Math.PI / 2, ph: 0 } : null;
@@ -88,7 +89,7 @@ const Sim = (() => {
         m.players.push({
           id: m.players.length, team: t, num: [mini ? 6 : 1, 10, 7, 9, 5][i] || i + 1, gk: !mini && i === 0, slot: mini ? i : i - 1,
           x: 0, y: 0, z: 0, vx: 0, vz: 0, wx: 0, wz: 0, h: t ? Math.PI : 0, stam: 1, ph: rnd(6),
-          act: null, noBall: 0, think: rnd(0.3), run: 0, safe: 0, spr: false, aim: null, seed: rnd(100), card: 0, jail: null
+          act: null, noBall: 0, think: rnd(0.3), run: 0, safe: 0, zip: 0, spr: false, aim: null, seed: rnd(100), card: 0, jail: null
         });
       }
     }
@@ -123,7 +124,7 @@ const Sim = (() => {
       }
       Object.assign(p, { vx: 0, vz: 0, wx: 0, wz: 0, y: 0, h: s > 0 ? 0 : Math.PI, act: null, noBall: 0, run: 0, safe: 0, post: null, giver: null });
     }
-    m.wing = null; const f = field(m, team); if (!f.length) f.push(...field(m, 1 - team)); if (!f.length) return; // plus personne : le match va s'arrêter
+    m.wing = null; m.chain = [[], []]; const f = field(m, team); if (!f.length) f.push(...field(m, 1 - team)); if (!f.length) return; // plus personne : le match va s'arrêter
     const taker = f[f.length - 1], sup = f[f.length - 2], s = dirOf(taker.team);
     taker.x = -s * 0.6; taker.z = 0;
     if (sup) { sup.x = -s * 3.5; sup.z = m.W * 0.2; }
@@ -374,6 +375,13 @@ const Sim = (() => {
     m.sup[t] = Math.min(1, m.sup[t] + v); if (m.sup[t] >= 1) m.ev.push({ k: 'ready', team: t });
   }
 
+  // Belle action : gestes enchaînés sans perdre le ballon. Chacun rapporte plus que le précédent à la jauge. Renvoie la longueur de la série
+  function style(m, p, name, v) {
+    const t = p.team; if (!ctlsOf(m, t).length) { gain(m, t, v); return 0; }
+    const l = m.chain[t]; if (l[l.length - 1] !== name) l.push(name); if (l.length > 8) l.shift();
+    gain(m, t, v * (1 + 0.25 * (l.length - 1))); return l.length;
+  }
+
   function predict(m) {
     const b = m.ball, c = { ...b, curve: b.curve && { ...b.curve } };
     m.path = [];
@@ -576,7 +584,7 @@ const Sim = (() => {
 
   function release(m, p) {
     const b = m.ball;
-    b.owner = null; b.last = p; b.from = b.x; b.fate = Math.random(); b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.bank = 0; b.gap = -1; b.hop = b.wild = b.toss = 0; b.hold = 0;
+    b.owner = null; b.last = p; b.from = b.x; b.fate = Math.random(); b.slam = 0; b.pk = null; b.shot = null; b.curve = null; b.target = null; b.deep = null; b.dip = 0; b.bank = 0; b.gap = -1; b.hop = b.wild = b.toss = 0; b.hold = 0;
     p.noBall = 0.32;
   }
   function launch(m, p, tx, ty, tz, speed) {
@@ -588,9 +596,11 @@ const Sim = (() => {
 
   function shoot(m, p, pow, aim, mod, first, ov = 0) {
     const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team];
-    const human = !!ctlOf(m, p), by = b.y, g = p.act && p.act.acro ? p.act.k : null, nod = by > 1.35 && (!g || g === 'head');
+    const human = !!ctlOf(m, p), by = b.y, g = p.act && p.act.acro ? p.act.k : null, nod = by > 1.35 && (!g || g === 'head'), pure = human && !!p.pure; p.pure = false;
     release(m, p);
-    if (g) m.ev.push({ k: 'acro', g, id: p.id, team: p.team }); else if (by > 1.35) act(p, 'head', 0.45); else act(p, 'kick', 0.42);
+    const n = g && g !== 'head' ? style(m, p, { bike: 'Retourné', diver: 'Tête plongeante', volley: 'Volée' }[g], 0.1) : 0;
+    if (g && g !== 'head') m.ev.push({ k: 'acro', g, id: p.id, team: p.team, n, pure: pure ? 1 : 0 }); else if (pure) m.ev.push({ k: 'pure', id: p.id }); if (pure) gain(m, p.team, 0.06);
+    if (g) { /* le geste est déjà lancé */ } else if (by > 1.35) act(p, 'head', 0.45); else act(p, 'kick', 0.42);
     const face = a => { p.h = g === 'bike' ? wrap(a + Math.PI) : a; }; // un retourné se frappe dos à la cible
     // Manche tiré vers son camp : on dégage dans cette direction
     if (aim && aim.x * s < -0.55) {
@@ -606,13 +616,14 @@ const Sim = (() => {
       }
       const cs = Math.cos(ang) * s;
       const press = near(field(m, 1 - p.team), p.x, p.z).d < 1.4 ? 1.35 : 1, sup = m.sup[p.team] >= 1 && !mod && pow >= 0.92;
-      const D = cs > 0.35 ? (gx - b.x) * s / cs : 18, low = m.gh / GH, wob = sup ? 0.008 : (mod === 'fin' ? 0.01 : 0.018) * press * (first ? 1.4 : 1) * (p.spr ? 1.2 : 1);
+      const D = cs > 0.35 ? (gx - b.x) * s / cs : 18, low = m.gh / GH, wob = sup ? 0.008 : (mod === 'fin' ? 0.01 : 0.018) * press * (first ? 1.4 : 1) * (p.spr ? 1.2 : 1) * (pure ? 0.35 : 1);
       let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55 * (m.mini ? 0.4 : 1), a = ang + gauss() * wob;
       if (nod) speed = 13 + pow * 7; else if (g && g !== 'volley') speed = 18 + pow * 9;
       if (mod === 'fin') { speed = 19 + pow * 7; ty = (0.6 + pow * 1.1) * low; }
       if (mod === 'chip') { speed = Math.max(7.5, D / 1.05); ty = (1.1 + pow * 0.6) * low; }
+      if (pure && mod !== 'chip') speed *= 1.1; // bon moment ou bon dosage : plus vif et plus précis, la visée reste au joueur
       if (sup) { speed = 38; ty = rnd(0.7, 1.7) * low; m.sup[p.team] = 0; }
-      ty = Math.max(0.2, ty + gauss() * D * 0.012);
+      ty = Math.max(0.2, ty + gauss() * D * (pure ? 0.005 : 0.012));
       if (ov > 0 && !sup) ty += ov * 2 * m.gh * clamp(D / 12, 0.8, 1.5); // surdosé : le ballon s'envole au-dessus de la barre
       const tx = b.x + Math.cos(a) * D, tz = b.z + Math.sin(a) * D, T = launch(m, p, tx, ty, tz, speed);
       if (mod === 'fin') { const c = clamp(4.2 / (T * T), 3, 16) * (Math.sign(tz) || 1); b.vz -= 0.5 * c * T; b.curve = { ax: 0, az: c, t: T }; }
@@ -695,9 +706,10 @@ const Sim = (() => {
       T = Math.max(0.55 + hyp(tx - b.x, tz - b.z) * 0.019, dx / 11) * Math.pow(15 / m.world.g, 0.25);
     } else {
       if (kind === 'thru') { const lead = 3.5 + pow * 4.7; tx += s * lead; if (tx * s > m.L / 2 - 4) tx = s * Math.max(m.L / 2 - 4, q.x * s); tz += clamp(-tz * 0.12, -1.5, 1.5); q.run = 1.6; q.to = null; }
-      T = d0 / (groundSpeed(d0) * 0.8);
+      T = d0 / (groundSpeed(d0) * 0.8 * (hard ? hard / 1.05 : 1));
       if (kind !== 'thru') { tx += q.vx * T * 0.75; tz += q.vz * T * 0.75; }
     }
+    if (kind === 'pass') { b.slam = ov; ov = 0; } // surdosée, la passe au sol reste sur le partenaire, mais elle lui rebondit dessus
     // Surdosé : la balle passe au-dessus du partenaire, ou file devant lui, et retombe bien plus loin
     if (ov > 0) { const l = hyp(tx - b.x, tz - b.z) || 1, k = 1 + (2.8 + ov * 10) / l; if (kind !== 'thru') { T *= 1 + (k - 1) * 0.45; } tx = b.x + (tx - b.x) * k; tz = b.z + (tz - b.z) * k; }
     const far = ov > 0 ? 9 : 0; if (far && kind !== 'thru') b.wild = 1;
@@ -706,7 +718,7 @@ const Sim = (() => {
     const d = hyp(tx - b.x, tz - b.z);
     if (kind === 'lob' || kind === 'over') launch(m, p, tx, kind === 'lob' ? 1.3 : 0.5, tz, Math.max(4, d / T));
     else {
-      const v = groundSpeed(d) * (hard ? 1.35 : kind === 'thru' ? 1.04 + pow * 0.38 + ov * 0.3 : 1.05);
+      const v = groundSpeed(d) * (hard ? hard + b.slam * 0.4 : kind === 'thru' ? 1.04 + pow * 0.38 + ov * 0.3 : 1.05);
       b.vx = (tx - b.x) / (d || 1) * v; b.vz = (tz - b.z) / (d || 1) * v; b.vy = held ? 1 : 0.4;
     }
     p.h = Math.atan2(tz - p.z, tx - p.x);
@@ -782,16 +794,18 @@ const Sim = (() => {
       a.pend = false; if (b.target === p) { m.stats[p.team].ok++; gain(m, p.team, 0.06); }
       if (!c) { shoot(m, p, rnd(0.3, 0.7), null, null, true); return true; }
       const mag = hyp(c.inp.mx, c.inp.mz), f = c.buf || loaded(c); c.buf = c.charge = null; if (c.inp.shoot) c.dead.shoot = true;
-      shoot(m, p, f.pow, mag > 0.25 ? { x: c.inp.mx / mag, z: c.inp.mz / mag } : f.aim, f.mod || (c.inp.fin ? 'fin' : c.inp.sw ? 'chip' : null), true, f.ov); return true;
+      p.pure = neat(m, f, true); shoot(m, p, f.pow, mag > 0.25 ? { x: c.inp.mx / mag, z: c.inp.mz / mag } : f.aim, f.mod || (c.inp.fin ? 'fin' : c.inp.sw ? 'chip' : null), true, f.ov); return true;
     }
     return false;
   }
 
+  // Geste parfait : en une touche, le bouton pressé juste avant le contact (un tiers de seconde) ; ballon au pied, relâché tout près du trait blanc
+  const neat = (m, f, first) => f.at !== undefined && (first ? m.clock - f.at <= 0.34 : f.x >= 0.8 && f.x <= 1.05);
   function play(m, p, cmd, first) {
     const s = dirOf(p.team), aim = cmd.aim || { x: Math.cos(p.h), z: Math.sin(p.h) };
     if (cmd.k === 'shoot') {
       if (m.ball.hold > 0) return play(m, p, { ...cmd, k: 'lob' }, first);
-      return shoot(m, p, cmd.pow, cmd.aim, cmd.mod, first, cmd.ov);
+      p.pure = neat(m, cmd, first); return shoot(m, p, cmd.pow, cmd.aim, cmd.mod, first, cmd.ov);
     }
     // Centre maintenu : on vise plus loin, jusqu'à l'autre côté du terrain
     let spot = null;
@@ -825,7 +839,7 @@ const Sim = (() => {
       }
     }
     if (q) {
-      passTo(m, p, q, over ? 'over' : cmd.k, cmd.pow, cmd.mod === 'fin', spot, cmd.ov);
+      passTo(m, p, q, over ? 'over' : cmd.k, cmd.pow, cmd.k === 'pass' ? Math.max(cmd.mod === 'fin' ? 1.35 : 0, cmd.firm ? 1.05 + cmd.firm * 0.45 : 0) : 0, spot, cmd.ov);
       if (cmd.mod === 'chip' && !over) { p.run = 2.2; p.to = null; } // une-deux : le passeur part vers l'avant
     } else {
       const b = m.ball; release(m, p); act(p, 'kick', 0.32);
@@ -834,18 +848,51 @@ const Sim = (() => {
     }
   }
 
-  function skill(m, p, sx, sz) {
-    if (p.act || p.stam < 0.08) return false;
-    const rel = wrap(Math.atan2(sz, sx) - p.h), a = Math.abs(rel);
+  // Défenseur battu : déséquilibré sur place, ou à terre. Le joueur passe à travers lui un court instant
+  function fool(m, p, o, k, dur, vx = 0, vz = 0) {
+    if (ctlOf(m, o)) dur *= 0.65; act(o, k, dur, { vx, vz }); o.noBall = Math.max(o.noBall, dur + 0.1); m.slip = { a: p.id, b: o.id, t: m.clock + 0.6 };
+  }
+  // Stick droit : roulette, crochet, râteau. Deux crochets opposés : elastico. Avec R1 : petit pont, passement de jambes. Avec L1 : sombrero, ballon levé pour soi.
+  // Le bon moment compte : devant un défenseur qui vient, le geste le bat ; répété dans le vide, il protège de moins en moins
+  function skill(m, p, sx, sz, c) {
+    const b = m.ball, dir = Math.atan2(sz, sx), chain = p.act && p.act.k === 'cut' && p.act.from !== undefined && p.act.t < 0.3 && c ? p.act : null;
+    if ((p.act && !chain) || p.stam < 0.08) return false;
+    const base = chain ? chain.from : p.h, rel = wrap(dir - base), a = Math.abs(rel); if (chain && (a < 0.7 || a > 2.4 || Math.sign(rel) === chain.d)) return false;
+    // Le défenseur visé : devant, le plus proche
+    let o = null, d = 9, off = 9;
+    for (const q of m.players) {
+      if (q.team === p.team || q.out || q.jail || gone(q)) continue;
+      const e = hyp(q.x - p.x, q.z - p.z), f = Math.abs(wrap(Math.atan2(q.z - p.z, q.x - p.x) - base)); if (e < d && f < 1.1) { o = q; d = e; off = f; }
+    }
+    const lunge = o && o.act && (o.act.k === 'tackle' || o.act.k === 'slide'), shut = o ? ((p.vx - o.vx) * (o.x - p.x) + (p.vz - o.vz) * (o.z - p.z)) / (d || 1) : 0;
+    const due = !!c && !!o && !o.gk && (lunge ? d < 2.8 : !o.act && d > 0.85 && d < 2.1 && shut > 1.5); // juste devant un défenseur dont on s'approche, ou qui se jette
+    const mod = c && !chain ? c.inp.fin ? 'fin' : c.inp.sw ? 'chip' : null : null;
     p.stam = Math.max(0, p.stam - 0.08);
-    let name, h = p.h, v;
-    if (a < 0.7) { name = 'Roulette'; p.safe = 0.42; v = 5.4; act(p, 'spin', 0.42); }
-    else if (a < 2.2) { name = 'Crochet'; h = p.h + Math.sign(rel) * 1.25; p.safe = 0.34; v = 8.2; act(p, 'cut', 0.3, { d: Math.sign(rel) }); }
+    let name, h = p.h, v, won = false, by = 0;
+    const tell = () => { const near3 = o && d < 3, n = style(m, p, name, won ? 0.2 : near3 ? 0.14 : 0.04); m.ev.push({ k: 'skill', name, team: p.team, id: p.id, n, won: won ? 1 : 0 }); p.last = m.clock; return true; };
+    if (mod === 'fin' && a < 0.9) { // petit pont : bien en face et tout près, le ballon file entre les jambes ; de travers, le défenseur le prend
+      name = 'Petit pont'; const u = o && d < 3 && off < 0.6 ? Math.atan2(o.z - p.z, o.x - p.x) : base, sp = 8.5 + hyp(p.vx, p.vz) * 0.25;
+      won = !!o && !o.gk && !(o.act && o.act.k === 'slide') && d > 0.7 && d < 2.3 && off < 0.42;
+      release(m, p); act(p, 'kick', 0.28); p.h = u; b.pk = 'self'; b.vx = Math.cos(u) * sp; b.vz = Math.sin(u) * sp; b.vy = 0; b.target = p; b.tt = 0; if (won) fool(m, p, o, 'duped', 0.75); return tell();
+    }
+    if (mod === 'chip') { // sombrero vers l'avant ; vers l'arrière ou le côté, le ballon monte pour soi : à reprendre de volée ou en retourné
+      const up = a >= 0.9, g = m.world.g, T = (up ? 1 : 1.12) * Math.sqrt(15 / g), sp = up ? 0.9 : clamp(hyp(p.vx, p.vz) * 0.95, 4.5, 8.3) / Math.sqrt(15 / g); name = up ? 'Ballon levé' : 'Sombrero';
+      won = !up && !!o && d > 0.8 && d < 2.6 && off < 0.6; if (!up && o && d < 3 && off < 0.6) p.h = Math.atan2(o.z - p.z, o.x - p.x);
+      release(m, p); act(p, 'scoop', 0.32); p.noBall = T * 0.55; b.pk = 'self'; b.vx = Math.cos(p.h) * sp; b.vz = Math.sin(p.h) * sp; b.vy = g * T / 2; b.target = p; b.tt = 0; if (won) fool(m, p, o, 'duped', 0.8); return tell();
+    }
+    if (mod === 'fin') { // passement de jambes : le défenseur mord du côté du stick, il faut partir de l'autre
+      name = 'Passement de jambes'; const e = Math.sign(rel) || 1; act(p, 'step', 0.36, { d: e }); p.safe = 0.25;
+      won = !!o && !o.gk && !o.act && d < 3.2; if (won) { const q = base + e * PI2; fool(m, p, o, 'duped', 0.42, Math.cos(q) * 4.5, Math.sin(q) * 4.5); } return tell();
+    }
+    if (chain) { name = 'Elastico'; h = base + Math.sign(rel) * 0.9; p.safe = 0.5; v = 9.2; act(p, 'cut', 0.32, { d: Math.sign(rel) }); }
+    else if (a < 0.7) { name = 'Roulette'; p.safe = 0.42; v = 5.4; act(p, 'spin', 0.42); }
+    else if (a < 2.2) { name = 'Crochet'; h = p.h + Math.sign(rel) * 1.25; p.safe = 0.34; v = 8.2; act(p, 'cut', 0.3, { d: Math.sign(rel), from: p.h }); }
     else { name = 'Râteau'; h = p.h + Math.PI; p.safe = 0.36; v = 5.6; act(p, 'drag', 0.32); }
     p.act.vx = Math.cos(h) * v; p.act.vz = Math.sin(h) * v; p.h = wrap(h);
-    m.ev.push({ k: 'skill', name, team: p.team, id: p.id });
-    gain(m, p.team, near(m.players.filter(q => q.team !== p.team), p.x, p.z).d < 3 ? 0.14 : 0.04); // un geste devant un adversaire rapporte plus
-    return true;
+    won = due || (chain && !!o && !o.gk && d < 2.4 && !gone(o));
+    if (won) { p.safe = 0.7; p.zip = 0.9; fool(m, p, o, chain ? 'fall' : 'duped', chain ? 0.8 : 0.6); }
+    else if (c && m.clock - (p.last || -9) < 1.2 && !chain) p.safe *= 0.4;
+    return tell();
   }
 
   // La clôture sépare ce joueur du ballon
@@ -894,7 +941,9 @@ const Sim = (() => {
   function take(m, p) {
     const b = m.ball;
     if (b.target && b.last && b.target.team === b.last.team && p.team === b.last.team && p !== b.last) { m.stats[p.team].ok++; gain(m, p.team, 0.06); }
-    b.owner = p; b.target = null; b.bank = 0; p.post = null; b.shot = null; b.curve = null; b.net = false; b.vx = b.vy = b.vz = 0; b.hold = 0;
+    m.chain[1 - p.team] = [];
+    if (b.pk === 'pass' && b.last && b.last !== p && b.last.team === p.team && p.run > 0 && p.duo === b.last.id) { style(m, p, 'Une-deux', 0.08); p.duo = -1; }
+    b.owner = p; b.target = null; b.bank = 0; b.slam = 0; p.post = null; b.shot = null; b.curve = null; b.net = false; b.vx = b.vy = b.vz = 0; b.hold = 0;
     p.giver = b.last && b.last !== p && b.last.team === p.team ? b.last : null;
     p.think = m.lv[p.team].think * rnd(0.5, 1.1) * (p.giver && p.giver.run > 0 && p.giver.duo === p.id ? 0.4 : 1); // une-deux : il rend vite
     p.aim = null;
@@ -904,8 +953,9 @@ const Sim = (() => {
   /* ---------- joueur humain ---------- */
   // Puissance et surdosage d'une jauge en cours
   const loaded = c => {
-    const thru = c.charge.k === 'thru', x = c.charge.t / CHARGE[c.charge.k];
-    return { pow: clamp((thru ? 0 : 0.3) + (thru ? 1 : 0.7) * x, 0, 1), ov: x > 1 ? clamp(0.12 + 0.88 * (x - 1) / RED, 0, 1) : 0 };
+    const { k, at } = c.charge, thru = k === 'thru', x = c.charge.t / CHARGE[k];
+    // Passe au sol : un appui bref la laisse douce, puis elle se tend jusqu'au trait blanc (firm). at, x : pour juger le bon moment et le bon dosage
+    return { at, x, firm: k === 'pass' ? clamp((x - 0.5) / 0.5, 0, 1) : 0, pow: k === 'pass' ? 0.2 : clamp((thru ? 0 : 0.3) + (thru ? 1 : 0.7) * x, 0, 1), ov: x > 1 ? clamp(0.12 + 0.88 * (x - 1) / RED, 0, 1) : 0 };
   };
   function human(m, c, inp, dt) {
     const b = m.ball, team = c.t, mag = hyp(inp.mx, inp.mz);
@@ -986,9 +1036,8 @@ const Sim = (() => {
             c.charge = null; c.dead.shoot = c.dead.pass = true; // feinte de frappe
             act(p, 'feint', 0.28, { vx: (aim ? aim.x : Math.cos(p.h)) * 6.5, vz: (aim ? aim.z : Math.sin(p.h)) * 6.5 });
             if (aim) p.h = Math.atan2(aim.z, aim.x);
-            p.safe = 0.3; m.ev.push({ k: 'skill', name: 'Feinte de frappe', team, id: p.id });
-          } else if (CHARGE[k]) c.charge = { k, t: 0 };
-          else { c.buf = { k, pow: 0.2, aim, mod: inp.fin ? 'fin' : inp.sw ? 'chip' : null, ttl: 0.6 }; c.charge = null; c.dead[k] = true; } // la passe part à l'appui
+            p.safe = 0.3; m.ev.push({ k: 'skill', name: 'Feinte de frappe', team, id: p.id, n: style(m, p, 'Feinte de frappe', 0.06) });
+          } else c.charge = { k, t: 0, at: m.clock, mod: k !== 'pass' ? null : inp.fin ? 'fin' : inp.sw ? 'chip' : null };
         }
       } else if (!c.dead[k]) {
         if (k === 'pass' && down) c.press = true;
@@ -1004,7 +1053,7 @@ const Sim = (() => {
       // Super frappe prête : pas de zone rouge, elle part à jauge pleine
       const x = c.charge.t / CHARGE[c.charge.k], max = c.charge.k === 'shoot' && m.sup[team] >= 1 ? 1 : 1 + RED;
       if (!inp[c.charge.k] || x >= max) {
-        c.buf = { k: c.charge.k, ...loaded(c), aim, mod: inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null, ttl: 0.7 };
+        c.buf = { k: c.charge.k, ...loaded(c), aim, mod: c.charge.mod || (inp.fin ? 'fin' : inp.sw || (c.charge.k === 'thru' && c.charge.chip) ? 'chip' : null), ttl: 0.7 };
         if (inp[c.charge.k]) c.dead[c.charge.k] = true;
         c.charge = null;
       }
@@ -1013,16 +1062,16 @@ const Sim = (() => {
       if (aim) c.buf.aim = aim;
       if (p.act && p.act.pend) { /* geste lancé : il frappe à son heure */ }
       else if ((!mine && !c.hot) || (c.buf.ttl -= dt) < 0) c.buf = null;
-      else if (b.owner === p && (!p.act || ['spin', 'cut', 'drag', 'feint', 'kick', 'head', 'tackle'].includes(p.act.k))) { play(m, p, c.buf); c.buf = null; }
+      else if (b.owner === p && (!p.act || ['spin', 'cut', 'drag', 'feint', 'kick', 'head', 'tackle', 'step'].includes(p.act.k))) { play(m, p, c.buf); c.buf = null; }
     }
-    if (inp.skill && b.owner === p && !p.gk && c.skillCd <= 0 && skill(m, p, inp.skill.x, inp.skill.z)) c.skillCd = 0.5;
+    if (inp.skill && b.owner === p && !p.gk && (c.skillCd <= 0 || (p.act && p.act.k === 'cut')) && skill(m, p, inp.skill.x, inp.skill.z, c)) c.skillCd = 0.5;
     c.prev = { ...inp };
     const to = b.owner === p && !c.buf && !(c.charge && c.charge.k === 'thru' && aim && atWall(m, p, aim)) && choose(m, p, aim || { x: Math.cos(p.h), z: Math.sin(p.h) }, 0, false); c.tgt = to ? to.id : -1;
 
     // Déplacement
     p = m.players[c.pid];
     p.spr = inp.sprint && mag > 0.3; p.jock = inp.jockey;
-    const v = inp.jockey ? 3.9 : p.spr ? sprintOf(p) : JOG;
+    const v = inp.jockey ? 3.9 : p.spr ? sprintOf(p) * (p.zip > 0 ? 1.15 : 1) : JOG; // un défenseur battu : un bref coup de rein
     let wx = inp.mx * v, wz = inp.mz * v;
     if (b.target === p || (c.hot && !b.owner)) {
       const n = intercept(m, p), i = route(m, p, n.x, n.z), dx = i.x - p.x, dz = i.z - p.z, d = hyp(dx, dz) || 1, k = Math.min(1, d / 0.6) * SPRINT;
@@ -1270,7 +1319,7 @@ const Sim = (() => {
   /* ---------- corps ---------- */
   function moveP(m, p, dt) {
     const b = m.ball; if (p.jail) return; // l'assistant s'en occupe
-    p.noBall -= dt; p.run -= dt; p.safe -= dt;
+    p.noBall -= dt; p.run -= dt; p.safe -= dt; p.zip -= dt;
     const a = p.act;
     if (a) {
       a.t += dt;
@@ -1319,7 +1368,8 @@ const Sim = (() => {
   function collide(m) {
     const P = m.players;
     for (let i = 0; i < P.length; i++) for (let j = i + 1; j < P.length; j++) {
-      const a = P[i], b = P[j], dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz);
+      const a = P[i], b = P[j]; if (m.slip && m.clock < m.slip.t && (m.slip.a === a.id && m.slip.b === b.id || m.slip.a === b.id && m.slip.b === a.id)) continue;
+      const dx = b.x - a.x, dz = b.z - a.z, d = hyp(dx, dz);
       if (d < 0.72 && d > 1e-4 && a.y < 0.5 && b.y < 0.5 && !gone(a) && !gone(b)) {
         const o = (0.72 - d) / 2 / d;
         a.x -= dx * o; a.z -= dz * o; b.x += dx * o; b.z += dz * o;
@@ -1333,7 +1383,7 @@ const Sim = (() => {
     if (own && !(b.hold > 0)) for (const p of m.players) {
       const a = p.act; if (!a || a.k !== 'smother' || a.hit || own.team === p.team || a.t / a.dur > 0.5) continue;
       if (hyp(p.x + Math.cos(p.h) * 0.6 - b.x, p.z + Math.sin(p.h) * 0.6 - b.z) > 0.85 || b.y > 1) continue;
-      a.hit = true; const long = a.dur; a.dur = 1.3; /* battu, il reste au sol */ if (own.safe > 0 || own.act && ['spin', 'cut', 'drag', 'feint'].includes(own.act.k)) continue; // un geste au bon moment l'élimine
+      a.hit = true; const long = a.dur; a.dur = 1.3; /* battu, il reste au sol */ if (own.safe > 0 || own.act && ['spin', 'cut', 'drag', 'feint', 'step'].includes(own.act.k)) continue; // un geste au bon moment l'élimine
       if (Math.random() > m.lv[p.team].gk * 0.9) continue;
       a.dur = long; const o = own; o.noBall = 0.9; act(o, 'fall', 0.7, { vx: o.vx * 0.6, vz: o.vz * 0.6 });
       m.stats[p.team].tackles++; gain(m, p.team, 0.1); b.last = o; take(m, p); b.hold = 0.01; m.ev.push({ k: 'save' }); return;
@@ -1412,11 +1462,20 @@ const Sim = (() => {
       }
       if (b.y > 2.25 || d > (b.target === p ? 0.95 : 0.74)) continue;
       if (b.shot && b.shot.by.team === p.team && b.shot.t < 0.4) continue;
+      if (b.pk === 'self' && b.last === p && b.y > 0.8) continue; // ballon levé pour soi : il le laisse redescendre
       if (d < bd) { bd = d; best = p; }
     }
     if (!best) return;
     const p = best, c = ctlOf(m, p), isMe = !!c;
-    if (isMe && c.buf) { if (b.target === p) { m.stats[p.team].ok++; gain(m, p.team, 0.06); } const cmd = c.buf; c.buf = null; play(m, p, cmd, true); return; }
+    if (isMe && !c.buf && c.charge && c.charge.k === 'pass') { c.buf = { k: 'pass', ...loaded(c), aim: null, mod: c.charge.mod }; const l = hyp(c.inp.mx, c.inp.mz); if (l > 0.25) c.buf.aim = { x: c.inp.mx / l, z: c.inp.mz / l }; c.charge = null; c.dead.pass = true; } // bouton encore tenu : la remise part en une touche
+    if (isMe && c.buf) {
+      if (b.target === p) { m.stats[p.team].ok++; gain(m, p.team, 0.06); } const cmd = c.buf; c.buf = null;
+      if (cmd.k !== 'shoot' && b.last && b.last !== p && b.last.team === p.team) style(m, p, 'Une touche', 0.04);
+      play(m, p, cmd, true); return;
+    }
+    if (b.slam > 0.1 && b.target === p && Math.random() < 0.15 + b.slam) { // passe trop forte : contrôle raté, le ballon lui échappe
+      const a = Math.atan2(b.vz, b.vx) + rnd(-0.8, 0.8), u = 5 + b.slam * 4; b.slam = 0; b.vx = Math.cos(a) * u; b.vz = Math.sin(a) * u; b.vy = rnd(1, 2.5); p.noBall = 0.25; m.ev.push({ k: 'kick', p: 0.2 }); return;
+    }
     const gd = hyp(dirOf(p.team) * m.L / 2 - p.x, p.z);
     if (!isMe && b.y > 0.6 && gd < 9 && b.last && b.last.team === p.team && b.fate < 0.75) { shoot(m, p, rnd(0.3, 0.7), null, null, true); return; }
     if (v > 17 && b.target !== p) { // trop fort : contré
@@ -1480,7 +1539,7 @@ const Sim = (() => {
     for (const p of m.players) { p.wx = p.wz = 0; if (p.team === t && !p.gk && !p.jail && (p === hero || !gone(p))) p.act = null; }
     const own = m.ctrl.filter(c => c && c.t === t); m.party = own.length ? PARTY : 0;
     if (own.length === 1 && !own[0].fixed && !hero.gk && !hero.jail) own[0].pid = hero.id; // c'est le buteur qu'on fait fêter
-    m.ev.push({ k: 'goal', team: t, how: b.shot && b.shot.by === hero && b.shot.g || undefined }); litter(m, t, 3);
+    m.ev.push({ k: 'goal', team: t, how: b.shot && b.shot.by === hero && b.shot.g || undefined, list: m.chain[t].length > 1 ? m.chain[t].slice(-4) : undefined }); litter(m, t, 3);
   }
 
   function step(m, inputs = []) {
