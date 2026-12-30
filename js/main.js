@@ -132,15 +132,16 @@
   const steps = {}, syncs = [], sync = () => syncs.forEach(f => f());
   // Au salon, l'invité voit les réglages de l'hôte sans pouvoir y toucher
   const guest = () => Net.role === 'guest', cfg = k => guest() && room && room.set ? room.set[k] : opt[k];
+  const shown = () => guest() && room && room.set ? { ...room.set, team: room.solo ? room.set.team : myPick() } : opt;
   function choices(id, list, key, after, get = () => opt[key]) {
-    const el = $(id), shared = id.startsWith('l-'); if (shared) get = () => cfg(key);
+    const el = $(id);
     el.innerHTML = list.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('');
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; opt[key] = +b.dataset.v; sync(); save(); Audio2.play({ k: 'ui' }); after(); });
-    syncs.push(() => el.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.v === get()); if (shared) b.disabled = guest(); }));
+    syncs.push(() => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === get())));
   }
   // Réglage sur une ligne : gauche et droite changent la valeur
   function stepper(id, label, list, key, after, allowed = () => true, src = () => opt, put = v => { src()[key] = v; }) {
-    const el = $(id); el.className = 'brick step'; el.tabIndex = 0; el.setAttribute('role', 'spinbutton'); el.setAttribute('aria-label', label);
+    const el = $(id); el.classList.add('brick', 'step'); el.tabIndex = 0; el.setAttribute('role', 'spinbutton'); el.setAttribute('aria-label', label);
     el.innerHTML = `<span>${label}</span><button tabindex="-1" data-d="-1" aria-label="${label}, choix précédent"></button><output></output><button tabindex="-1" data-d="1" aria-label="${label}, choix suivant"></button>`;
     const open = () => el.getAttribute('aria-disabled') !== 'true';
     const turn = d => {
@@ -152,26 +153,25 @@
     syncs.push(() => { const i = Math.max(0, list.findIndex(q => q[0] === src()[key])); el.querySelector('output').textContent = list[i][1]; el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuemin', 1); el.setAttribute('aria-valuemax', list.length); el.setAttribute('aria-valuetext', list[i][1]); });
   }
   const NS = [[3, '3 contre 3'], [4, '4 contre 4'], [5, '5 contre 5'], [11, '11 contre 11']], MINS = [[2, '2 min'], [3, '3 min'], [5, '5 min']], LV = [[0, 'Facile'], [1, 'Normal'], [2, 'Difficile']];
-  stepper('o-n', 'Joueurs', NS, 'n', soon); choices('l-n', NS, 'n', () => lobby());
-  stepper('o-vs', 'Ordinateur', LV, 'vs', () => {}); choices('l-lv', LV, 'vs', () => lobby());
-  stepper('o-min', 'Durée', MINS, 'min', () => {}); choices('l-min', MINS, 'min', () => lobby());
+  stepper('o-n', 'Joueurs', NS, 'n', soon); stepper('l-n', 'Joueurs', NS, 'n', () => lobby(), () => true, shown);
+  stepper('o-vs', 'Ordinateur', LV, 'vs', () => {}); stepper('l-lv', 'Ordinateur', LV, 'vs', () => lobby(), () => true, shown);
+  stepper('o-min', 'Durée', MINS, 'min', () => {}); stepper('l-min', 'Durée', MINS, 'min', () => lobby(), () => true, shown);
   const PL = [[0, 'Parc'], [Sim.NIGHT, 'Parc de nuit'], [1, 'Toit'], [2, 'Plage'], [3, 'Lune']];
   const GO = [[0, 'Avec gardien'], [1, 'Petites, sans gardien']];
-  stepper('o-mini', 'Cages', GO, 'mini', soon); choices('l-mini', GO, 'mini', () => lobby());
+  stepper('o-mini', 'Cages', GO, 'mini', soon); stepper('l-mini', 'Cages', GO, 'mini', () => lobby(), () => true, shown);
   const LAW = [[0, 'Comique'], [1, 'Sévère']];
-  stepper('o-law', 'Arbitre', LAW, 'law', () => {}); choices('l-law', LAW, 'law', () => lobby());
-  stepper('o-place', 'Terrain', PL, 'place', soon); choices('l-place', PL, 'place', () => lobby());
-  choices('l-cup', [[0, 'Match simple'], [1, 'Tournoi à 4 équipes']], 'cup', () => lobby()); choices('l-best', [[0, 'Sans fin'], [3, '3 victoires'], [5, '5 victoires']], 'best', () => lobby());
-  syncs.push(() => { $('bestRow').hidden = !!cfg('cup') && !cfg('solo'); }); // le tournoi a déjà son vainqueur
-  choices('l-solo', [[0, '1 contre 1'], [1, 'Un joueur chacun']], 'solo', () => { for (const p of [me0, ...Net.guests]) p.team = -1; lobby(); });
-  choices('l-fill', [[0, 'Personne'], [1, 'L’ordinateur']], 'fill', () => lobby());
+  stepper('o-law', 'Arbitre', LAW, 'law', () => {}); stepper('l-law', 'Arbitre', LAW, 'law', () => lobby(), () => true, shown);
+  stepper('o-place', 'Terrain', PL, 'place', soon); stepper('l-place', 'Terrain', PL, 'place', () => lobby(), () => true, shown);
+  stepper('l-cup', 'Formule', [[0, 'Match simple'], [1, 'Tournoi à 4']], 'cup', () => lobby(), () => true, shown); stepper('l-best', 'Série', [[0, 'Sans fin'], [3, '3 victoires'], [5, '5 victoires']], 'best', () => lobby(), () => true, shown);
+  syncs.push(() => { $('l-best').hidden = !!cfg('cup') && !cfg('solo'); }); // le tournoi a déjà son vainqueur
+  stepper('l-solo', 'Mode', [[0, '1 contre 1'], [1, 'Un joueur chacun']], 'solo', () => { for (const p of [me0, ...Net.guests]) p.team = -1; lobby(); }, () => true, shown);
+  stepper('l-fill', 'Places vides', [[0, 'Personne'], [1, 'L’ordinateur']], 'fill', () => lobby(), () => true, shown);
   const TL = TEAMS.map((t, i) => [i, t.n + ' 98']), RL = [[-1, 'Au hasard'], ...TL], notMine = v => v !== opt.team;
   const mates98 = after => () => { if (opt.rival === opt.team) { opt.rival = -1; sync(); save(); } after(); }; // on ne joue pas contre sa propre équipe
   const relobby = () => { if (guest()) return; rivalKit = pickRival(); cupKits = draw4(); lobby(); };
   stepper('o-team', 'Ton équipe', TL, 'team', mates98(soon)); 
   // En 1 contre 1, chacun règle la sienne : l'hôte dans ses réglages, l'invité en la demandant à l'hôte. Une équipe déjà prise est sautée
   const taken = v => !!room && !room.solo && room.list.some((p, i) => i !== you0 && !p.off && p.team >= 0 && p.pick === v), myPick = () => { const p = room && room.list[you0]; return p && TEAMS[p.pick] ? p.pick : 0; };
-  const shown = () => guest() && room && room.set ? { team: room.solo ? room.set.team : myPick(), rival: room.set.rival } : opt;
   stepper('l-team', 'Ton équipe', TL, 'team', () => { if (!guest()) mates98(relobby)(); }, v => !taken(v), shown, v => { if (!guest()) opt.team = v; else if (room.list[you0]) { room.list[you0].pick = v; Net.pick(v); } });
   stepper('o-rival', 'Adversaire', RL, 'rival', soon, notMine); stepper('l-rival', 'Adversaire', RL, 'rival', relobby, v => notMine(v) && !taken(v), shown, v => { opt.rival = v; });
   const nameOf = (list, v) => (list.find(q => q[0] === v) || list[0])[1];
@@ -745,23 +745,27 @@
     const cups = room.kits.length > 2, me = room.list[you], seated = !solo && !!me && !me.off && me.team >= 0, vacant = [...room.kits.keys()].filter(t => !room.list.some(p => !p.off && p.team === t));
     // « Un joueur chacun » : l'hôte règle les deux équipes. Sinon chacun la sienne, et l'hôte celle de l'ordinateur s'il joue
     const step = (id, label, on, lock) => { const e = $(id); e.hidden = !on; e.tabIndex = lock ? -1 : 0; e.setAttribute('aria-disabled', !!lock); e.setAttribute('aria-label', label); e.firstElementChild.textContent = label; if (lock && e === document.activeElement) $('leave').focus({ preventScroll: true }); };
-    step('l-team', solo ? 'À gauche' : 'Ton équipe', solo || seated, guest() && (solo || room.playing)); step('l-rival', solo ? 'À droite' : 'Adversaire', solo || (!cups && vacant.length), guest()); sync();
+    step('l-team', solo ? 'À gauche' : 'Ton équipe', solo || seated, guest() && (solo || room.playing)); step('l-rival', solo ? 'À droite' : 'Adversaire', solo || (!cups && vacant.length), guest());
+    for (const id of ['l-solo', 'l-fill', 'l-n', 'l-mini', 'l-cup', 'l-best', 'l-min', 'l-place', 'l-law', 'l-lv']) { const e = $(id); e.tabIndex = guest() ? -1 : 0; e.setAttribute('aria-disabled', guest()); } sync();
     $('swap').hidden = !cups || !seated; $('join2').hidden = solo || Net.role !== 'host' || !(pads || !me0.on);
     $('join2').textContent = me0.on ? 'Ne pas jouer sur l’ordinateur' : 'Jouer aussi sur l’ordinateur';
-    const rule = solo ? `Un joueur chacun : chaque personne garde son joueur, ${room.fill ? 'l’ordinateur complète les équipes' : 'l’ordinateur n’en dirige aucun'}. On choisit les côtés juste après.` : cups ? 'Tournoi : chacun choisit et dirige toute une équipe, l’ordinateur prend les autres.' : '1 contre 1 : chacun choisit et dirige toute son équipe. S’il manque quelqu’un, l’ordinateur prend sa place ; les autres regardent.';
-    $('lobbyHint').textContent = Net.role === 'host' ? 'Donne ce code à tes amis. ' + rule : `${rule} ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte règle le match et le lance quand tout le monde est là.'}`;
+    const rule = solo ? `Chacun garde son joueur, ${room.fill ? 'l’ordinateur complète les équipes' : 'sans ordinateur'}. Les côtés se choisissent juste après.` : cups ? 'Chacun choisit et dirige son équipe. L’ordinateur prend les autres.' : 'Chacun choisit et dirige son équipe. Au-delà de deux, on regarde.';
+    $('lobbyHint').textContent = rule; $('lobbyWait').textContent = room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte lance le match quand tout le monde est là.';
     // Les joueurs, une ligne chacun : ceux qui jouent dans l'ordre des places, puis ceux qui regardent
+    const kept = document.activeElement, L = $('l-team'), R = $('l-rival'), first = $('l-solo'); first.before(L, R); // les deux choix d'équipe vivent dans le tableau, sauf en « Un joueur chacun »
     const T = dressed(), el = (t, x, c) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; }, box = $('roster'), head = el('tr'), body2 = el('tbody');
-    for (const h of ['Joueur', ...(solo ? [] : ['Équipe']), 'Rôle', 'Ping']) { const e = el('th', h); e.scope = 'col'; head.append(e); }
+    for (const h of ['Joueur', ...(solo ? [] : ['Équipe']), cups ? 'Match' : 'Rôle', 'Ping']) { const e = el('th', h); e.scope = 'col'; head.append(e); }
     const line = (name, t, role, i) => {
       const r = el('tr', undefined, i < 0 ? 'ai' : i === you ? 'me' : ''), n = el('td', name); if (i === you) n.append(el('small', 'toi')); r.append(n);
-      if (!solo) { const c = el('td', T[t] ? T[t].n : 'Regarde ce match'); if (T[t]) { const f = el('i'); f.style.background = `linear-gradient(115deg,${T[t].c} 62%,${T[t].r || T[t].s} 62%)`; c.prepend(f); if (cups) c.append(el('small', ROUND[t >> 1])); } r.append(c); }
-      const g = el('td', i > 0 ? '' : '–'); if (i > 0) { g.className = 'ping'; g.dataset.i = i; } r.append(el('td', role), g); body2.append(r);
+      const pick = solo || t < 0 ? null : i === you ? L : i < 0 && !R.hidden && !R.closest('tr') ? R : null; if (pick) { const c = el('td', undefined, 'pick'); c.append(pick); r.append(c); }
+      else if (!solo) { const c = el('td', T[t] ? T[t].n : 'Regarde ce match'); if (T[t]) { const f = el('i'); f.style.background = `linear-gradient(115deg,${T[t].c} 62%,${T[t].r || T[t].s} 62%)`; c.prepend(f); } r.append(c); }
+            const g = el('td', i > 0 ? '' : '–'); if (i > 0) { g.className = 'ping'; g.dataset.i = i; } r.append(el('td', cups ? t < 0 ? '–' : ROUND[t >> 1] : role), g); // en tournoi, savoir qui on rencontre compte plus que le rôle
+       body2.append(r);
     };
     const who = room.list.map((p, i) => ({ ...p, i })).filter(p => !p.off), role = p => p.i ? p.pad ? 'Téléphone' : 'Invité' : 'Hôte';
     if (solo) who.forEach(p => line(p.name, -1, role(p), p.i));
     else { room.kits.forEach((_, t) => { const p = who.find(q => q.team === t); if (p) line(p.name, t, role(p), p.i); else line('Ordinateur', t, '–', -1); }); who.filter(p => p.team < 0).forEach(p => line(p.name, -1, role(p), p.i)); }
-    const top = el('thead'); top.append(head); box.replaceChildren(top, body2);
+    const top = el('thead'); top.append(head); box.replaceChildren(top, body2); if (kept !== document.activeElement && [L, R].includes(kept) && !kept.hidden && kept.tabIndex >= 0) kept.focus({ preventScroll: true });
     drawPings();
   }
   // Ceux qui jouent, avec leur équipe ; les autres regardent
@@ -954,6 +958,11 @@
     if ($('party').contains(a) && k === 'left' && !a.previousElementSibling.matches('button')) return $('addOne').focus();
     if (a.role === 'tab' && (k === 'left' || k === 'right')) { Audio2.play({ k: 'move' }); return openTab(screen, tabs[screen].at + (k === 'left' ? -1 : 1)); }
     if (steps[a.id] && (k === 'left' || k === 'right')) return steps[a.id](k === 'left' ? -1 : 1);
+    // Salon : gauche et droite changent une valeur ; haut et bas parcourent le tableau, puis les réglages, puis les boutons, en boucle
+    if (screen === 'lobby' && !sure && (k === 'up' || k === 'down')) {
+      const s = list.filter(b => steps[b.id]).sort((p, q) => !!q.closest('tr') - !!p.closest('tr')), low = $('launch').offsetParent ? $('launch') : $('lobbyOk').offsetParent ? $('lobbyOk') : $('leave'), ring = [$('copy'), ...s, low], inGo = a.closest('.go'), i = inGo ? ring.length - 1 : a.closest('.codeline') ? 0 : ring.indexOf(a), b = ring[(i + (k === 'up' ? -1 : 1) + ring.length) % ring.length];
+      b.focus(); b.scrollIntoView({ block: 'nearest' }); Audio2.play({ k: 'move' }); return;
+    }
     const r = a.getBoundingClientRect(), dx = k === 'left' ? -1 : k === 'right' ? 1 : 0, dy = k === 'up' ? -1 : k === 'down' ? 1 : 0;
     if (!dx && !dy) return;
     let best = null, bs = 1e9;
