@@ -42,6 +42,8 @@ const Film = (() => {
   const pre = s => { for (let i = 0; i < s * 20; i++) { time += 0.05; S.st.crowd.tick(time, 0.05, S.m, { x: 0 }, false, true); } };
   const shake = (t, a, d = 9) => { const k = t < 0 ? 0 : a * Math.exp(-t * d); return [Math.sin(t * 71) * k, Math.sin(t * 93 + 1) * k]; };
 
+  // De nuit, le titre du jeu paraît terne : ses lettres reçoivent plus de lumière et des couleurs plus franches (s : saturation)
+  const vivid = (list, k, s) => { let M; for (const o of list) { M = M || Object.assign(o.material.clone(), { color: new T.Color(k, k, k) }); o.material = M; const c = o.geometry.attributes.color; for (let i = 0; i < c.count; i++) { const v = [c.getX(i), c.getY(i), c.getZ(i)], l = v[0] * 0.25 + v[1] * 0.6 + v[2] * 0.15; c.setXYZ(i, ...v.map(x => Math.max(0, l + (x - l) * s))); } c.needsUpdate = true; } };
   const shots = [];
   const add = (id, from, to, place, init, frame) => shots.push({ id, from, to, place, init, frame });
   const bar = n => M0 + (n - 1) * BAR; // début de la mesure n
@@ -147,7 +149,7 @@ const Film = (() => {
     [2, 3, 1].forEach((n, i) => at(n, { x: x + [-4.4, 4.2, -6.4][i], z: z + 2.2 + i * 0.5 - t * 2, h: -PI / 2, v: 7, ph: ph(t * 7) + i * 2, a: 'call' })); const [a, b] = shake(t - E, 0.14); look(x - 0.9 + a, 0.7 + b, z + 4.3, x + 0.1, 1.75, z, 42, 0.03); over.flash = 0.9 * inn(t, 1.08, 1.18); });
   // 16. Le titre
   const HITS = M0 + 16 * BAR; // dernier accord
-  add('titre', bar(16.22), HITS + 4.1, NIGHT, () => { lots(0); lots(1); pre(3); const l = X.l = S.st.title(); S.scene.add(l.g); l.g.position.set(0, 0, 10); X.top = new T.Group(); l.g.add(X.top); X.h = S.st.player(0, S.kit[0], 0, false, 10, LOOKS[HERO], X.top); X.cf = S.st.confetti(X.cg = new T.Group()); X.cg.position.set(0, 0, 10.2); X.cg.scale.setScalar(1.15); S.scene.add(X.cg); X.o = X.l.letters.map((_, i) => i < 8 ? i + 5 : i - 8); }, t => {
+  add('titre', bar(16.22), HITS + 4.1, NIGHT, () => { lots(0); lots(1); pre(3); const l = X.l = S.st.title(); S.scene.add(l.g); vivid(l.letters, 1.85, 1.35); l.g.position.set(0, 0, 10); X.top = new T.Group(); l.g.add(X.top); X.h = S.st.player(0, S.kit[0], 0, false, 10, LOOKS[HERO], X.top); X.cf = S.st.confetti(X.cg = new T.Group()); X.cg.position.set(0, 0, 10.2); X.cg.scale.setScalar(1.15); S.scene.add(X.cg); X.o = X.l.letters.map((_, i) => i < 8 ? i + 5 : i - 8); }, t => {
     const N = HITS - bar(16.22), st = N * 0.9 / 13; heat(1, 1); const l = X.l, land = N; // VOXEL d'abord dans l'ordre d'ajout : FOOTBALL (0 à 7) puis VOXEL (8 à 12)
     l.letters.forEach((o, i) => { const k = cl((t - i * st) / 0.24) - 1, e = 1 + 2.4 * k * k * k + 1.4 * k * k; o.visible = t >= i * st; if (i < 8) o.position.y = (e - 1) * 1.6; else o.position.y = (1 - out3((t - i * st) / 0.2)) * 4; });
     const f = cl((t - land + 0.42) / 0.42), y = t < land ? 9 * (1 - f * f) : 0, on = t > land - 0.42, c = t - land; X.top.visible = on;
