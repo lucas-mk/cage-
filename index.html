@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=31da3897">
+<link rel="stylesheet" href="style.css?v=84f9ea4a">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -135,7 +135,7 @@
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <p id="version">Version du 30 décembre à 08:33</p>
+  <p id="version">Version du 30 décembre à 10:38</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -155,7 +155,9 @@
   <div class="codeline"><strong id="lobbyCode"></strong><button id="copy">Copier l’invitation</button><button id="addPhone" class="hostonly">Ajouter un téléphone</button></div>
   <div id="scan" class="hostonly"><canvas id="qr" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><div><h2>Scanne avec ton téléphone</h2><p>Il devient ta manette, le match reste sur cet écran. Rien à installer, jusqu’à 9 téléphones.</p><p>Si ça bloque en Wi-Fi, passe le téléphone en 4G ou 5G.</p></div></div>
   <p id="lobbyHint"></p>
-  <div class="settings hostonly">
+  <table id="roster" aria-label="Joueurs du salon"></table>
+  <div class="settings">
+  <h2 class="guestonly">Réglages du match, choisis par l’hôte</h2>
   <div id="l-team"></div>
   <div id="l-rival"></div>
   <div class="row"><h2>Mode</h2><div class="opts" id="l-solo"></div></div>
@@ -169,14 +171,12 @@
   <div class="row"><h2>Arbitre</h2><div class="opts" id="l-law"></div></div>
   <div class="row duel"><h2>Ordinateur</h2><div class="opts" id="l-lv"></div></div>
   </div>
-  <div class="sides"><div><h2 id="side0">Ton équipe</h2><ul id="roster0"></ul></div><div><h2 id="side1">Adversaires</h2><ul id="roster1"></ul></div><div><h2 id="side2"></h2><ul id="roster2"></ul></div><div><h2 id="side3"></h2><ul id="roster3"></ul></div></div>
-  <p id="watchers"></p>
   <p class="series"></p>
   <p class="series scorers"></p>
   <p id="lobbyMsg" role="status"></p>
   <ul class="gate guestonly" aria-label="Joueurs attendus"></ul>
   <p class="gateMsg guestonly" role="status"></p>
-  <div class="go"><button class="play" id="lobbyOk" hidden>Prêt</button><button class="play hostonly" id="launch">Lancer le match</button><button id="swap">Changer d’équipe</button><button id="join2" hidden></button><button id="leave">Quitter</button></div>
+  <div class="go"><button class="play" id="lobbyOk" hidden>Prêt</button><button class="play hostonly" id="launch">Lancer le match</button><button id="swap">Changer de place</button><button id="join2" hidden></button><button id="leave">Quitter</button></div>
 </section>
 
 <section id="cup" class="panel wide">
@@ -227,7 +227,7 @@
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=f69d340f"></script>
-<script src="js/main.js?v=60d479be"></script>
+<script src="js/net.js?v=1b9ee9f1"></script>
+<script src="js/main.js?v=94b85c97"></script>
 </body>
 </html>

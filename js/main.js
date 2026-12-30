@@ -126,26 +126,29 @@
   function show(s) {
     if (screen === 'menu' && $('menu').contains(document.activeElement)) homeSel = document.activeElement.id;
     unask(); shownAt = performance.now(); screen = s; body.dataset.screen = s; size(); Touch.reset(); if (tabs[s]) openTab(s, tabs[s].at, false);
-    const f = { menu: homeSel, setup: 'go', mode: opt.solo ? 'modeSolo' : 'modeDuel', sides: Net.role === 'guest' ? '' : 'sidesGo', perso: 't-' + tabs.perso.at, train: 'dr' + (drill ? drill.i : Math.max(0, Drills.LIST.findIndex(x => !opt.drills[x.id]))), pause: 'resume', help: 'h-' + tabs.help.at, end: $('again').hidden ? 'toMenu' : 'again', online: 'create', cup: $('cupGo').hidden ? 'cupQuit' : 'cupGo', lobby: Net.role === 'guest' ? ($('swap').hidden ? 'leave' : 'swap') : 'launch' }[s];
+    const f = { menu: homeSel, setup: 'go', mode: opt.solo ? 'modeSolo' : 'modeDuel', sides: Net.role === 'guest' ? '' : 'sidesGo', perso: 't-' + tabs.perso.at, train: 'dr' + (drill ? drill.i : Math.max(0, Drills.LIST.findIndex(x => !opt.drills[x.id]))), pause: 'resume', help: 'h-' + tabs.help.at, end: $('again').hidden ? 'toMenu' : 'again', online: 'create', cup: $('cupGo').hidden ? 'cupQuit' : 'cupGo', lobby: Net.role === 'guest' ? ($('l-team').hidden || !steps['l-team'].open() ? 'leave' : 'l-team') : 'launch' }[s];
     if (f) $(f).focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
   }
   const steps = {}, syncs = [], sync = () => syncs.forEach(f => f());
+  // Au salon, l'invité voit les réglages de l'hôte sans pouvoir y toucher
+  const guest = () => Net.role === 'guest', cfg = k => guest() && room && room.set ? room.set[k] : opt[k];
   function choices(id, list, key, after, get = () => opt[key]) {
-    const el = $(id);
+    const el = $(id), shared = id.startsWith('l-'); if (shared) get = () => cfg(key);
     el.innerHTML = list.map(([v, t]) => `<button data-v="${v}">${t}</button>`).join('');
     el.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; opt[key] = +b.dataset.v; sync(); save(); Audio2.play({ k: 'ui' }); after(); });
-    syncs.push(() => el.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.v === get())));
+    syncs.push(() => el.querySelectorAll('button').forEach(b => { b.setAttribute('aria-pressed', +b.dataset.v === get()); if (shared) b.disabled = guest(); }));
   }
   // Réglage sur une ligne : gauche et droite changent la valeur
-  function stepper(id, label, list, key, after, allowed = () => true, src = () => opt) {
+  function stepper(id, label, list, key, after, allowed = () => true, src = () => opt, put = v => { src()[key] = v; }) {
     const el = $(id); el.className = 'brick step'; el.tabIndex = 0; el.setAttribute('role', 'spinbutton'); el.setAttribute('aria-label', label);
     el.innerHTML = `<span>${label}</span><button tabindex="-1" data-d="-1" aria-label="${label}, choix précédent"></button><output></output><button tabindex="-1" data-d="1" aria-label="${label}, choix suivant"></button>`;
+    const open = () => el.getAttribute('aria-disabled') !== 'true';
     const turn = d => {
-      const l = list.filter(q => allowed(q[0])), i = l.findIndex(q => q[0] === src()[key]); src()[key] = l[(Math.max(i, 0) + d + l.length) % l.length][0];
+      if (!open()) return; const l = list.filter(q => allowed(q[0])), i = l.findIndex(q => q[0] === src()[key]); put(l[(Math.max(i, 0) + d + l.length) % l.length][0]);
       sync(); save(); Audio2.play({ k: 'ui' }); after();
       if (!calm) el.querySelector(`[data-d="${d}"]`).animate([{ transform: `translateX(${d * 6}px)` }, { transform: 'none' }], 140);
     };
-    el.addEventListener('click', e => { const b = e.target.closest('button'); el.focus({ preventScroll: true }); turn(b ? +b.dataset.d : 1); }); steps[id] = turn;
+    el.addEventListener('click', e => { const b = e.target.closest('button'); el.focus({ preventScroll: true }); turn(b ? +b.dataset.d : 1); }); steps[id] = turn; turn.open = open;
     syncs.push(() => { const i = Math.max(0, list.findIndex(q => q[0] === src()[key])); el.querySelector('output').textContent = list[i][1]; el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuemin', 1); el.setAttribute('aria-valuemax', list.length); el.setAttribute('aria-valuetext', list[i][1]); });
   }
   const NS = [[3, '3 contre 3'], [4, '4 contre 4'], [5, '5 contre 5'], [11, '11 contre 11']], MINS = [[2, '2 min'], [3, '3 min'], [5, '5 min']], LV = [[0, 'Facile'], [1, 'Normal'], [2, 'Difficile']];
@@ -159,18 +162,22 @@
   stepper('o-law', 'Arbitre', LAW, 'law', () => {}); choices('l-law', LAW, 'law', () => lobby());
   stepper('o-place', 'Terrain', PL, 'place', soon); choices('l-place', PL, 'place', () => lobby());
   choices('l-cup', [[0, 'Match simple'], [1, 'Tournoi à 4 équipes']], 'cup', () => lobby()); choices('l-best', [[0, 'Sans fin'], [3, '3 victoires'], [5, '5 victoires']], 'best', () => lobby());
-  syncs.push(() => { $('bestRow').hidden = !!opt.cup && !opt.solo; }); // le tournoi a déjà son vainqueur
+  syncs.push(() => { $('bestRow').hidden = !!cfg('cup') && !cfg('solo'); }); // le tournoi a déjà son vainqueur
   choices('l-solo', [[0, '1 contre 1'], [1, 'Un joueur chacun']], 'solo', () => { for (const p of [me0, ...Net.guests]) p.team = -1; lobby(); });
   choices('l-fill', [[0, 'Personne'], [1, 'L’ordinateur']], 'fill', () => lobby());
   const TL = TEAMS.map((t, i) => [i, t.n + ' 98']), RL = [[-1, 'Au hasard'], ...TL], notMine = v => v !== opt.team;
   const mates98 = after => () => { if (opt.rival === opt.team) { opt.rival = -1; sync(); save(); } after(); }; // on ne joue pas contre sa propre équipe
-  const relobby = () => { rivalKit = pickRival(); cupKits = draw4(); lobby(); };
-  stepper('o-team', 'Ton équipe', TL, 'team', mates98(soon)); stepper('l-team', 'Ton équipe', TL, 'team', mates98(relobby));
-  stepper('o-rival', 'Adversaire', RL, 'rival', soon, notMine); stepper('l-rival', 'Adversaire', RL, 'rival', relobby, notMine);
+  const relobby = () => { if (guest()) return; rivalKit = pickRival(); cupKits = draw4(); lobby(); };
+  stepper('o-team', 'Ton équipe', TL, 'team', mates98(soon)); 
+  // En 1 contre 1, chacun règle la sienne : l'hôte dans ses réglages, l'invité en la demandant à l'hôte. Une équipe déjà prise est sautée
+  const taken = v => !!room && !room.solo && room.list.some((p, i) => i !== you0 && !p.off && p.team >= 0 && p.pick === v), myPick = () => { const p = room && room.list[you0]; return p && TEAMS[p.pick] ? p.pick : 0; };
+  const shown = () => guest() && room && room.set ? { team: room.solo ? room.set.team : myPick(), rival: room.set.rival } : opt;
+  stepper('l-team', 'Ton équipe', TL, 'team', () => { if (!guest()) mates98(relobby)(); }, v => !taken(v), shown, v => { if (!guest()) opt.team = v; else if (room.list[you0]) { room.list[you0].pick = v; Net.pick(v); } });
+  stepper('o-rival', 'Adversaire', RL, 'rival', soon, notMine); stepper('l-rival', 'Adversaire', RL, 'rival', relobby, v => notMine(v) && !taken(v), shown, v => { opt.rival = v; });
   const nameOf = (list, v) => (list.find(q => q[0] === v) || list[0])[1];
   syncs.push(() => {
     const flag = (id, t) => $(id).querySelector('output').style.setProperty('--kit', t ? `linear-gradient(115deg,${t.c} 62%,${t.r || t.s} 62%)` : 'repeating-linear-gradient(115deg,#fff 0 6px,#9db4dc 6px 12px)');
-    for (const q of ['o-', 'l-']) { flag(q + 'team', TEAMS[opt.team]); flag(q + 'rival', TEAMS[opt.rival]); }
+    for (const q of ['o-', 'l-']) { const o = q === 'l-' ? shown() : opt; flag(q + 'team', TEAMS[o.team]); flag(q + 'rival', TEAMS[o.rival]); }
     $('recap').textContent = [nameOf(TL, opt.team), nameOf(NS, opt.n), nameOf(LV, opt.vs).toLowerCase(), nameOf(MINS, opt.min), ...(opt.mini ? ['sans gardien'] : []), nameOf(PL, opt.place).toLowerCase(), 'arbitre ' + nameOf(LAW, opt.law).toLowerCase()].join(', ');
   }); sync();
 
@@ -328,7 +335,7 @@
     Net.host(hostSide(fail));
   }
   const hostSide = fail => ({
-      open() { if (!couchRoom()) hashTo(Net.code); busy(false); body.classList.remove('guest'); drawQR(); $('launch').disabled = false; if (screen === 'online') { show('lobby'); say(''); } partySay(''); lobby(); },
+      open() { if (!couchRoom()) hashTo(Net.code); busy(false); body.classList.remove('guest'); drawQR(); $('launch').disabled = false; sync(); if (screen === 'online') { show('lobby'); say(''); } partySay(''); lobby(); },
       joined(g) { g.team = -1; if (g.pad) { if (!g.look) g.look = randomLook(); if (g.name === 'Joueur') g.name = 'Joueur ' + (Net.guests.indexOf(g) + 1 + (couchRoom() ? locals.length : 0)); } Audio2.play({ k: 'ok' }); lobby(); tellPads(); live(g); },
       left(g) {
         const couch = g.pad && Net.guests.every(q => q.pad), on = g.slot >= 0 && m.ctrl[g.slot] && mode === 'host'; g.hold = { m, c: on ? m.ctrl[g.slot] : null, p: cup && cup.people.find(p => p.g === g), team: g.team, at: performance.now() };
@@ -347,7 +354,7 @@
         Audio2.play({ k: 'ok' }); if (!empty()) held = null; gateKey = '-'; lobby(); tellPads(); live(g);
       },
       nav(g, k) { body.classList.add('pad'); if (screen === 'sides') sideKey(k, g); else navigate(k, g); }, side(g, d) { if (stage2 === 'sides') shift(g, d); },
-      ok(g, v) { setOk(g, v); }, swap(g) { if (!playing && !opt.solo) { trade(g); lobby(); } }, emote(g, e) { emote(g.slot, e); }, pings() { pings = [0, ...Net.guests.map(g => g.ping)]; drawPings(); }, fail,
+      ok(g, v) { setOk(g, v); }, swap(g) { if (playing || opt.solo) return; if (g.pad) nextTeam(g); else if (opt.cup) trade(g); lobby(); }, pick(g, v) { if (!playing && !opt.solo && g.team >= 0 && TEAMS[v] && !players().some(p => p !== g && p.team >= 0 && p.pick === v)) g.pick = v; lobby(); }, emote(g, e) { emote(g.slot, e); }, pings() { pings = [0, ...Net.guests.map(g => g.ping)]; drawPings(); }, fail,
       will: makeWill, deposed(code, at) { cup = null; held = regroup = null; stage2 = 'lobby'; enter(code, { back: true, at }); banner('', 'Le match a continué sans toi, tu y retournes', 3); }
   });
   /* ---------- relève de l'hôte ---------- */
@@ -358,11 +365,11 @@
   let will = null, willKey = '', willT = 0, regroup = null;
   function makeWill(quit) {
     const on = mode === 'host' && playing, seats = Net.seats, d = owner(), first = on && lastInn ? lastInn.findIndex(p => !p.g) : -1;
-    const row = (id, name, look, team, won, slot) => ({ id, name, look, team, won: won | 0, slot });
+    const row = (id, name, look, team, won, slot, pick) => ({ id, name, look, team, won: won | 0, slot, pick });
     return {
       k: 'h', gen: Net.gen, goId, champ, goals: topGoals(30), over: mode === 'host' && m.counted ? goId : 0, opt: Object.fromEntries(LEGACY.map(k => [k, opt[k]])), rk: rivalKit, ck: cupKits, stage: stage2, playing, clock: on ? Math.round(m.clock) : 0, stats: on ? m.stats : null,
       rank: Net.guests.filter(g => !g.pad && g.id).sort((a, b) => a.lite - b.lite).map(g => g.id),
-      ppl: [...(quit ? [] : [row(seatId, Net.cleanName(opt.name), opt.look, opt.solo ? (d ? d.team : -1) : me0.on ? me0.team : -1, me0.won, first)]), ...seats.map(g => row(g.id, g.name, g.look, g.team, g.won, on ? g.slot : -1))],
+      ppl: [...(quit ? [] : [row(seatId, Net.cleanName(opt.name), opt.look, opt.solo ? (d ? d.team : -1) : me0.on ? me0.team : -1, me0.won, first, opt.team)]), ...seats.map(g => row(g.id, g.name, g.look, g.team, g.won, on ? g.slot : -1, g.pick))],
       cup: cup && { kits: cup.kits, res: cup.res, step: cup.step, n: cup.n, ppl: [...cup.people, ...seats.filter(g => g.hold && g.hold.p && !Net.guests.includes(g)).map(g => g.hold.p)].filter(p => p.g ? p.g.id : !quit).map(p => ({ id: p.g ? p.g.id : seatId, team: p.team })) }
     };
   }
@@ -374,13 +381,14 @@
   function crown(seat) {
     const w = will, at = performance.now(), int = (v, a, b) => clamp(v | 0, a, b), num = v => +v || 0; will = null; willKey = ''; cutOff = back2 = still = false; veil(); body.classList.remove('guest'); if (replay) stopReplay();
     if (!ownOpt) ownOpt = Object.fromEntries(LEGACY.map(k => [k, opt[k]]));
-    const o = w.opt; Object.assign(opt, { n: fmtOf(o.n), min: num(o.min) || 3, vs: int(o.vs, 0, 2), place: int(o.place, 0, Sim.NIGHT), mini: int(o.mini, 0, 1), law: int(o.law ?? 0, 0, 1), cup: int(o.cup, 0, 1), best: [3, 5].includes(o.best) ? o.best : 0, solo: int(o.solo, 0, 1), fill: int(o.fill, 0, 1), team: TEAMS[o.team] ? o.team : 0, rival: TEAMS[o.rival] ? o.rival : -1 }); sync();
+    const o = w.opt; Object.assign(opt, { n: fmtOf(o.n), min: num(o.min) || 3, vs: int(o.vs, 0, 2), place: int(o.place, 0, Sim.NIGHT), mini: int(o.mini, 0, 1), law: int(o.law ?? 0, 0, 1), cup: int(o.cup, 0, 1), best: [3, 5].includes(o.best) ? o.best : 0, solo: int(o.solo, 0, 1), fill: int(o.fill, 0, 1), team: TEAMS[o.team] ? o.team : 0, rival: TEAMS[o.rival] ? o.rival : -1 });
+    { const p = w.ppl.find(q => q.id === seatId); if (!opt.solo && p && TEAMS[p.pick]) { opt.team = p.pick; if (opt.rival === opt.team) opt.rival = -1; } } sync(); // je garde l'équipe que j'avais choisie
     rivalKit = TEAMS[w.rk] ? w.rk : pickRival(); cupKits = Array.isArray(w.ck) && w.ck.length === 4 ? w.ck.map(i => TEAMS[i] ? i : 0) : draw4(); stage2 = w.stage === 'sides' ? 'sides' : 'lobby'; goId = w.goId | 0; oks.clear(); startAt = 0; gate = null; gateKey = '-'; gateN += 1000; heldN += 1000; held = null; heldKey = ''; evq = []; party0();
     const live = mode === 'guest' && !!lastS && !!lastGo && lastGo.id === goId, me = w.ppl.find(p => p.id === seatId) || {}, by = {};
     champ = cleanChamp(w.champ); goals = Object.fromEntries((Array.isArray(w.goals) ? w.goals : []).slice(0, 30).map(q => [Net.cleanName(q[0]), int(q[1], 0, 999)]));
     me0.on = true; me0.team = int(me.team ?? -1, -1, 3); me0.won = int(me.won, 0, 999);
     locals = []; padsOn = ''; devices(); const dev = Input.used === 'pad' && locals[1] || locals[0]; if (opt.solo) { dev.team = me0.team; dev.at = ++order; }
-    for (const p of w.ppl.slice(0, 12)) if (p.id !== seatId) by[p.id] = seat({ id: String(p.id).slice(0, 40), name: Net.cleanName(p.name), look: Kit.cleanLook(p.look), team: int(p.team, -1, 3), won: int(p.won, 0, 999), slot: live ? int(p.slot, -1, 9) : -1 });
+    for (const p of w.ppl.slice(0, 12)) if (p.id !== seatId) by[p.id] = seat({ id: String(p.id).slice(0, 40), name: Net.cleanName(p.name), look: Kit.cleanLook(p.look), team: int(p.team, -1, 3), won: int(p.won, 0, 999), slot: live ? int(p.slot, -1, 9) : -1, pick: TEAMS[p.pick] ? p.pick : undefined });
     const who = (id, team, i) => id === seatId ? { team, name: Net.cleanName(opt.name), look: opt.look, g: null, ...(opt.solo ? { dev: dev.dev } : {}) } : by[id] ? { team, name: by[id].name, look: by[id].look, g: by[id] } : null;
     cup = w.cup ? { kits: w.cup.kits.map(i => TEAMS[i] ? i : 0), res: w.cup.res.map(q => q && [int(q[0], 0, 99), int(q[1], 0, 99)]), step: int(w.cup.step, 0, 3), n: fmtOf(w.cup.n), people: [] } : null;
     const inCup = {}; if (cup) for (const p of w.cup.ppl) { const q = who(p.id, int(p.team, 0, 3)); if (!q) continue; if (q.g) inCup[p.id] = q; else cup.people.push(q); }
@@ -503,7 +511,20 @@
     for (const p of l) if (p.team >= 0 && p.team < taken.length && !taken[p.team]) taken[p.team] = p; else p.team = -1;
     for (const p of l) if (p.team < 0 && taken.includes(null)) taken[p.team = taken.indexOf(null)] = p;
   }
-  // Prend la place suivante ; si elle est occupée, les deux échangent
+  // En 1 contre 1, l'équipe suit la personne : pick. Celle de l'hôte est dans ses réglages
+  Object.defineProperty(me0, 'pick', { get: () => opt.team, set: v => { opt.team = v; } });
+  const players = () => [...(me0.on ? [me0] : []), ...Net.guests];
+  // L'équipe de chaque place. Deux personnes n'ont jamais la même : c'est le dernier assis qui en change ; l'ordinateur prend parmi celles qui restent
+  function dealt() {
+    const used = [], out = Array(sides()).fill(-1), free = (...l) => { let v = l.find(q => TEAMS[q] && !used.includes(q)); if (v === undefined) { const r = TEAMS.map((_, i) => i).filter(i => !used.includes(i)); v = r[Math.floor(Math.random() * r.length)]; } used.push(v); return v; };
+    const all = players(), l = all.filter(p => p.team >= 0 && p.team < out.length).sort((a, b) => !!b.sat - !!a.sat);
+    for (const p of l) { const v = free(p.pick, opt.cup ? cupKits[p.team] : rivalKit); if (v !== p.pick) p.pick = v; out[p.team] = v; } for (const p of all) p.sat = l.includes(p);
+    out.forEach((v, t) => { if (v < 0) out[t] = opt.cup ? free(cupKits[t]) : l.length ? rivalKit = free(opt.rival, rivalKit) : free(t ? rivalKit : opt.team); });
+    if (opt.cup) cupKits = out; return out;
+  }
+  // Le bouton du téléphone-manette : l'équipe libre suivante
+  function nextTeam(g) { if (g.team < 0) return; const no = players().filter(p => p !== g && p.team >= 0).map(p => p.pick); let v = g.pick | 0; do v = (v + 1) % TEAMS.length; while (no.includes(v)); g.pick = v; }
+  // Tournoi : prend la place suivante, donc un autre adversaire ; si elle est occupée, les deux échangent
   function trade(p) { if (p.team < 0) return; const t = (p.team + 1) % sides(), q = [...(me0.on ? [me0] : []), ...Net.guests].find(o => o.team === t); if (q) q.team = p.team; p.team = t; }
   // Partie sur place : pas d'ami à distance, seulement cet écran et des téléphones
   const party = () => Net.role !== 'guest' && (couchRoom() || !Net.role), persons = () => [...locals.filter(d => !d.off), ...Net.guests];
@@ -599,8 +620,9 @@
   }
   function lobby() {
     const host = Net.role === 'host', here = party(); if (Net.role === 'guest') return;
-    if (!here && !opt.solo && !playing) seat();
-    room = { k: 'l', solo: opt.solo, fill: opt.fill, stage: stage2, n: format(), min: opt.min, lv: opt.vs, place: opt.place, mini: opt.mini, law: opt.law, kits: (here ? setupCup : opt.cup && !opt.solo) ? cupKits : [opt.team, rivalKit], playing, wins: tally(), best: series(), top: here ? [] : topGoals(3), champ: here ? null : champ, list: [{ name: Net.cleanName(opt.name), team: opt.solo ? -1 : me0.team, off: opt.solo ? couchRoom() : !me0.on }, ...Net.guests.map((g, i) => ({ name: g.name, team: g.team, pad: g.pad, key: 'g' + i, sub: g.pad ? 'téléphone' : 'en ligne' }))] };
+    if (!here && !opt.solo && !playing) seat(); if (opt.solo && rivalKit === opt.team) rivalKit = pickRival();
+    const set = Object.fromEntries(LEGACY.map(k => [k, opt[k]]));
+    room = { k: 'l', set, solo: opt.solo, fill: opt.fill, stage: stage2, n: format(), min: opt.min, lv: opt.vs, place: opt.place, mini: opt.mini, law: opt.law, kits: here ? setupCup ? cupKits : [opt.team, rivalKit] : opt.solo ? [opt.team, rivalKit] : dealt(), playing, wins: tally(), best: series(), top: here ? [] : topGoals(3), champ: here ? null : champ, list: [{ name: Net.cleanName(opt.name), team: opt.solo ? -1 : me0.team, off: opt.solo ? couchRoom() : !me0.on, pick: opt.team }, ...Net.guests.map((g, i) => ({ name: g.name, team: g.team, pick: g.pick, pad: g.pad, key: 'g' + i, sub: g.pad ? 'téléphone' : 'en ligne' }))] };
     drawSeries();
     if (stage2 === 'sides') {
       const all = locals.filter(d => !d.off).map(d => ({ name: locName(d), team: d.team, loc: 1, key: 'd' + d.dev[0], sub: d.team < 0 ? 'ne joue pas' : devName(d) })), inn = all.filter(p => p.team >= 0);
@@ -714,24 +736,32 @@
 
   // Ping de chaque invité avec l'hôte, à côté de son nom ; l'hôte n'en a pas, le match tourne chez lui
   function drawPings() {
-    document.querySelectorAll('#lobby .ping').forEach(e => { const p = pings[e.dataset.i]; e.textContent = (e.dataset.pad ? 'téléphone, ' : '') + (p ? `ping ${p} ms` : 'ping…'); e.dataset.q = !p ? '' : p < 60 ? 'ok' : p < 120 ? 'mid' : 'bad'; });
+    document.querySelectorAll('#lobby .ping').forEach(e => { const p = pings[e.dataset.i]; e.textContent = p ? `${p} ms` : '…'; e.dataset.q = !p ? '' : p < 60 ? 'ok' : p < 120 ? 'mid' : 'bad'; });
   }
   function drawLobby(you) {
     you0 = you; if (Net.role === 'host') pings = [0, ...Net.guests.map(g => g.ping)];
     $('lobbyCode').textContent = Net.code; const pads = Net.guests.filter(g => g.pad).length;
     const solo = !!room.solo; body.classList.toggle('solo', solo); body.classList.toggle('fill', !!room.fill); if (Net.role === 'host') $('launch').textContent = solo ? 'Choisir les côtés' : 'Lancer le match';
-    $('l-rival').hidden = room.kits.length > 2; $('swap').hidden = solo || !room.list[you] || room.list[you].off || room.list[you].team < 0; $('join2').hidden = solo || Net.role !== 'host' || !(pads || !me0.on);
+    const cups = room.kits.length > 2, me = room.list[you], seated = !solo && !!me && !me.off && me.team >= 0, vacant = [...room.kits.keys()].filter(t => !room.list.some(p => !p.off && p.team === t));
+    // « Un joueur chacun » : l'hôte règle les deux équipes. Sinon chacun la sienne, et l'hôte celle de l'ordinateur s'il joue
+    const step = (id, label, on, lock) => { const e = $(id); e.hidden = !on; e.tabIndex = lock ? -1 : 0; e.setAttribute('aria-disabled', !!lock); e.setAttribute('aria-label', label); e.firstElementChild.textContent = label; if (lock && e === document.activeElement) $('leave').focus({ preventScroll: true }); };
+    step('l-team', solo ? 'À gauche' : 'Ton équipe', solo || seated, guest() && (solo || room.playing)); step('l-rival', solo ? 'À droite' : 'Adversaire', solo || (!cups && vacant.length), guest()); sync();
+    $('swap').hidden = !cups || !seated; $('join2').hidden = solo || Net.role !== 'host' || !(pads || !me0.on);
     $('join2').textContent = me0.on ? 'Ne pas jouer sur l’ordinateur' : 'Jouer aussi sur l’ordinateur';
-    const cups = room.kits.length > 2, rule = solo ? `Un joueur chacun : chaque personne garde son joueur, ${room.fill ? 'l’ordinateur complète les équipes' : 'l’ordinateur n’en dirige aucun'}. On choisit les côtés juste après.` : cups ? 'Tournoi : chacun dirige toute une équipe, l’ordinateur prend les autres.' : '1 contre 1 : chacun dirige toute son équipe. S’il manque quelqu’un, l’ordinateur prend sa place ; les autres regardent.';
-    $('lobbyHint').textContent = Net.role === 'host' ? 'Donne ce code à tes amis. ' + rule
-      : `${rule} ${solo && !room.fill ? '' : `${room.n} contre ${room.n}, ${room.mini ? 'petites cages sans gardien' : 'avec gardien'}. `}${room.min} minutes, ${room.best ? `premier à ${room.best} victoires, ` : ''}terrain ${nameOf(PL, room.place)}, arbitre ${nameOf(LAW, room.law | 0).toLowerCase()}. ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte lance la suite quand tout le monde est là.'}`;
-    for (const t of [0, 1, 2, 3]) {
-      const last = solo ? 1 : room.kits.length; $('side' + t).parentNode.hidden = t >= last; if (t >= last) continue; // un joueur chacun : une seule liste, sans équipes
-      const T = dressed()[t]; $('side' + t).textContent = solo ? 'Dans le salon' : T.n; $('side' + t).style.setProperty('--k', solo ? '#5b7dc0' : T.c); const u = $('roster' + t); u.textContent = '';
-      room.list.forEach((p, i) => { if ((!solo && p.team !== t) || p.off) return; const l = document.createElement('li'); l.textContent = p.name; if (i === you) l.className = 'me'; const s = document.createElement('small'); if (i) { s.className = 'ping'; s.dataset.i = i; if (p.pad) s.dataset.pad = 1; } else s.textContent = 'hôte'; l.append(s); u.append(l); });
-      if (!solo && !u.children.length) { const l = document.createElement('li'); l.className = 'ai'; l.textContent = 'Ordinateur'; u.append(l); }
-    }
-    const out = solo ? [] : room.list.filter(p => !p.off && p.team < 0).map(p => p.name); $('watchers').textContent = out.length ? `Regarde${out.length > 1 ? 'nt' : ''} ce match : ${out.join(', ')}` : '';
+    const rule = solo ? `Un joueur chacun : chaque personne garde son joueur, ${room.fill ? 'l’ordinateur complète les équipes' : 'l’ordinateur n’en dirige aucun'}. On choisit les côtés juste après.` : cups ? 'Tournoi : chacun choisit et dirige toute une équipe, l’ordinateur prend les autres.' : '1 contre 1 : chacun choisit et dirige toute son équipe. S’il manque quelqu’un, l’ordinateur prend sa place ; les autres regardent.';
+    $('lobbyHint').textContent = Net.role === 'host' ? 'Donne ce code à tes amis. ' + rule : `${rule} ${room.playing ? 'Un match est en cours, tu entres au prochain.' : 'L’hôte règle le match et le lance quand tout le monde est là.'}`;
+    // Les joueurs, une ligne chacun : ceux qui jouent dans l'ordre des places, puis ceux qui regardent
+    const T = dressed(), el = (t, x, c) => { const e = document.createElement(t); if (x !== undefined) e.textContent = x; if (c) e.className = c; return e; }, box = $('roster'), head = el('tr'), body2 = el('tbody');
+    for (const h of ['Joueur', ...(solo ? [] : ['Équipe']), 'Rôle', 'Ping']) { const e = el('th', h); e.scope = 'col'; head.append(e); }
+    const line = (name, t, role, i) => {
+      const r = el('tr', undefined, i < 0 ? 'ai' : i === you ? 'me' : ''), n = el('td', name); if (i === you) n.append(el('small', 'toi')); r.append(n);
+      if (!solo) { const c = el('td', T[t] ? T[t].n : 'Regarde ce match'); if (T[t]) { const f = el('i'); f.style.background = `linear-gradient(115deg,${T[t].c} 62%,${T[t].r || T[t].s} 62%)`; c.prepend(f); if (cups) c.append(el('small', ROUND[t >> 1])); } r.append(c); }
+      const g = el('td', i > 0 ? '' : '–'); if (i > 0) { g.className = 'ping'; g.dataset.i = i; } r.append(el('td', role), g); body2.append(r);
+    };
+    const who = room.list.map((p, i) => ({ ...p, i })).filter(p => !p.off), role = p => p.i ? p.pad ? 'Téléphone' : 'Invité' : 'Hôte';
+    if (solo) who.forEach(p => line(p.name, -1, role(p), p.i));
+    else { room.kits.forEach((_, t) => { const p = who.find(q => q.team === t); if (p) line(p.name, t, role(p), p.i); else line('Ordinateur', t, '–', -1); }); who.filter(p => p.team < 0).forEach(p => line(p.name, -1, role(p), p.i)); }
+    const top = el('thead'); top.append(head); box.replaceChildren(top, body2);
     drawPings();
   }
   // Ceux qui jouent, avec leur équipe ; les autres regardent
@@ -761,7 +791,7 @@
     }
     seat();
     if (!people().length) { if (screen !== 'lobby') $('toLobby').click(); say('Scanne d’abord le QR code avec un téléphone, ou choisis de jouer aussi sur l’ordinateur.'); return; }
-    say(''); if (opt.cup) startCup(people(), cupKits); else kick(people(), [opt.team, rivalKit]);
+    say(''); const kits = dealt(); if (opt.cup) startCup(people(), kits); else kick(people(), kits);
   }
 
   /* ---------- tournoi : deux demi-finales, une finale, une coupe ---------- */
@@ -784,7 +814,7 @@
   let lastCup = null;
   $('cupQuit').onclick = () => leaveCup(quit);
   const cupPlay = () => {
-    if (cup.step === 3) { cupKits = draw4(); startCup(party() ? people() : cup.people, cupKits); return; }
+    if (cup.step === 3) { cupKits = draw4(); startCup(party() ? people() : cup.people, party() ? cupKits : dealt()); return; }
     const p = pair(cup.step); kick(cup.people.filter(q => p.includes(q.team)).map(q => ({ ...q, team: p.indexOf(q.team) })), p.map(t => cup.kits[t]));
   };
   $('cupGo').onclick = () => gate ? press() : cupPlay();
@@ -826,10 +856,10 @@
   }
   function receive(d) {
     if (d.k === 'l' && Array.isArray(d.list)) {
-      room = { ...d, ...Object.fromEntries(['wins', 'top'].map(k => [k, (Array.isArray(d[k]) ? d[k] : []).slice(0, 12).map(q => [Net.cleanName(q[0]), clamp(q[1] | 0, 0, 999)])])), best: d.best | 0, champ: cleanChamp(d.champ), list: d.list.slice(0, 20).map(p => ({ name: Net.cleanName(p.name), team: clamp(p.team | 0, -1, 3), off: !!p.off, pad: !!p.pad, key: String(p.key), sub: String(p.sub || '').slice(0, 14) })) }; busy(false); hashTo(Net.code); body.classList.add('guest'); you0 = d.you | 0; drawSeries();
+      room = { ...d, ...Object.fromEntries(['wins', 'top'].map(k => [k, (Array.isArray(d[k]) ? d[k] : []).slice(0, 12).map(q => [Net.cleanName(q[0]), clamp(q[1] | 0, 0, 999)])])), best: d.best | 0, champ: cleanChamp(d.champ), set: Object.fromEntries(LEGACY.map(k => [k, (d.set || {})[k] | 0])), list: d.list.slice(0, 20).map(p => ({ name: Net.cleanName(p.name), team: clamp(p.team | 0, -1, 3), off: !!p.off, pick: TEAMS[p.pick] ? p.pick : -1, pad: !!p.pad, key: String(p.key), sub: String(p.sub || '').slice(0, 14) })) }; busy(false); hashTo(Net.code); body.classList.add('guest'); you0 = d.you | 0; drawSeries();
       if (back2 && !d.playing && (mode === 'guest' || mode === 'host') && screen !== 'end') { demo(); show('lobby'); } if (!cutOff) back2 = false; // le match a fini sans nous
       if (d.stage === 'sides') { if (['online', 'lobby', 'end'].includes(screen)) { was = {}; if (mode !== 'demo') demo(); sideSay(''); show('sides'); } drawSides(); return; }
-      if (screen === 'online' || screen === 'sides') { show('lobby'); say(''); } drawLobby(d.you);
+      drawLobby(you0); if (screen === 'online' || screen === 'sides') { show('lobby'); say(''); }
     } else if (d.k === 'go') {
       const hum = d.humans.slice(0, 10).map(t => t ? 1 : 0); if (d.solo && [0, 1].some(t => { const n = hum.filter(h => h === t).length; return n < 1 || n > 5; })) return;
       { const { you, ...rest } = d; lastGo = { ...rest, humans: hum }; }

@@ -223,7 +223,7 @@ body.couch #qrPause{display:block;width:min(24vh,190px);aspect-ratio:1;image-ren
 /* À plusieurs : choix du mode, puis du côté */
 #mode{--w:500px;--gap:12px;--h:66px}body[data-screen=mode] #mode{display:flex}
 #mode h1{font-size:46px;margin-bottom:8px;-webkit-text-stroke:10px #16264a;paint-order:stroke fill}#mode .big{font-size:32px}#mode .brick{--c:#1f3a6e;--lit:#31549a;--side:#101f42;color:var(--ink)}#mode .brick:focus{--c:#ffd046;--lit:#ffe695;--side:#c08a10;color:#16264a}
-body.solo:not(.fill) .duel,body.solo .cupline,body:not(.solo) .each{display:none}li.ai{color:var(--soft);font-weight:500}#watchers:empty{display:none}#watchers{color:var(--soft)}
+body.solo:not(.fill) .duel,body.solo .cupline,body:not(.solo) .each{display:none}li.ai{color:var(--soft);font-weight:500}
 body[data-screen=sides] #sides{display:flex;flex-direction:column}#sides{gap:14px}#sides>*{flex:none}
 body:not(.guest) .guestonly{display:none}
 .camps,.lane{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
@@ -371,3 +371,12 @@ body.entry #jail,body.train #jail{display:none}
 @media(min-width:701px) and (max-height:680px){#setup{--h:43px;--gap:5px}#setup h1{font-size:32px;margin-bottom:0}}
 @media(min-width:701px) and (max-height:580px){#setup{--h:33px;--gap:3px}#setup h1{font-size:24px}}
 @media(max-height:480px){#setup{--h:clamp(26px,7.8vh,38px);--gap:3px}#setup h1{font-size:22px}}
+/* Salon : le tableau des joueurs, et les réglages en lecture seule chez l'invité */
+#roster{width:100%;border-collapse:collapse;text-align:left}#roster th{font:700 14px/1.2 Figtree,sans-serif;color:var(--soft);padding:0 10px 6px 0;border-bottom:3px solid var(--line)}
+#roster td{padding:5px 10px 5px 0;border-bottom:1px solid #31549a;font-weight:700;white-space:nowrap}#roster td:nth-child(n+3){font-weight:500}#roster th:last-child,#roster td:last-child{text-align:right;padding-right:0}
+#roster td:first-child{max-width:9em;overflow:hidden;text-overflow:ellipsis}#roster small{margin-left:8px;color:var(--soft);font-weight:500}#roster .me td:first-child{color:var(--on)}#roster .ai td{color:var(--soft);font-weight:500}
+#roster i{display:inline-block;width:22px;height:15px;margin-right:9px;border:2px solid #16264a;vertical-align:-2px}
+body:not(.solo) #l-team{order:-1}#l-team:has(+[hidden]){grid-column:1/-1}.settings>h2{grid-column:1/-1}.step[aria-disabled=true]{cursor:default}.step[aria-disabled=true] button{visibility:hidden}
+body.guest .settings .opts button{padding:4px 0;min-height:0;background:none;box-shadow:none;color:var(--ink);opacity:1;cursor:default}body.guest .settings .opts button:not([aria-pressed=true]){display:none}
+@media(max-width:700px){body.guest .settings .row{grid-template-columns:86px minmax(0,1fr)}#roster td,#roster th{padding-right:6px}#roster small{display:block;margin:0}#roster td{font-size:15px}}
+@media(max-height:480px){#lobby h1{position:absolute;right:30px;top:14px}#roster td{padding-block:2px;font-size:14px}#roster th{padding-bottom:2px}body.guest .settings{grid-template-columns:1fr 1fr;gap:2px 20px}}

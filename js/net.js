@@ -4,7 +4,7 @@
    Si l'hôte s'en va, un invité prend le relais à l'adresse suivante (gen + 1) et les autres l'y rejoignent.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 40, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 41, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let gen = 0, door = null, orphan = 0; // gen : combien de fois le match a changé d'hôte ; door : l'adresse d'origine, reprise pour que le code marche toujours
@@ -89,6 +89,7 @@ const Net = (() => {
       g.seen = performance.now();
       if (d.k === 'bye') { g.gone = true; pads.forEach((q, id) => q === g && pads.delete(id)); drop(); return; }
       if (d.k === 't') h.swap(g);
+      if (d.k === 'f') h.pick(g, Math.round(num(d.v, 0, 99)));
       if (d.k === 'o') h.ok(g, !!d.v);
       if (d.k === 'c') h.side(g, Math.round(num(d.d, -2, 2)));
       if (d.k === 'n' && g.pad && NAV.includes(d.d)) h.nav(g, d.d);
@@ -177,7 +178,7 @@ const Net = (() => {
     }
   }
   return {
-    host, join, leave, take, input, cleanName, swap: () => put(link, { k: 't' }), ok: v => put(link, { k: 'o', v }), side: d => put(link, { k: 'c', d }), emote: e => put(link, { k: 'e', e }), nav: d => put(link, { k: 'n', d }), all,  to: (g, d) => put(g.c, d),
+    host, join, leave, take, input, cleanName, swap: () => put(link, { k: 't' }), pick: v => put(link, { k: 'f', v }), ok: v => put(link, { k: 'o', v }), side: d => put(link, { k: 'c', d }), emote: e => put(link, { k: 'e', e }), nav: d => put(link, { k: 'n', d }), all,  to: (g, d) => put(g.c, d),
     get role() { return role; }, get guests() { return guests; }, get code() { return code; }, get gen() { return gen; }, get seats() { return [...pads.values()].filter(g => !g.pad); }
   };
 })();
