@@ -99,7 +99,7 @@ const Crowd = (() => {
     };
 
     /* ---------- humeur ---------- */
-    const heat = [0, 0], wild = [0, 0]; opened = [false, false]; let hot = false;
+    const heat = [0, 0], wild = [0, 0]; opened = [false, false]; let hot = false, choir = -1, tempo = 0;
     const feel = (t, v) => { heat[t] = Math.max(heat[t], v); };
     // Réagit aux évènements du match ; renvoie vrai si des fumigènes viennent d'être craqués
     const on = (e, m, drill) => {
@@ -118,13 +118,13 @@ const Crowd = (() => {
       const tight = !drill && m.phase !== 'over' && (m.gold || (m.time < 30 && m.time > 0 && Math.abs(m.score[0] - m.score[1]) < 2)); if (tight && !hot) { light(0, 2); light(1, 2); } hot = tight;
       for (const t of [0, 1]) {
         heat[t] *= Math.exp(-dt * 0.13); if (m.phase === 'over' && m.score[t] > m.score[1 - t]) heat[t] = 1;
-        const near = m.phase === 'play' ? clamp(((t ? -b.x : b.x) / (m.L / 2) - 0.35) / 0.55, 0, 1) : 0, want = clamp(Math.max(heat[t], 0.08 + near * 0.35 + (tight ? 0.35 : 0)), 0, 1) * (calm ? 0.4 : 1);
+        const near = m.phase === 'play' ? clamp(((t ? -b.x : b.x) / (m.L / 2) - 0.35) / 0.55, 0, 1) : 0, want = clamp(Math.max(heat[t], 0.08 + near * 0.35 + (tight ? 0.35 : 0), t === choir ? 0.62 : 0), 0, 1) * (calm ? 0.4 : 1);
         wild[t] += (want - wild[t]) * (1 - Math.exp(-dt * (want > wild[t] ? 6 : 1.5)));
       }
-      U.uWild.value.set(...wild); const B = U.uBeat.value; B.x = (B.x + dt * (2.2 + wild[0] * 6.5)); B.y = (B.y + dt * (2.2 + wild[1] * 6.5));
+      U.uWild.value.set(...wild); const B = U.uBeat.value; const pace = t => t === choir ? Math.PI * tempo / 60 : 2.2 + wild[t] * 6.5; B.x += dt * pace(0); B.y += dt * pace(1); // la tribune qui chante saute en mesure
       burn(dt, time); rain(dt, keep);
     };
-    return { on, tick, wild, flares, air, dispose() { M.dispose(); D.dispose(); } };
+    return { on, tick, sing(t, bpm) { choir = t; tempo = bpm > 170 ? bpm / 2 : bpm; }, wild, flares, air, dispose() { M.dispose(); D.dispose(); } };
   }
   return { build };
 })();
