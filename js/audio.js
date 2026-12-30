@@ -150,15 +150,15 @@ const Audio2 = (() => {
     const far = ac.createGain(); far.gain.value = 0.7; end.connect(far); far.connect(wet); s.start();
     return { stop(d) { const n = ac.currentTime; g.gain.setTargetAtTime(0, n, d / 3); try { s.stop(n + d * 2); } catch (e) { /* déjà fini */ } } };
   }
-  // La musique des menus (js/musique.js) : boucle de « len » secondes à partir de « edge », reprise à « pos »
-  function loop(b, v, edge, len, pos) {
+  // La musique des menus (js/musique.js) : « len » secondes à partir de « edge », reprise à « pos ». Le fichier continue un peu après la fin : le morceau tombe sur son premier temps, puis s'éteint
+  function music(b, v, edge, len, pos) {
     if (!ac || ac.state !== 'running') return null;
-    const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime, at = () => (pos + ac.currentTime - t) % len;
-    s.buffer = b; s.loop = true; s.loopStart = edge; s.loopEnd = edge + len; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.9); s.connect(g); g.connect(out); s.start(t, edge + pos);
-    return { at, stop(d) { const n = ac.currentTime, p = at(); g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, d / 3); s.stop(n + d * 2); return p; } };
+    const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime, end = t + len - pos, at = () => pos + ac.currentTime - t;
+    s.buffer = b; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + (pos ? 0.6 : 0.04)); g.gain.setTargetAtTime(0, end + 0.12, 0.09); s.connect(g); g.connect(out); s.start(t, edge + pos);
+    return { at, stop(d) { const n = ac.currentTime, p = Math.min(at(), len); g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, d / 3); try { s.stop(n + d * 2); } catch (e) { /* déjà fini */ } return p; } };
   }
   return {
-    start, play, sing, loop,
+    start, play, sing, music,
     // Presque silencieux au calme, le fond ne monte que sur les temps forts
     crowd(v) { if (crowdGain) crowdGain.gain.setTargetAtTime(Math.max(0, v - 0.02) * 0.5, ac.currentTime, 0.25); },
     mute(v) { muted = v; if (out) out.gain.value = v ? 0 : VOL; }
