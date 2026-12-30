@@ -108,6 +108,9 @@ const Kit = (() => {
     else if (a === 'flip') { const u = -ease(clamp(t, 0, 1)) * PI * 2, k = Math.sin(t * PI); r.body.rotation.x = u; r.body.position.y = (1 - Math.cos(u)) * 0.8; r.body.position.z = Math.sin(u) * -0.8; L.forEach(l => { l.a.rotation.x = -1.3 * k; l.b.rotation.x = 1.6 * k; }); }
     else if (a === 'spin') r.body.rotation.y = -t * PI * 2;
     else if (a === 'cut' || a === 'feint') { r.body.rotation.z = Math.sin(t * PI) * 0.38 * -v.d; L[1].a.rotation.z = 0.5; }
+    else if (a === 'step') { const q = t * PI, k = Math.sin(q); L[1].a.rotation.set(-0.75 * k, 0, Math.cos(q) * 0.55 * v.d); r.body.rotation.z = -v.d * 0.24 * k; r.torso.rotation.y = v.d * 0.4 * k; A.forEach(l => l.a.rotation.set(0, 0, l.s * 0.9 * k)); } // passement : la jambe passe au-dessus du ballon
+    else if (a === 'scoop') { const k = Math.sin(clamp(t * 1.1, 0, 1) * PI); L[1].a.rotation.x = -1.35 * k; L[1].b.rotation.x = 0.9 * k; r.torso.rotation.x = -0.25 * k; A.forEach(l => l.a.rotation.set(0, 0, l.s * 1.1 * k)); } // le ballon monte sur le cou-de-pied
+    else if (a === 'duped') { const k = ease(clamp(Math.min(t * 6, (1 - t) * 3), 0, 1)); r.torso.rotation.set(0.55 * k, Math.sin(t * 9) * 0.5 * k, 0); r.head.rotation.x = 0.4 * k; r.hips.position.y -= 0.14 * k; L.forEach(l => { l.a.rotation.set(0, 0, l.s * 0.42 * k); l.b.rotation.x = 0.4 * k; }); A.forEach(l => l.a.rotation.set(Math.sin(t * 20) * 0.5 * k, 0, l.s * 1.2 * k)); } // défenseur battu, jambes écartées
     else if (a === 'drag') { L[1].a.rotation.x = -0.7 + t; r.torso.rotation.x = -0.1; }
     else if (a === 'tackle') { L[1].a.rotation.x = -1.15 * Math.sin(Math.min(1, t * 1.7) * PI); L[1].b.rotation.x = 0; L[0].b.rotation.x = 0.7; r.hips.position.y -= 0.12; }
     else if (a === 'slide') {
