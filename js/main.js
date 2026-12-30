@@ -4,7 +4,7 @@
   // Couleur au sol de chaque joueur de cet écran, reprise sur son téléphone
   const HUES = ['#ffd046', '#39e0ff', '#ff7ad9', '#8df0a0', '#ffa24d', '#b79bff', '#ffffff', '#ff6257', '#5b8cff'];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, rival: -1, aid: true, mute: false, chants: true, name: '', place: 0, mini: 0, law: 1, cup: 0, best: 0, solo: 0, fill: 0, look: null, drills: {} }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
+  const opt = Object.assign({ n: 5, vs: 0, min: 3, team: 0, rival: -1, aid: true, mute: false, chants: true, music: true, name: '', place: 0, mini: 0, law: 1, cup: 0, best: 0, solo: 0, fill: 0, look: null, drills: {} }, (() => { try { return JSON.parse(localStorage.getItem('cage-options')) || {}; } catch (e) { return {}; } })());
   // Réglages d'avant le retrait des clubs : ils occupaient les rangs 0 à 5, avant les sélections
   if (!opt.nat) { opt.team = opt.team > 5 ? opt.team - 6 : 0; opt.rival = opt.rival > 5 ? opt.rival - 6 : -1; opt.nat = 1; }
   if (!TEAMS[opt.team]) opt.team = 0; if (!TEAMS[opt.rival]) opt.rival = -1;
@@ -243,7 +243,7 @@
   // Après un match : retour au salon ou au réglage s'il y en a un, sinon au menu
   const leaveEnd = () => { if (cup) leaveCup(quit); else if (!$('toLobby').hidden) $('toLobby').click(); else if (Net.role === 'guest') leaveLobby(); else toMenu(); };
   const quit = () => party() && persons().length > 1 ? backToSetup() : toMenu();
-  const aids = () => { body.classList.toggle('noaid', !opt.aid); $('aid').textContent = opt.aid ? 'Masquer l’aide des boutons' : 'Afficher l’aide des boutons'; Audio2.mute(opt.mute); $('mute').textContent = opt.mute ? 'Remettre le son' : 'Couper le son'; Chants.set(opt.chants); $('chants').textContent = opt.chants ? 'Couper les chants' : 'Remettre les chants'; };
+  const aids = () => { body.classList.toggle('noaid', !opt.aid); $('aid').textContent = opt.aid ? 'Masquer l’aide des boutons' : 'Afficher l’aide des boutons'; Audio2.mute(opt.mute); $('mute').textContent = opt.mute ? 'Remettre le son' : 'Couper le son'; Chants.set(opt.chants); $('chants').textContent = opt.chants ? 'Couper les chants' : 'Remettre les chants'; Musique.set(opt.music && !opt.mute); $('music').setAttribute('aria-pressed', opt.music); $('music').title = opt.music ? 'Couper la musique' : 'Remettre la musique'; };
   aids();
   $('pauseBtn').onclick = () => pause();
   $('hud').parentNode.addEventListener('pointerup', e => { if ((replay || m.phase === 'entry') && mode !== 'guest' && screen === 'play' && e.pointerType === 'touch' && !e.target.closest('#pauseBtn,#emoBtn,#emoPanel')) { if (replay) endReplay(); else endIntro(); } });
@@ -258,6 +258,7 @@
   $('quit').onclick = () => leaveCup(quit); $('toMenu').onclick = () => leaveCup(toMenu);
   $('aid').onclick = () => { opt.aid = !opt.aid; save(); aids(); };
   $('mute').onclick = () => { opt.mute = !opt.mute; save(); aids(); };
+  $('music').onclick = () => { opt.music = !opt.music; save(); aids(); };
   $('chants').onclick = () => { opt.chants = !opt.chants; save(); aids(); };
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { back = screen; show(b.dataset.open); });
   $('closeHelp').onclick = () => show(back); $('closePerso').onclick = () => leavePerso();
@@ -335,6 +336,7 @@
   // Tout bouton sans son à lui répond quand même
   document.addEventListener('click', e => { const b = e.target.closest('button'); if (b && !b.closest('#emoPanel')) Audio2.play({ k: /^(close|resume|quit|toMenu)/.test(b.id) ? 'back' : 'ui' }); });
   addEventListener('pointerdown', () => { Audio2.start(); body.classList.remove('pad'); });
+  addEventListener('pointerup', () => Audio2.start()); // au doigt, c'est le relâchement qui autorise le son
 
   /* ---------- salon en ligne ---------- */
   const embedded = window !== window.top;
@@ -1067,6 +1069,7 @@
     toTrain: '___rr___/___rr___/__wwww__/__rrrr__/_wwwwww_/_rrrrrr_/_rrrrrr_/kkkkkkkk', toCup: '_yyyyyy_/yyywyyyy/y_ywyy_y/yyywyyyy/__yyyy__/___yy___/___yy___/__rrrr__', toOnline: '__bbbb__/_bbwwbb_/bbwwwbbb/bbbwwwwb/bwbbwwwb/bwwbbwbb/_bwwbbb_/__bbbb__',
     modeDuel: '_rr__bb_/_rr__bb_/__w__w__/rr_ww_bb/rr_ww_bb/__w__w__/_rr__bb_/_rr__bb_', modeSolo: '__yyyy__/__yyyy__/__wwww__/yywwwwyy/__yyyy__/__yyyy__/__w__w__/__w__w__',
     addOne: '_bbbbbb_/_bwwwwb_/_bwrrwb_/_bwrrwb_/_bwwwwb_/_bwwwwb_/_bbkkbb_/_bbbbbb_',
+    music: '__wwwwww/__wwwwww/__w____w/__w____w/__w____w/_ww__www/www__www/_w____w_',
     toPerso: '_rrrrrr_/rrrrrrrr/rkkkkkkr/_wkwwkw_/_wkwwkw_/_wwwwww_/_wwrrww_/__wwww__', toHelp: '________/_wwwwww_/wwkwwwrw/wkkkwwww/wwkwwrww/wwwwwwww/ww____ww/w______w'
   };
   for (const id in ICONS) $(id).prepend(pixels(ICONS[id]));
@@ -1354,12 +1357,15 @@
     inp.forEach((i, t) => { if (i.emo) emote(hands[t], i.emo); if (i.skill) wait[t] = i.skill; else i.skill = wait[t]; });
     return inp;
   }
+  // Musique : dans les menus seulement. Ni en match, ni en pause (même pour lire les commandes), ni pendant l'entraînement, ni sur la fin de match et la coupe, qui ont leur fanfare
+  const browsing = () => !['play', 'pause', 'end'].includes(screen) && !(screen === 'help' && back === 'pause') && !(screen === 'train' && drill) && !(screen === 'cup' && $('cup').classList.contains('final'));
   function tick(dt, blind) {
     advance(dt);
     if (heldKey && mode !== 'host') { heldKey = ''; veil(); }
     if (screen === 'lobby' && sharing() && devices()) lobby();
-    for (const [k, who] of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
+    for (const [k, who] of Input.nav()) { Audio2.start(); body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
     if (Net.role !== 'guest') tellGate(); if (Net.role === 'host') { tellPads(); sendWill(); }
+    Musique.tick(browsing());
     if (screen === 'menu') { const n = Input.pads().length, d = !n && Touch.on ? 'Au doigt : stick à gauche, boutons à droite.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
     hints(); if (screen === 'help') drawCmds();
     if (screen === 'perso') { time += dt; if (dirty || !stage || stage.cup) { dirty = false; makeStage([{ team: 0, kit: TEAMS[opt.team], i: 0, gk: false, num: opt.look.nb, look: opt.look }]); } stage.a[0].ce = opt.look.ce + 1; drawStage(dt); return; }
