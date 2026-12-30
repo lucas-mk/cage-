@@ -159,7 +159,7 @@ body.watch #touch,body.watch #emoBtn{display:none!important}
 #cupMsg:empty{display:none}
 @media(max-width:700px){#bracket{grid-template-columns:1fr;gap:8px}.tie{padding:8px 12px}.side{min-height:38px}}
 @media(max-height:480px){.tie{padding:6px 10px}.side{min-height:38px}#cup.final{bottom:6px}#cup.final h1{font-size:28px}}
-#version{margin:0;font-size:14px;opacity:.75}
+#version,#credits{margin:0;font-size:14px;opacity:.75}#credits a{color:inherit}#legal{display:flex;flex-wrap:wrap;gap:4px 18px}
 #emoKeys{position:absolute;left:212px;bottom:18px;display:grid;grid-template-columns:repeat(3,34px);gap:4px}
 #emoKeys div{position:relative;width:34px;height:34px;padding:3px;background:#fff;border:2px solid #16264a}
 #emoKeys canvas{width:100%;height:100%;display:block;image-rendering:pixelated}

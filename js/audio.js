@@ -142,8 +142,16 @@ const Audio2 = (() => {
     if (!MENU[e.k] && !NEAR[e.k]) to.connect(wet);
     FX[e.k](e);
   }
+  // Un chant de supporters (js/chants.js) ; stop le fait taire en douceur
+  function sing(b, v, pan) {
+    if (!ac || !b) return null;
+    const s = ac.createBufferSource(), g = ac.createGain(), t = ac.currentTime; s.buffer = b; g.gain.setValueAtTime(v, t); s.connect(g);
+    let end = g; if (ac.createStereoPanner) { end = ac.createStereoPanner(); end.pan.value = pan; g.connect(end); } end.connect(dry);
+    const far = ac.createGain(); far.gain.value = 0.7; end.connect(far); far.connect(wet); s.start();
+    return { stop(d) { const n = ac.currentTime; g.gain.setTargetAtTime(0, n, d / 3); try { s.stop(n + d * 2); } catch (e) { /* déjà fini */ } } };
+  }
   return {
-    start, play,
+    start, play, sing,
     // Presque silencieux au calme, le fond ne monte que sur les temps forts
     crowd(v) { if (crowdGain) crowdGain.gain.setTargetAtTime(Math.max(0, v - 0.02) * 0.5, ac.currentTime, 0.25); },
     mute(v) { muted = v; if (out) out.gain.value = v ? 0 : VOL; }
