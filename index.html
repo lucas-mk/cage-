@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=6ce53069">
+<link rel="stylesheet" href="style.css?v=839352a7">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -85,7 +85,7 @@
   <button id="sidesFill"><span>Places vides</span><b></b><small class="hostonly">haut ou bas pour changer</small></button>
   <p id="sidesHint">Gauche et droite pour changer de côté, chacun avec sa manette, son clavier ou son téléphone. Sur un écran tactile, touche une équipe. Au milieu, on ne joue pas.</p>
   <p id="sidesMsg" role="status"></p>
-  <div class="go"><button class="play hostonly" id="sidesGo"></button><button class="hostonly" id="sidesBack">Retour</button><button class="guestonly" id="sidesQuit">Quitter</button></div>
+  <div class="go"><button class="play hostonly" id="sidesGo"></button><button class="hostonly" id="sidesBack">Retour</button></div>
 </section>
 
 <section id="train" class="panel wide">
@@ -135,7 +135,7 @@
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <p id="version">Version du 30 décembre à 10:55</p>
+  <p id="version">Version du 30 décembre à 14:12</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -156,13 +156,13 @@
   <div class="who">
     <table id="roster" aria-label="Joueurs du salon"></table>
     <p id="lobbyHint"></p>
-    <div id="scan" class="hostonly"><canvas id="qr" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><div><h2>Scanne avec ton téléphone</h2><p>Il devient ta manette, le match reste sur cet écran. Rien à installer, jusqu’à 9 téléphones.</p><p>Si ça bloque en Wi-Fi, passe le téléphone en 4G ou 5G.</p></div></div>
+    <div id="scan" class="hostonly"><canvas id="qr" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><div><h2>Scanne avec ton téléphone</h2><p>Il devient ta manette, le match reste sur cet écran. Rien à installer, jusqu’à 9 téléphones.</p><p>Si ça bloque en Wi-Fi, passe le téléphone en 4G ou 5G.</p><p id="splitBox" hidden>Une deuxième manette branchée a sa propre ligne : gauche et droite pour choisir son équipe. <button id="splitKb"></button></p></div></div>
     <p class="series"></p>
     <p class="series scorers"></p>
   </div>
   <div class="settings">
     <h2>Réglages<small class="guestonly">choisis par l’hôte</small></h2>
-    <div id="l-team"></div><div id="l-rival"></div>
+    <div id="l-team"></div><div id="l-rival"></div><div id="l-side"></div>
     <div id="l-solo"></div>
     <div id="l-fill" class="each"></div>
     <div id="l-n" class="duel"></div>
@@ -229,7 +229,7 @@
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
-<script src="js/net.js?v=1b9ee9f1"></script>
-<script src="js/main.js?v=80114d53"></script>
+<script src="js/net.js?v=5494c504"></script>
+<script src="js/main.js?v=6ab198a5"></script>
 </body>
 </html>
