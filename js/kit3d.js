@@ -42,8 +42,17 @@ const Kit = (() => {
     c.strokeStyle = o.line; c.fillStyle = o.line; c.lineWidth = o.lw * s; c.lineJoin = 'round';
     c.strokeRect(i, i, W - 2 * i, H - 2 * i);
     c.beginPath(); c.moveTo(W / 2, i); c.lineTo(W / 2, H - i); c.stroke();
-    c.beginPath(); c.arc(W / 2, H / 2, 3 * s, 0, 7); c.stroke();
+    c.beginPath(); c.arc(W / 2, H / 2, (m.box ? 7 : 3) * s, 0, 7); c.stroke();
     c.beginPath(); c.arc(W / 2, H / 2, 0.22 * s, 0, 7); c.fill();
+    if (m.box && !m.zone) { // grand terrain : surface de réparation, surface de but, point et arc de cercle
+      for (const e of [1, -1]) {
+        const at = x => e > 0 ? x : W - x, d = m.box * s, w = (m.gw / 2 + 8) * s, d2 = 4.5 * s, w2 = (m.gw / 2 + 3) * s, a = Math.acos((m.box - 8) / 6);
+        for (const [p, q] of [[d, w], [d2, w2]]) { c.beginPath(); c.moveTo(at(i), H / 2 - q); c.lineTo(at(p), H / 2 - q); c.lineTo(at(p), H / 2 + q); c.lineTo(at(i), H / 2 + q); c.stroke(); }
+        c.beginPath(); c.arc(at(8 * s), H / 2, 0.22 * s, 0, 7); c.fill();
+        c.beginPath(); c.arc(at(8 * s), H / 2, 6 * s, e > 0 ? -a : PI - a, e > 0 ? a : PI + a); c.stroke();
+      }
+      return;
+    }
     c.beginPath(); c.arc(i, H / 2, g, -PI / 2, PI / 2); c.stroke();
     c.beginPath(); c.arc(W - i, H / 2, g, PI / 2, PI * 1.5); c.stroke();
     for (const x of [6 * s, W - 6 * s]) { c.beginPath(); c.arc(x, H / 2, 0.16 * s, 0, 7); c.fill(); }
@@ -54,7 +63,7 @@ const Kit = (() => {
   function sun(root, m, color, power, pos) {
     const l = new T.DirectionalLight(color, power); l.position.set(...pos); l.castShadow = true;
     l.shadow.mapSize.set(2048, 2048);
-    const c = l.shadow.camera, a = m.L / 2 + 6; c.left = -a; c.right = a; c.top = a * 0.75; c.bottom = -a * 0.75; c.near = 1; c.far = 110;
+    const c = l.shadow.camera, a = Math.min(m.L / 2 + 6, 42); c.left = -a; c.right = a; c.top = a * 0.75; c.bottom = -a * 0.75; c.near = 1; c.far = 110;
     l.shadow.bias = -0.0006; l.shadow.normalBias = 0.03; root.add(l); return l;
   }
   const yaw = h => Math.atan2(Math.cos(h), Math.sin(h));

@@ -9,7 +9,8 @@ const Sim = (() => {
     2: { L: 43, W: 27, gw: 4.8 },
     3: { L: 48, W: 30, gw: 4.8 },
     4: { L: 56, W: 35, gw: 5.2 },
-    5: { L: 65, W: 40, gw: 5.6 }
+    5: { L: 65, W: 40, gw: 5.6 },
+    11: { L: 88, W: 56, gw: 7.2, box: 11 } // box : profondeur de la surface, où le gardien a droit aux mains (6 m ailleurs)
   };
   // Terrains : gravité, freinage du ballon au sol, rebond
   const PLACES = [{ g: 15, roll: 1, bounce: 0.52 }, { g: 15, roll: 0.8, bounce: 0.58 }, { g: 15, roll: 1.7, bounce: 0.36 }, { g: 5.5, roll: 0.75, bounce: 0.68 }], NIGHT = 4; // NIGHT : le parc de nuit, mêmes réglages que le parc
@@ -23,8 +24,12 @@ const Sim = (() => {
     2: [{ d: -6, w: -0.22 }, { d: 6, w: 0.24 }],
     3: [{ d: -8, w: 0 }, { d: 3, w: -0.32 }, { d: 5, w: 0.32 }],
     5: [{ d: -13, w: 0 }, { d: -5, w: -0.28 }, { d: -4, w: 0.28 }, { d: 4, w: -0.3 }, { d: 8, w: 0.18 }],
-    4: [{ d: -9, w: 0 }, { d: 0, w: -0.35 }, { d: 1, w: 0.35 }, { d: 8, w: 0 }]
+    4: [{ d: -9, w: 0 }, { d: 0, w: -0.35 }, { d: 1, w: 0.35 }, { d: 8, w: 0 }],
+    // À onze, un 4-3-3 ; w est vu dans le sens de l'attaque (négatif à gauche), voir wideOf
+    10: [{ d: -22, w: -0.1 }, { d: -22, w: 0.1 }, { d: -17, w: -0.34 }, { d: -17, w: 0.34 }, { d: -10, w: 0 }, { d: 0, w: -0.17 }, { d: 2, w: 0.17 }, { d: 12, w: -0.32 }, { d: 12, w: 0.32 }, { d: 16, w: 0 }]
   };
+  SHAPES[11] = [{ d: -26, w: 0 }, ...SHAPES[10]]; // petites cages : un défenseur de plus à la place du gardien
+  const wideOf = (m, t, q) => m.f > 5 ? q.w * dirOf(t) : q.w;
   // Niveau de l'ordinateur. read = temps pour lire une passe adverse, room = distance laissée au porteur, greed = envie de tirer, mean = tacles sans ballon par minute, duo = envie de combiner (une-deux, troisième joueur)
   const LEVELS = [
     { speed: 0.78, read: 0.6, steal: 0.1, tackle: 0.12, err: 2.6, gk: 0.6, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4, sup: 0.12, mean: 0.8, duo: 0.2 },
@@ -32,7 +37,8 @@ const Sim = (() => {
     { speed: 0.94, read: 0.25, steal: 0.8, tackle: 0.6, err: 1.4, gk: 0.88, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85, sup: 0.6, mean: 3, duo: 0.75 }
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
-  const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0, duo: 1 };
+  const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0, duo: 1, mate: true };
+  const SQUAD = { ...MATE, speed: 0.93, steal: 0.7, tackle: 0.4, read: 0.35, gk: 0.86, room: 1.3 }; // à onze, dix partenaires aussi forts étoufferaient l'adversaire
   // Secondes pour atteindre le trait blanc : très court, le bon dosage se joue à quelques centièmes. Au-delà, zone rouge de 90 % : geste surdosé
   const RED = 0.9, CHARGE = { shoot: 0.15, lob: 0.16, thru: 0.15 };
   const DIP = 1.9; // ballons lobés : ils retombent plus vite, pour arriver tôt sans perdre de hauteur
@@ -63,7 +69,7 @@ const Sim = (() => {
     const m = {
       n, solo, own, size, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...(drill ? DRILL : SIZES[n]), gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
       phase: 'kickoff', pt: 0, ev: [], lastScorer: null, clock: 0, kickTeam: 0,
-      lv: [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level]),
+      lv: [0, 1].map(t => humans.includes(t) ? (n > 5 ? SQUAD : MATE) : LEVELS[level]),
       ctrl: humans.map((t, i) => {
         const rank = humans.slice(0, i).filter(h => h === t).length, fixed = own || humans.filter(h => h === t).length > 1;
         const star = solo ? t * size[0] + rank : t * n + (rank < n - 1 ? n - 1 - rank : 0); // le joueur qui porte le personnage de cet humain
@@ -80,7 +86,7 @@ const Sim = (() => {
     for (let t = 0; t < 2; t++) {
       for (let i = 0; i < size[t]; i++) {
         m.players.push({
-          id: m.players.length, team: t, num: [mini ? 6 : 1, 10, 7, 9, 5][i], gk: !mini && i === 0, slot: mini ? i : i - 1,
+          id: m.players.length, team: t, num: [mini ? 6 : 1, 10, 7, 9, 5][i] || i + 1, gk: !mini && i === 0, slot: mini ? i : i - 1,
           x: 0, y: 0, z: 0, vx: 0, vz: 0, wx: 0, wz: 0, h: t ? Math.PI : 0, stam: 1, ph: rnd(6),
           act: null, noBall: 0, think: rnd(0.3), run: 0, safe: 0, spr: false, aim: null, seed: rnd(100), card: 0, jail: null
         });
@@ -113,7 +119,7 @@ const Sim = (() => {
       if (p.gk) { p.x = -s * (m.L / 2 - 0.8); p.z = 0; }
       else {
         const f = SHAPES[m.solo ? m.size[p.team] : m.f][p.slot];
-        p.x = -s * clamp(7 - f.d * 0.5, 4, m.L / 2 - 5); p.z = f.w * m.W;
+        p.x = -s * clamp(7 - f.d * (m.f > 5 ? 1.05 : 0.5), 4, m.L / 2 - 5); p.z = wideOf(m, p.team, f) * m.W;
       }
       Object.assign(p, { vx: 0, vz: 0, wx: 0, wz: 0, y: 0, h: s > 0 ? 0 : Math.PI, act: null, noBall: 0, run: 0, safe: 0, post: null, giver: null });
     }
@@ -132,10 +138,10 @@ const Sim = (() => {
   // Les deux files sortent du tunnel derrière l'arbitre, s'alignent face à la caméra et saluent, puis chacun court à sa place.
   // Les temps ne dépendent que du format : l'hôte et les invités ont les mêmes sans se les envoyer
   function enter(m) {
-    const hz = m.W / 2, z0 = -hz - OUT - 4, z = -hz * 0.45, line = 0.9 + Math.max(...m.size) * 0.28 + (z - z0) / 8, r = m.ref;
+    const hz = m.W / 2, z0 = -hz - OUT - 4, z = -hz * 0.45, many = Math.max(...m.size) > 5, gap = many ? 0.17 : 0.28, line = 0.9 + Math.max(...m.size) * gap + (z - z0) / 8, r = m.ref;
     for (const p of m.players) {
       const s = -dirOf(p.team), i = p.id - p.team * m.size[0];
-      p.way = { t: 0.55 + i * 0.28, x: s * (1.5 + i * 1.15), hx: p.x, hz: p.z }; Object.assign(p, { x: s * 0.7, y: -50, z: z0, h: Math.PI / 2 });
+      p.way = { t: 0.55 + i * gap, x: s * (1.5 + i * (many ? 0.85 : 1.15)), hx: p.x, hz: p.z }; Object.assign(p, { x: s * 0.7, y: -50, z: z0, h: Math.PI / 2 });
     }
     Object.assign(r, { x: 0, z: z0, h: Math.PI / 2, hold: true }); m.phase = 'entry';
     return { z, line, go: line + 1.3, end: line + 3.3 };
@@ -149,7 +155,7 @@ const Sim = (() => {
     const E = m.entry, r = m.ref, b = m.ball, t = m.pt, gate = -m.W / 2 + 0.8, go = t > E.go, down = Math.PI / 2;
     for (const p of m.players) {
       const w = p.way; if (p.out || t < w.t) continue; p.y = 0;
-      if (go) { if (!w.v) w.v = clamp(hyp(w.hx - p.x, w.hz - p.z) / 1.6, 3, 13.5); walk(p, w.hx, w.hz, w.v, dt, p.team ? Math.PI : 0); }
+      if (go) { if (!w.v) w.v = clamp(hyp(w.hx - p.x, w.hz - p.z) / 1.6, 3, m.f > 5 ? 20 : 13.5); walk(p, w.hx, w.hz, w.v, dt, p.team ? Math.PI : 0); }
       else walk(p, p.z < gate ? p.x : w.x, p.z < gate ? gate + 1 : E.z, 8, dt, down);
       const hi = !go && t > E.line; p.cele = hi && m.ctrl.some(c => c && c.star === p.id); p.since = E.line; p.wave = hi && !p.cele; // le joueur d'un humain fait sa célébration, les autres lèvent le bras
     }
@@ -621,7 +627,7 @@ const Sim = (() => {
     if (!gk) tz = 0;
     else tz = (gk.z - b.z * 0.1 > 0 ? -1 : 1) * g2 * rnd(0.55, 1);
     const press = near(field(m, 1 - p.team), p.x, p.z).d < 1.4 ? 1.35 : 1;
-    let err = (0.16 + d * 0.021) * lv.err * (gk || lv === MATE ? 1 : 1.8) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
+    let err = (0.16 + d * 0.021) * lv.err * (gk || lv.mate ? 1 : 1.8) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
     let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55 * (gk ? 1 : 0.4);
     if (pow > 0.88) ty += (pow - 0.88) * 9 * (d / 14);
     if (nod) { speed = 13 + pow * 7; err *= 1.15; } else if (g && g !== 'volley') speed = 18 + pow * 9;
@@ -725,7 +731,7 @@ const Sim = (() => {
       m.said = m.said || [0, 0]; if (m.clock > m.said[p.team]) { m.said[p.team] = m.clock + 5; m.ev.push({ k: 'duo', id: o.id, s: say }); } // le bras levé suffit, sauf de temps en temps
       return true;
     };
-    const room = () => others.filter(o => !(o.run > 0)).length > (m.f > 2 ? 1 : 0), lead = Math.max(p.x * s, q.x * s);
+    const room = () => others.filter(o => !(o.run > 0)).length > (m.f > 5 ? 4 : m.f > 2 ? 1 : 0), lead = Math.max(p.x * s, q.x * s);
     if (free(p) && p.x * s > -m.L / 4 && room() && Math.random() < duo * 0.65) dash(p, lead + 7, [p.z, p.z - 5, p.z + 5], 'Une-deux !');
     const l = others.filter(o => o !== p && free(o) && !(o.run > 0) && !o.act && (o.x - q.x) * s > -9).sort((u, v) => (v.x - u.x) * s);
     if (l.length && room() && Math.random() < duo * 0.55) dash(l[0], Math.max(l[0].x * s, q.x * s) + 10, [l[0].z, l[0].z - Math.sign(l[0].z || 1) * 7, q.z > 0 ? -m.W * 0.25 : m.W * 0.25], 'Je pars !');
@@ -1044,14 +1050,14 @@ const Sim = (() => {
     const w = route(m, p, tx, tz); tx = w.x; tz = w.z;
     const dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz) || 1;
     p.spr = fast && d > 1.5;
-    const v = (p.spr ? sprintOf(p) : JOG) * m.lv[p.team].speed * (m.lv[p.team] !== MATE && m.score[p.team] - m.score[1 - p.team] > 1 ? 0.94 : 1) * Math.min(1, d / 0.9);
+    const v = (p.spr ? sprintOf(p) : JOG) * m.lv[p.team].speed * (!m.lv[p.team].mate && m.score[p.team] - m.score[1 - p.team] > 1 ? 0.94 : 1) * Math.min(1, d / 0.9);
     p.wx = dx / d * v; p.wz = dz / d * v;
   }
 
   // Ce partenaire attend-il le ballon ? Surtout celui qui vient de le donner et part pour le une-deux, humain compris
   const asks = (m, p, q) => !m.fair ? 0 : q === p.giver && (q.run > 0 || q.vx * dirOf(q.team) > 4) ? 1.1 : q.run > 0 ? 0.5 : 0;
   function carrier(m, p, dt) {
-    const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team], greed = lv.greed * (m.mini && lv !== MATE ? 0.45 : 1), opp = m.players.filter(q => q.team !== p.team && !q.jail);
+    const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team], greed = lv.greed * (m.mini && !lv.mate ? 0.45 : 1), opp = m.players.filter(q => q.team !== p.team && !q.jail);
     const nd = near(opp.filter(q => !q.gk), p.x, p.z), dg = hyp(gx - p.x, p.z);
     if (reg(m, p.x, p.z) >= 0) { go(m, p, clamp(p.x, -m.L / 2 + 6, m.L / 2 - 6), p.z * 0.4, true); return; } // derrière la clôture : on revient par la brèche
     p.think -= dt;
@@ -1062,7 +1068,7 @@ const Sim = (() => {
         const d = hyp(q.x - p.x, q.z - p.z); if (d < 3.5 || d > 30 || gone(q)) continue;
         let lane = 3; for (const o of opp) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, q.x, q.z));
         const open = near(opp, q.x, q.z).d, qg = hyp(gx - q.x, q.z);
-        const sc = (dg - qg) * 0.13 + Math.min(open, 5) * 0.24 + Math.min(lane, 2) * 0.85 - (lane < 0.8 ? 1.6 : 0) - (q.gk ? 1.6 : 0) + rnd(0.3) + asks(m, p, q) * lv.duo;
+        const sc = (dg - qg) * 0.13 + Math.min(open, 5) * 0.24 + Math.min(lane, 2) * 0.85 - (lane < 0.8 ? 1.6 : 0) - (q.gk ? 1.6 : 0) + rnd(0.3) + asks(m, p, q) * lv.duo - (m.f > 5 ? Math.max(0, d - 16) * 0.09 : 0);
         if (sc > bs) { bs = sc; best = q; }
       }
       if (p.gk) {
@@ -1070,7 +1076,7 @@ const Sim = (() => {
         return;
       }
       let lane = 3; for (const o of opp) if (!o.gk && (o.x - p.x) * s > 0) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, gx, clamp(p.z, -1.5, 1.5)));
-      const range = m.L * (m.mini ? 0.22 : 0.285), ang = Math.abs(p.z) / Math.max(1, Math.abs(gx - p.x));
+      const range = Math.min(m.L, 86) * (m.mini ? 0.22 : 0.285), ang = Math.abs(p.z) / Math.max(1, Math.abs(gx - p.x));
       let ps = dg < range ? (1 - dg / range) * 1.1 * (lane > 0.75 ? 1 : 0.35) * (ang > 1.6 ? 0.25 : 1) : 0;
       if (dg < 6 && ang < 1.6) ps = Math.max(ps, 0.6);
       if (Math.random() < ps * greed) {
@@ -1080,7 +1086,7 @@ const Sim = (() => {
       if (best && !best.gk && Math.abs(p.z) > m.W * 0.27 && (gx - p.x) * s < (m.fair ? 10 : 8) && (gx - best.x) * s < 10 && Math.random() < 0.5) return passTo(m, p, best, 'lob', 0.4);
       if (best && bs > 2.55 - (nd.d < 2.4 ? 0.95 : 0)) {
         const spaceAhead = near(opp, best.x + s * 6, best.z).d;
-        return passTo(m, p, best, spaceAhead > 3.5 && !best.gk && (gx - best.x) * s > 9 && Math.random() < (m.fair && best.run > 0 ? 0.75 : 0.4) ? 'thru' : 'pass', 0.7);
+        return passTo(m, p, best, spaceAhead > 3.5 && !best.gk && (gx - best.x) * s > 9 && Math.random() < (m.fair && best.run > 0 ? 0.75 : m.f > 5 ? 0.55 : 0.4) ? 'thru' : 'pass', 0.7);
       }
       // Conduite de balle : meilleure direction parmi 14
       let ba = 0, bv = -9;
@@ -1156,15 +1162,15 @@ const Sim = (() => {
       rest.push(p);
     }
     if (poss) {
-      if (own && !own.gk && rest.length && rest.filter(p => p.run > 0).length < (m.f > 3 ? 2 : 1) && Math.random() < dt * (cs.length ? 1.1 : 0.35)) {
-        const r = rest.filter(p => p.run <= 0 && !gone(p) && !p.act && (p.x - b.x) * s > -7);
+      if (own && !own.gk && rest.length && rest.filter(p => p.run > 0).length < (m.f > 5 ? 3 : m.f > 3 ? 2 : 1) && Math.random() < dt * (cs.length || m.f > 5 ? 1.1 : 0.35)) {
+        const r = rest.filter(p => p.run <= 0 && !gone(p) && !p.act && (p.x - b.x) * s > -7 && !(m.f > 5 && SHAPES[m.f][p.slot].d < -20)); // à onze, les centraux restent derrière
         if (r.length) call(m, r[Math.floor(Math.random() * r.length)], opp);
       }
       flood(m, t, rest);
       for (const p of rest) {
         if (p.post && p.post.t === m.clock) { go(m, p, p.post.x, p.post.z, true); continue; }
         const q = SHAPES[m.f][p.slot], bz = b.z;
-        let tx = b.x + s * q.d * 1.2, w = q.w;
+        let tx = b.x + s * q.d * 1.2, w = wideOf(m, t, q);
         if (m.f === 2 && Math.sign(bz) === Math.sign(w) && Math.abs(bz) > 2) w = -w;
         let tz = w * m.W + Math.sin(m.clock * 0.5 + p.seed) * 2 + (q.w === 0 ? -bz * 0.2 : 0);
         tx = clamp(tx * s, -m.L / 2 + 6, m.L / 2 - 4) * s;
@@ -1180,9 +1186,10 @@ const Sim = (() => {
         list.sort((u, v) => hyp(u.x - b.x, u.z - b.z) - hyp(v.x - b.x, v.z - b.z));
         const p = list.shift(), d = hyp(p.x - b.x, p.z - b.z), l = hyp(gx - b.x, b.z) || 1;
         const off = own.hold || own.gk ? 4 : lv.room;
-        go(m, p, b.x + (gx - b.x) / l * off + own.vx * 0.2, b.z - b.z / l * off + own.vz * 0.2, d > 2.5 + lv.room);
+        go(m, p, b.x + (gx - b.x) / l * off + own.vx * 0.2, b.z - b.z / l * off + own.vz * 0.2, d > 2.5 + lv.room + (m.f > 5 ? 2.5 : 0));
         if (!own.gk && !p.act && d < 1.9 + lv.room * 0.4 && Math.random() < lv.tackle * dt * 1.6) tackle(m, p, Math.random() < 0.2);
       }
+      if (m.f > 5) { block(m, t, list, opp, own); list = []; }
       list.sort((u, v) => (u.x - v.x) * s);
       list.forEach((p, i) => {
         if (i === 0 && own && (list.length > 1 || m.f > 2)) { // dernier rempart entre ballon et but
@@ -1197,8 +1204,26 @@ const Sim = (() => {
     rough(m, t, dt); goalie(m, t, dt, poss);
   }
 
+  // À onze, on ne suit plus son adversaire partout : chacun tient sa place dans un bloc qui coulisse avec le ballon, et prend l'adversaire qui entre dans sa zone
+  function block(m, t, list, opp, own) {
+    const b = m.ball, s = dirOf(t), gx = -s * m.L / 2, u = b.x * s, used = new Set(own ? [own] : []);
+    const spots = list.map(p => {
+      const q = SHAPES[m.f][p.slot], x = clamp(Math.min(u + q.d * 0.85 - 5, m.L * 0.2), -m.L / 2 + 8 + Math.max(0, q.d + 22) * 0.55, m.L / 2 - 8);
+      return { p, back: q.d < -15, x: x * s, z: wideOf(m, t, q) * m.W * 0.78 + b.z * 0.32 };
+    }).sort((i, j) => (i.x - j.x) * s);
+    // Couverture : le défenseur le mieux placé se met entre le ballon et le but quand celui-ci approche
+    if (own && hyp(b.x - gx, b.z) < 32) { const x = b.x + (gx - b.x) * 0.3, z = b.z * 0.7, c = spots.reduce((a, q) => !a || hyp(q.p.x - x, q.p.z - z) < hyp(a.p.x - x, a.p.z - z) ? q : a, null); if (c) { spots.splice(spots.indexOf(c), 1); go(m, c.p, x, z, true); } }
+    for (const { p, back, x, z } of spots) {
+      let o = null, bd = back ? 7 : 5;
+      for (const q of opp) { if (used.has(q)) continue; const d = hyp(q.x - x, q.z - z) - ((x - q.x) * s > 0 ? 2 : 0); if (d < bd) { bd = d; o = q; } } // d'abord celui qui passe dans son dos
+      if (!o) { go(m, p, x, z, hyp(x - p.x, z - p.z) > 9); continue; }
+      used.add(o); const l = hyp(gx - o.x, o.z) || 1, tx = o.x + (gx - o.x) / l * 1.8, tz = o.z - o.z / l * 1.8;
+      go(m, p, tx, tz, hyp(tx - p.x, tz - p.z) > 4);
+    }
+  }
+
   // Le gardien plonge mains en avant dans les pieds de l'attaquant : ballon capté, ou il reste au sol si l'attaquant l'évite
-  const inBox = (m, p) => Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6 && Math.abs(p.z) < m.gw / 2 + 4.5;
+  const inBox = (m, p) => Math.abs(p.x + dirOf(p.team) * m.L / 2) < (m.box || 6) && Math.abs(p.z) < m.gw / 2 + (m.box ? 8 : 4.5);
   function smother(m, p) {
     const b = m.ball, k = b.owner || b, x = b.x + k.vx * 0.13 - p.x, z = b.z + k.vz * 0.13 - p.z, d = hyp(x, z) || 1, v = clamp(d * 4.6, 5, 9.5);
     p.h = Math.atan2(z, x); act(p, 'smother', 0.85, { vx: x / d * v, vz: z / d * v, hit: false }); m.ev.push({ k: 'slide' });
@@ -1232,7 +1257,7 @@ const Sim = (() => {
     }
     if (c && c.fixed) return; // gardien humain : placement au stick, plongeons assistés
     const o = b.owner, defs = field(m, t).filter(q => (q.x - b.x) * s < 0 && Math.abs(q.z - b.z) < 5).length;
-    const rush = (ctlsOf(m, t).some(q => q.rush) && db < m.L * 0.45) || (o && o.team !== t && (db < 6 || (db < 9.5 && defs === 0)));
+    const rush = (ctlsOf(m, t).some(q => q.rush) && db < Math.min(m.L, 65) * 0.45) || (o && o.team !== t && (db < 6 || (db < 9.5 && defs === 0)));
     if (rush && home && !poss) { const d = hyp(p.x - b.x, p.z - b.z), u = o || b; go(m, p, b.x + u.vx * 0.2, b.z + u.vz * 0.2, true);
       if (o && d < 2.6 && inBox(m, p)) { if (Math.random() < lv.gk * (o.act ? 14 : 6) * dt) smother(m, p); } // un geste le fait plonger trop tôt
       else if (d < 1.5 && !inBox(m, p) && Math.random() < 6 * dt) tackle(m, p, false);
@@ -1364,7 +1389,7 @@ const Sim = (() => {
       if (a && (a.pend || ['fall', 'boom', 'slide', 'tackle', 'bike', 'diver'].includes(a.k))) continue;
       const d = hyp(p.x - b.x, p.z - b.z);
       // Sorti de sa zone, le gardien n'a plus droit aux mains : il contrôle du pied, comme les autres, mais n'arrête pas les tirs
-      const home = p.gk && Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6;
+      const home = p.gk && (m.box ? inBox(m, p) : Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6);
       if (p.gk && !home && b.shot && b.shot.by.team !== p.team) continue;
       if (home) {
         const reach = a && a.k === 'dive' ? 1.12 : a && a.k === 'smother' ? 1.05 : 0.82;
@@ -1481,7 +1506,7 @@ const Sim = (() => {
         if (p.team === m.goalTeam && !p.gk) {
           if (p === h) go(m, p, s * (m.L / 2 - 3), (h.z >= 0 ? 1 : -1) * (m.W / 2 - 2), true);
           else { // les autres le rejoignent, puis restent en place face à lui
-            const x = h.x - s * (0.9 + p.slot * 0.4), z = h.z + (p.slot - 1.5) * 0.9;
+            const x = h.x - s * (0.9 + p.slot * 0.4), z = h.z + (p.slot % 5 - 1.5) * 0.9;
             if (hyp(x - p.x, z - p.z) > 0.6) go(m, p, x, z, true); else p.h = wrap(p.h + clamp(wrap(Math.atan2(h.z - p.z, h.x - p.x) - p.h), -8 * dt, 8 * dt));
           }
           p.cele = true;
@@ -1530,7 +1555,7 @@ const Sim = (() => {
   // Un invité reprend le match de l'hôte parti : tout ce que l'image montrait devient l'état du jeu.
   // v et u : les deux dernières photos reçues, w leur heure ; level, stats et clock viennent de l'ancien hôte
   function adopt(m, v, u, { level = 1, stats, clock = 10, humans = [] }) {
-    const b = m.ball, own = b.owner; m.open = true; m.clock = clock; if (stats) m.stats = stats; m.lv = [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level] || LEVELS[1]);
+    const b = m.ball, own = b.owner; m.open = true; m.clock = clock; if (stats) m.stats = stats; m.lv = [0, 1].map(t => humans.includes(t) ? (m.n > 5 ? SQUAD : MATE) : LEVELS[level] || LEVELS[1]);
     for (const c of m.ctrl) if (c) Object.assign(c, { charge: null, buf: null, prev: {}, dead: {}, press: false });
     if (m.phase === 'entry') { skip(m); return; }
     const dt = u && v.w > u.w ? Math.max(0.02, (v.w - u.w) / 1000) : 0, sp = (a, c) => dt ? clamp((a - c) / dt, -30, 30) : 0;
