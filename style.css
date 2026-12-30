@@ -187,7 +187,7 @@ body[data-screen=menu] #menu,body[data-screen=setup] #setup{display:flex}
 .step button{align-self:stretch;width:48px;min-height:44px;padding:0;border:0;color:inherit;display:grid;place-items:center;outline:none!important}
 .step button::before{content:"";width:12px;height:20px;background:currentColor;clip-path:polygon(100% 0,100% 100%,67% 100%,67% 80%,33% 80%,33% 60%,0 60%,0 40%,33% 40%,33% 20%,67% 20%,67% 0)}
 .step button[data-d="1"]::before{transform:scaleX(-1)}
-#o-team output::before,#o-rival output::before,#l-team output::before,#l-rival output::before{content:"";width:34px;height:24px;background:var(--kit);border:3px solid #16264a}
+#o-team output::before,#o-rival output::before,#l-team output::before,#l-rival output::before,#l-side output:not(.none)::before{content:"";width:34px;height:24px;background:var(--kit);border:3px solid #16264a}
 .pair{display:grid;grid-template-columns:2fr 1fr;gap:var(--gap);margin-top:6px}.pair .brick{justify-content:center;min-height:calc(var(--h) + 8px)}.pair .brick:focus{transform:translateY(-6px)}
 @media(max-height:700px) and (min-width:701px){#menu,#setup{--h:50px;--gap:8px}}
 @media(max-height:480px){
@@ -376,8 +376,8 @@ body.entry #jail,body.train #jail{display:none}
 #lobby .step{min-width:0;width:100%;min-height:var(--line-h);height:var(--line-h);margin:0;padding:0 0 4px 14px;font-size:16px;box-shadow:inset 0 2px var(--lit),inset 0 -4px var(--side)}#lobby .step:focus{transform:none}#lobby .step>span{white-space:nowrap}
 #lobby .step output{width:200px;min-width:0;font-size:18px;white-space:nowrap}#lobby .step button{width:34px;min-height:0}
 #lobby .step[aria-disabled=true]{cursor:default;box-shadow:none;background:#2a4a86;color:var(--ink);padding-bottom:0}#lobby .step[aria-disabled=true] button{visibility:hidden}
-#lobbyHint{color:var(--soft);font-size:15px}#lobbyMsg:empty{display:none}#lobbyMsg{color:var(--on);font-weight:700}
-#lobby .go{position:sticky;bottom:-22px;margin:0;padding:10px 0 22px;margin-bottom:-22px;background:var(--bg);gap:12px;align-items:stretch}#lobby .go button{min-height:54px;padding-inline:22px}#lobbyWait{flex:1;align-self:center;color:var(--soft);font-weight:700}
+#lobbyHint{color:var(--soft);font-size:15px}#splitKb{display:block;margin-top:8px}#lobbyMsg:empty{display:none}#lobbyMsg{color:var(--on);font-weight:700}
+#lobby .go{position:sticky;bottom:-22px;margin:0;padding:10px 0 22px;margin-bottom:-22px;background:var(--bg);box-shadow:0 20px var(--bg);gap:12px;align-items:stretch}#lobby .go button{min-height:54px;padding-inline:22px}#lobbyWait{flex:1;align-self:center;color:var(--soft);font-weight:700}
 .who:has(#scan) #qr{width:150px}#scan{gap:16px}#scan h2{font-size:22px}#scan p{font-size:14px}
 @media(max-width:899px){.cols{gap:18px}#lobby .step output{width:168px;font-size:16px}#roster td.pick{width:200px}#roster td,#roster th{padding-inline:10px 6px}}
 @media(max-width:759px){.cols{grid-template-columns:1fr}#lobby{padding:16px 14px}#lobby .go .play{flex:1 0 100%}#lobby .go button{flex:1}#lobbyWait{flex:1 0 100%}#roster td.pick{width:170px}#roster .pick .step output{font-size:15px;gap:6px}#roster td{font-size:15px}#roster small{display:none}}
