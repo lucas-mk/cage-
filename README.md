@@ -39,7 +39,7 @@ En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le co
 - `js/voxel.js` : décor et joueurs, `js/kit3d.js` : outils 3D et animation
 - `js/net.js` : liaison entre navigateurs (WebRTC via PeerJS), l’hôte fait tourner le match ; reconnexion d’un invité (`retry`) et saut de photos quand la liaison est engorgée (`all`)
 - `js/main.js` : écrans, caméra, ralenti, salon, synchronisation ; `js/input.js` : manettes et clavier ; `js/audio.js` : sons
-- `js/chants.js` : chants des supporters et moments où la foule chante ; `js/chant-*.js` : enregistrements par sélection, faits avec `outils/chants` (voix et licences dans son `LISEZMOI.md`)
+- `js/chants.js` : chants des supporters et moments où la foule chante ; `js/chant-*.js` : enregistrements par sélection, une foule reconstituée posée sur de vraies ambiances de stade, faits avec `outils/chants` (voix, enregistrements et licences dans son `LISEZMOI.md`)
 - `js/touch.js` : manette à l’écran (deux sticks, ✕ ○ □ △, L1, R1), commune au jeu sur téléphone et à la page du QR code
 - `manette.html`, `manette.css`, `js/manette.js` : page ouverte par le QR code, un invité sans image (`g.pad` dans `js/net.js`) ; `js/emotes.js` : émotes communes aux deux pages
 - Après une modification : `node build-fichier.js` régénère `cage.html` et les empreintes de `index.html` et `manette.html`
