@@ -16,7 +16,7 @@ const Crowd = (() => {
   `;
 
   // seats : [x, y, z, orientation] ; land : pose un papier au sol
-  function build(root, m, { V, Vox, R, seats, SKIN, HAIR, kit, place, lite, calm, land }) {
+  function* build(root, m, { V, Vox, R, seats, SKIN, HAIR, kit, place, lite, calm, land }) {
     const U = { uWild: { value: new T.Vector2() }, uBeat: { value: new T.Vector2() }, uKit: { value: [0, 1].flatMap(t => [new T.Color(kit[t].c), new T.Color(kit[t].s)]) } };
     const M = V.clone(), D = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
     M.onBeforeCompile = s => {
@@ -36,7 +36,7 @@ const Crowd = (() => {
       if (!up) for (let i = 0; i < P.count; i += 4) { const x = (P.getX(i) + P.getX(i + 1) + P.getX(i + 2) + P.getX(i + 3)) / 4; if (Math.abs(x) > 0.261 || (Math.abs(x) > 0.259 && x * N.getX(i) < 0)) arm.fill(1, i, i + 4); }
       g.setAttribute('arm', new T.BufferAttribute(arm, 1));
       const mine = seats.filter((_, i) => (i * 7 + (i >> 3)) % 17 === k), im = new T.InstancedMesh(g, M, mine.length), M4 = new T.Matrix4();
-      mine.forEach((q, i) => im.setMatrixAt(i, M4.makeRotationY(q[3]).setPosition(q[0], q[1], q[2]))); im.customDepthMaterial = D; im.castShadow = im.receiveShadow = !lite; im.frustumCulled = false; root.add(im);
+      mine.forEach((q, i) => im.setMatrixAt(i, M4.makeRotationY(q[3]).setPosition(q[0], q[1], q[2]))); im.customDepthMaterial = D; im.castShadow = im.receiveShadow = !lite; im.frustumCulled = false; root.add(im); yield;
     }
 
     const m4 = new T.Matrix4(), q4 = new T.Quaternion(), e3 = new T.Euler(), p3 = new T.Vector3(), s3 = new T.Vector3(), col = new T.Color(), white = new T.Color('#ffffff');
