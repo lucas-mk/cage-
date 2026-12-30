@@ -193,13 +193,13 @@
 
   // [action, manette (PlayStation / Xbox), clavier, tactile], par rubrique
   const CMD = [
-    [['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc', '✕ / A', 'J', '✕'], ['Tir, dans la direction du stick (maintenir pour la puissance ; dans le rouge, il passe au-dessus)', '○ / B', 'K', '○'], ['Super frappe, jauge pleine (part toute seule à fond)', '○ / B maintenu', 'K maintenu', '○ maintenu'], ['Centre, transversale (maintenir pour aller plus loin ; dans le rouge, il dépasse le partenaire)', '□ / X', 'L', '□'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', '△'], ['Passe en profondeur lobée', 'L1 / LB + △ / Y', 'Espace + I', 'L1 + △'],
+    [['Avec le ballon'], ['Passe au sol, vers le joueur entouré de blanc (appui bref : douce ; maintenir : appuyée ; dans le rouge, le partenaire la contrôle mal)', '✕ / A', 'J', '✕'], ['Tir, dans la direction du stick (maintenir pour la puissance ; dans le rouge, il passe au-dessus)', '○ / B', 'K', '○'], ['Super frappe, jauge pleine (part toute seule à fond)', '○ / B maintenu', 'K maintenu', '○ maintenu'], ['Centre, transversale (maintenir pour aller plus loin ; dans le rouge, il dépasse le partenaire)', '□ / X', 'L', '□'], ['Passe en profondeur (maintenir un court instant pour la tendre)', '△ / Y', 'I', '△'], ['Passe en profondeur lobée', 'L1 / LB + △ / Y', 'Espace + I', 'L1 + △'],
       ['Une-deux', 'L1 / LB + ✕ / A', 'Espace + J', 'L1 + ✕'], ['Appel de balle d’un partenaire', 'L1 / LB', 'Espace', 'L1'], ['Protéger le ballon', 'L2 / LT', 'O', 'R1 seul'],
       ['Partout'], ['Se déplacer', 'Stick gauche', 'ZQSD ou flèches', 'Stick gauche'], ['Sprinter (jauge d’endurance)', 'R2 / RT', 'Maj', 'Stick gauche à fond'], ['Pause', 'Options / Menu', 'Échap', 'Bouton pause'],
       ['En ligne, à plusieurs dans une équipe'], ['Demander le ballon au sol, en l’air', '✕ / A, □ / X', 'J, L', '✕, □'], ['Demander le ballon en profondeur', '△ / Y', 'I', '△']],
     [['Sans le ballon'], ['Changer de joueur', 'L1 / LB ou stick droit', 'Espace', 'L1 ou stick droit'], ['Presser le porteur (maintenir)', '✕ / A', 'J', '✕'], ['Tacle debout', '○ / B', 'K', '○'], ['Tacle glissé', '□ / X', 'L', '□'], ['Faire sortir le gardien, ou appeler un renfort sans gardien (maintenir)', '△ / Y', 'I', '△'], ['Pressing d’un partenaire (maintenir)', 'R1 / RB', 'U', 'R1'], ['Se placer face au porteur', 'L2 / LT', 'O', 'Sur une vraie manette'],
       ['Arbitre sévère'], ['Faute s’il la voit : tacle glissé sur un joueur sans ballon, ou par derrière. Deux cartons jaunes : 30 secondes de prison', '□ / X', 'L', '□']],
-    [['Avec le ballon'], ['Frappe enroulée', 'R1 / RB + ○ / B', 'U + K', 'R1 + ○'], ['Passe appuyée', 'R1 / RB + ✕ / A', 'U + J', 'R1 + ✕'], ['Balle piquée', 'L1 / LB + ○ / B', 'Espace + K', 'L1 + ○'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Stick droit'], ['Feinte de frappe', '○ / B puis ✕ / A', 'K puis J', '○ puis ✕'], ['Volée, tête, tête plongeante ou retourné, selon la hauteur du ballon et ta course', '○ / B avant de recevoir en l’air', 'K avant de recevoir en l’air', '○ avant de recevoir en l’air'],
+    [['Avec le ballon'], ['Frappe enroulée', 'R1 / RB + ○ / B', 'U + K', 'R1 + ○'], ['Passe appuyée', 'R1 / RB + ✕ / A', 'U + J', 'R1 + ✕'], ['Balle piquée', 'L1 / LB + ○ / B', 'Espace + K', 'L1 + ○'], ['Roulette, crochet, râteau (vers l’avant, le côté, l’arrière)', 'Stick droit', 'H + direction', 'Stick droit'], ['Elastico', 'Stick droit d’un côté, puis aussitôt de l’autre', 'H d’un côté, puis de l’autre', 'Stick droit d’un côté, puis de l’autre'], ['Petit pont, face à un défenseur tout proche', 'R1 / RB + stick droit vers l’avant', 'U + H vers l’avant', 'R1 + stick droit vers l’avant'], ['Passement de jambes : il mord d’un côté, pars de l’autre', 'R1 / RB + stick droit sur le côté', 'U + H sur le côté', 'R1 + stick droit sur le côté'], ['Sombrero, par-dessus le défenseur', 'L1 / LB + stick droit vers l’avant', 'Espace + H vers l’avant', 'L1 + stick droit vers l’avant'], ['Lever le ballon pour le reprendre en l’air', 'L1 / LB + stick droit vers l’arrière', 'Espace + H vers l’arrière', 'L1 + stick droit vers l’arrière'], ['Feinte de frappe', '○ / B puis ✕ / A', 'K puis J', '○ puis ✕'], ['Frappe parfaite', 'Relâcher juste au trait blanc, ou tirer juste avant le contact', 'Relâcher juste au trait blanc, ou tirer juste avant le contact', 'Relâcher juste au trait blanc, ou tirer juste avant le contact'], ['Volée, tête, tête plongeante ou retourné, selon la hauteur du ballon et ta course', '○ / B avant de recevoir en l’air', 'K avant de recevoir en l’air', '○ avant de recevoir en l’air'],
       ['Après un but de ton équipe'], ['Sauter, ou salto en courant', '○ / B', 'K', '○'], ['Glisser (casse la clôture)', '□ / X', 'L', '□'], ['Danser, puis changer de danse', '△ / Y', 'I', '△'], ['Passer au ralenti', '✕ / A', 'J', '✕'],
       ['Partout'], ['Émotes', 'Croix directionnelle', '1 à 6', 'Bouton visage']]
   ];
@@ -1108,10 +1108,12 @@
       if (e.k === 'break') { shake = e.s ? 0.12 : 0.45; if (!e.s) shook(0.8, 0.8, 250); }
       if (e.k === 'ready' && mine.some(i => m.ctrl[i] && m.ctrl[i].t === e.team)) banner('', 'Super frappe prête : maintiens Tir à fond', 2.2);
       if (e.k === 'entry') { hype = 0.8; if (!m.entry) banner(kit[0].n, `contre ${kit[1].n}`, 2); }
-      if (e.k === 'skill') says[e.id] = { t: 0.9, s: e.name };
+      const run = e.n > 1 ? ` x${e.n | 0}` : ''; // longueur de la série en cours
+      if (e.k === 'skill') { says[e.id] = { t: e.won ? 1.2 : 0.9, s: e.name + (e.won ? ' !' : '') + run }; if (e.won) { hype = Math.max(hype, 0.8); shook(0.2, 0.6, 90); if (!calm) stop = Math.max(stop, 0.05); } }
+      if (e.k === 'pure') { says[e.id] = { t: 0.9, s: 'Parfait !' }; shook(0.2, 0.6, 90); }
       if (e.k === 'ask') says[e.id] = { t: 1, s: e.s };
       if (e.k === 'duo' && m.players[e.id] && mine.some(i => m.ctrl[i] && m.ctrl[i].t === m.players[e.id].team)) says[e.id] = { t: 1.1, s: e.s };
-      if (e.k === 'acro' && ACRO[e.g]) { hype = 1; says[e.id] = { t: 1.1, s: ACRO[e.g][0] }; if (!calm && e.g !== 'volley') stop = Math.max(stop, 0.06); }
+      if (e.k === 'acro' && ACRO[e.g]) { hype = 1; says[e.id] = { t: 1.1, s: ACRO[e.g][0] + run + (e.pure ? ' Parfait !' : '') }; if (!calm && e.g !== 'volley') stop = Math.max(stop, 0.06); }
       if (e.k === 'whistle' && !m.score[0] && !m.score[1] && m.clock < 4 && mode !== 'guest') banner('Jouez !', '', 0.7);
       if (e.k === 'far') banner('', 'Trop loin : tire depuis le camp adverse', 1.6);
       if (e.k === 'sly') says[e.id] = { t: 1.1, s: 'Pas vu !' };
@@ -1122,7 +1124,7 @@
       if (e.k === 'goal' && drill) { hype = 1; shake = 0.5; shook(1, 1, 500); continue; } // l'exercice annonce lui-même le résultat
       if (e.k === 'goal') {
         hype = 1; shake = 0.5; hud(); shook(1, 1, 500); const L = m.lastScorer || { num: 0 }, c = m.ctrl.findIndex(q => q && q.pid === L.id), who = m.players[L.id] && m.players[L.id].nick ? m.players[L.id].nick : names[c] ? names[c] : looks[L.id] && opt.name && !online() ? opt.name : `Numéro ${L.num}`;
-        banner(e.how && Object.hasOwn(ACRO, e.how) ? ACRO[e.how][1] : 'But !', L.own ? `Contre son camp, pour ${kit[e.team ? 1 : 0].n}` : `${who}, ${kit[e.team ? 1 : 0].n}`, 1.9);
+        banner(e.how && Object.hasOwn(ACRO, e.how) ? ACRO[e.how][1] : 'But !', L.own ? `Contre son camp, pour ${kit[e.team ? 1 : 0].n}` : Array.isArray(e.list) && e.list.length > 1 ? `${who} : ${e.list.slice(0, 4).map(x => String(x).slice(0, 24).toLowerCase()).join(', ')}` : `${who}, ${kit[e.team ? 1 : 0].n}`, Array.isArray(e.list) ? 2.6 : 1.9);
         if (mode === 'host' && !party() && !L.own && m.ctrl.some(q => q && q.t === L.team) && !who.startsWith('Numéro ')) goals[Net.cleanName(who)] = (goals[Net.cleanName(who)] || 0) + 1;
       }
       if (e.k === 'goal' && mode !== 'guest') { // l'ordinateur chambre ou se lamente
