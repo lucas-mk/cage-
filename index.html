@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=9cf9df19">
+<link rel="stylesheet" href="style.css?v=0a70e49d">
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
@@ -46,7 +46,7 @@
   <button class="brick" id="toCup"><span>Tournoi</span></button>
   <button class="brick" id="toOnline"><span>Jouer en ligne</span></button>
   <button class="brick" id="toPerso" data-open="perso"><span>Mon personnage</span></button>
-  <button class="brick" id="toHelp" data-open="help"><span>Commandes</span></button>
+  <div class="duo"><button class="brick" id="toHelp" data-open="help"><span>Commandes</span></button><button class="brick" id="music" aria-label="Musique" aria-pressed="true"></button></div>
   <p id="device"></p>
 </main>
 
@@ -136,7 +136,7 @@
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <div id="legal"><p id="version">Version du 30 décembre à 16:21</p><p id="credits"><a href="https://github.com/lucas-mk/cage-/blob/main/outils/chants/LISEZMOI.md" target="_blank" rel="noopener" tabindex="-1">Crédits des sons de tribune</a></p></div>
+  <div id="legal"><p id="version">Version du 30 décembre à 17:01</p><p id="credits"><a href="https://github.com/lucas-mk/cage-/blob/main/outils/chants/LISEZMOI.md" target="_blank" rel="noopener" tabindex="-1">Crédits des sons de tribune</a></p></div>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -224,7 +224,7 @@
 <script src="js/kit3d.js?v=59e8bbef"></script>
 <script src="js/crowd.js?v=b1affdf2"></script>
 <script src="js/voxel.js?v=134f91eb"></script>
-<script src="js/audio.js?v=d78575f7"></script>
+<script src="js/audio.js?v=37b06036"></script>
 <script src="js/chants.js?v=c6780555"></script>
 <link rel="chant" href="js/chant-fr.js?v=45644559">
 <link rel="chant" href="js/chant-br.js?v=3c0fd92c">
@@ -234,12 +234,14 @@
 <link rel="chant" href="js/chant-ar.js?v=41741b53">
 <link rel="chant" href="js/chant-en.js?v=c6a17378">
 <link rel="chant" href="js/chant-de.js?v=b106a599">
+<script src="js/musique.js?v=aadb340f"></script>
+<link rel="musique" href="js/musique-menu.js?v=c5584cda">
 <script src="js/touch.js?v=0200a418"></script>
 <script src="js/input.js?v=cf1bce0d"></script>
 <script src="js/peerjs.min.js?v=40fa9cc5"></script>
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
 <script src="js/net.js?v=5494c504"></script>
-<script src="js/main.js?v=1524c7de"></script>
+<script src="js/main.js?v=44dc72d3"></script>
 </body>
 </html>
