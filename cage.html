@@ -2,8 +2,8 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Voxel Football, foot à 3 contre 3 et 5 contre 5</title>
-<meta name="claude:search" content="Jeu de foot arcade en 3D, de 3 contre 3 à 5 contre 5 dans une cage avec rebonds, à la manette ou au clavier sur ordinateur, au doigt sur téléphone, ou avec le téléphone comme manette. Seul contre l'ordinateur, à deux sur le même écran, ou en ligne jusqu'à dix avec un code. Tout est en voxel, petits cubes et flou de maquette. Soccer game, street football, futsal.">
+<title>Voxel Football, foot de 3 contre 3 à 11 contre 11</title>
+<meta name="claude:search" content="Jeu de foot arcade en 3D, de 3 contre 3 à 5 contre 5, ou à 11 contre 11, dans une cage avec rebonds, à la manette ou au clavier sur ordinateur, au doigt sur téléphone, ou avec le téléphone comme manette. Seul contre l'ordinateur, à deux sur le même écran, ou en ligne jusqu'à dix avec un code. Tout est en voxel, petits cubes et flou de maquette. Soccer game, street football, futsal.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
@@ -350,7 +350,10 @@ body:not(.touch) :is(.wide,.mid){max-height:calc(100vh - 104px)}body:not(.touch)
 #teams .pitch{position:relative;margin:12px 0;min-height:130px;background:linear-gradient(#fff,#fff) 50%/3px 100% no-repeat,repeating-linear-gradient(90deg,#3fae2a 0 12.5%,#48bd31 12.5% 25%);border:3px solid #fff}
 #teams .pitch::after{content:"";position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px;border:3px solid #fff;box-sizing:border-box}
 #teams .pitch i{position:absolute;z-index:1;margin:-14px;width:28px;height:28px;box-shadow:0 0 0 3px #16264a}#teams .pitch i.me{box-shadow:0 0 0 3px #16264a,0 0 0 6px var(--on)}
-@media(max-height:480px){#teams{bottom:8px;width:min(760px,96vw)}#teams .squad{padding:5px 10px;border-top-width:5px}#teams h2{font-size:18px}#teams h2 small{font-size:12px}#teams ol{margin-top:3px}#teams li{font-size:14px;padding:1px 0;gap:7px}#teams i{width:22px;height:17px;font-size:12px}#teams .pitch{margin:6px 0;min-height:84px}#teams .pitch::after{width:40px;height:40px;margin:-20px}#teams .pitch i{width:18px;height:18px;margin:-9px}}
+/* À onze : deux colonnes par équipe quand la hauteur manque */
+#teams.many{width:min(1180px,94vw)}#teams.many li{font-size:16px;padding:2px 0}#teams.many i{height:22px}#teams.many .pitch i{width:26px;height:22px;margin:-11px -13px;font-size:13px}
+@media(max-height:760px){#teams.many ol{columns:2;column-gap:12px}#teams.many li{break-inside:avoid;font-size:15px;gap:7px}}
+@media(max-height:480px){#teams{bottom:8px;width:min(760px,96vw)}#teams .squad{padding:5px 10px;border-top-width:5px}#teams h2{font-size:18px}#teams h2 small{font-size:12px}#teams ol{margin-top:3px}#teams li{font-size:14px;padding:1px 0;gap:7px}#teams i{width:22px;height:17px;font-size:12px}#teams .pitch{margin:6px 0;min-height:84px}#teams .pitch::after{width:40px;height:40px;margin:-20px}#teams .pitch i{width:18px;height:18px;margin:-9px}#teams.many{width:min(820px,96vw)}#teams.many li{font-size:12px;padding:1px 0;gap:5px}#teams.many :is(i,.pitch i){width:18px;height:15px;margin:0;font-size:10px}#teams.many .pitch i{margin:-7px -9px}}
 @media(orientation:portrait) and (max-width:700px){#teams{grid-template-columns:1fr 1fr;bottom:16px}#teams .pitch{grid-area:1/1/2/3;height:150px;margin:10px}#teams .squad{padding:8px 10px}#teams h2{flex-direction:column;gap:2px;font-size:22px}#teams h2 small{max-width:100%}#teams li{font-size:16px}}
 @media(prefers-reduced-motion:reduce){#teams{transition:none}}
 /* En ligne : liaison coupée ou joueur attendu, par-dessus tous les écrans ; victoires de la soirée */
@@ -506,7 +509,7 @@ body.entry #jail,body.train #jail{display:none}
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <p id="version">Version du 28 décembre à 17:00</p>
+  <p id="version">Version du 30 décembre à 08:33</p>
   <button class="play" id="closeHelp">Fermer</button>
 </section>
 
@@ -606,7 +609,8 @@ const Sim = (() => {
     2: { L: 43, W: 27, gw: 4.8 },
     3: { L: 48, W: 30, gw: 4.8 },
     4: { L: 56, W: 35, gw: 5.2 },
-    5: { L: 65, W: 40, gw: 5.6 }
+    5: { L: 65, W: 40, gw: 5.6 },
+    11: { L: 88, W: 56, gw: 7.2, box: 11 } // box : profondeur de la surface, où le gardien a droit aux mains (6 m ailleurs)
   };
   // Terrains : gravité, freinage du ballon au sol, rebond
   const PLACES = [{ g: 15, roll: 1, bounce: 0.52 }, { g: 15, roll: 0.8, bounce: 0.58 }, { g: 15, roll: 1.7, bounce: 0.36 }, { g: 5.5, roll: 0.75, bounce: 0.68 }], NIGHT = 4; // NIGHT : le parc de nuit, mêmes réglages que le parc
@@ -620,8 +624,12 @@ const Sim = (() => {
     2: [{ d: -6, w: -0.22 }, { d: 6, w: 0.24 }],
     3: [{ d: -8, w: 0 }, { d: 3, w: -0.32 }, { d: 5, w: 0.32 }],
     5: [{ d: -13, w: 0 }, { d: -5, w: -0.28 }, { d: -4, w: 0.28 }, { d: 4, w: -0.3 }, { d: 8, w: 0.18 }],
-    4: [{ d: -9, w: 0 }, { d: 0, w: -0.35 }, { d: 1, w: 0.35 }, { d: 8, w: 0 }]
+    4: [{ d: -9, w: 0 }, { d: 0, w: -0.35 }, { d: 1, w: 0.35 }, { d: 8, w: 0 }],
+    // À onze, un 4-3-3 ; w est vu dans le sens de l'attaque (négatif à gauche), voir wideOf
+    10: [{ d: -22, w: -0.1 }, { d: -22, w: 0.1 }, { d: -17, w: -0.34 }, { d: -17, w: 0.34 }, { d: -10, w: 0 }, { d: 0, w: -0.17 }, { d: 2, w: 0.17 }, { d: 12, w: -0.32 }, { d: 12, w: 0.32 }, { d: 16, w: 0 }]
   };
+  SHAPES[11] = [{ d: -26, w: 0 }, ...SHAPES[10]]; // petites cages : un défenseur de plus à la place du gardien
+  const wideOf = (m, t, q) => m.f > 5 ? q.w * dirOf(t) : q.w;
   // Niveau de l'ordinateur. read = temps pour lire une passe adverse, room = distance laissée au porteur, greed = envie de tirer, mean = tacles sans ballon par minute, duo = envie de combiner (une-deux, troisième joueur)
   const LEVELS = [
     { speed: 0.78, read: 0.6, steal: 0.1, tackle: 0.12, err: 2.6, gk: 0.6, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4, sup: 0.12, mean: 0.8, duo: 0.2 },
@@ -629,7 +637,8 @@ const Sim = (() => {
     { speed: 0.94, read: 0.25, steal: 0.8, tackle: 0.6, err: 1.4, gk: 0.88, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85, sup: 0.6, mean: 3, duo: 0.75 }
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
-  const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0, duo: 1 };
+  const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0, duo: 1, mate: true };
+  const SQUAD = { ...MATE, speed: 0.93, steal: 0.7, tackle: 0.4, read: 0.35, gk: 0.86, room: 1.3 }; // à onze, dix partenaires aussi forts étoufferaient l'adversaire
   // Secondes pour atteindre le trait blanc : très court, le bon dosage se joue à quelques centièmes. Au-delà, zone rouge de 90 % : geste surdosé
   const RED = 0.9, CHARGE = { shoot: 0.15, lob: 0.16, thru: 0.15 };
   const DIP = 1.9; // ballons lobés : ils retombent plus vite, pour arriver tôt sans perdre de hauteur
@@ -660,7 +669,7 @@ const Sim = (() => {
     const m = {
       n, solo, own, size, world: PLACES[place] || PLACES[0], sup: [0, 0], broken: [], dmg: {}, celes: {}, ...(drill ? DRILL : SIZES[n]), gh: GH, zone: 0, ...(mini ? MINI : {}), mini: !!mini, f: mini ? n : n - 1, players: [], score: [0, 0], time: minutes * 60, gold: false,
       phase: 'kickoff', pt: 0, ev: [], lastScorer: null, clock: 0, kickTeam: 0,
-      lv: [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level]),
+      lv: [0, 1].map(t => humans.includes(t) ? (n > 5 ? SQUAD : MATE) : LEVELS[level]),
       ctrl: humans.map((t, i) => {
         const rank = humans.slice(0, i).filter(h => h === t).length, fixed = own || humans.filter(h => h === t).length > 1;
         const star = solo ? t * size[0] + rank : t * n + (rank < n - 1 ? n - 1 - rank : 0); // le joueur qui porte le personnage de cet humain
@@ -677,7 +686,7 @@ const Sim = (() => {
     for (let t = 0; t < 2; t++) {
       for (let i = 0; i < size[t]; i++) {
         m.players.push({
-          id: m.players.length, team: t, num: [mini ? 6 : 1, 10, 7, 9, 5][i], gk: !mini && i === 0, slot: mini ? i : i - 1,
+          id: m.players.length, team: t, num: [mini ? 6 : 1, 10, 7, 9, 5][i] || i + 1, gk: !mini && i === 0, slot: mini ? i : i - 1,
           x: 0, y: 0, z: 0, vx: 0, vz: 0, wx: 0, wz: 0, h: t ? Math.PI : 0, stam: 1, ph: rnd(6),
           act: null, noBall: 0, think: rnd(0.3), run: 0, safe: 0, spr: false, aim: null, seed: rnd(100), card: 0, jail: null
         });
@@ -710,7 +719,7 @@ const Sim = (() => {
       if (p.gk) { p.x = -s * (m.L / 2 - 0.8); p.z = 0; }
       else {
         const f = SHAPES[m.solo ? m.size[p.team] : m.f][p.slot];
-        p.x = -s * clamp(7 - f.d * 0.5, 4, m.L / 2 - 5); p.z = f.w * m.W;
+        p.x = -s * clamp(7 - f.d * (m.f > 5 ? 1.05 : 0.5), 4, m.L / 2 - 5); p.z = wideOf(m, p.team, f) * m.W;
       }
       Object.assign(p, { vx: 0, vz: 0, wx: 0, wz: 0, y: 0, h: s > 0 ? 0 : Math.PI, act: null, noBall: 0, run: 0, safe: 0, post: null, giver: null });
     }
@@ -729,10 +738,10 @@ const Sim = (() => {
   // Les deux files sortent du tunnel derrière l'arbitre, s'alignent face à la caméra et saluent, puis chacun court à sa place.
   // Les temps ne dépendent que du format : l'hôte et les invités ont les mêmes sans se les envoyer
   function enter(m) {
-    const hz = m.W / 2, z0 = -hz - OUT - 4, z = -hz * 0.45, line = 0.9 + Math.max(...m.size) * 0.28 + (z - z0) / 8, r = m.ref;
+    const hz = m.W / 2, z0 = -hz - OUT - 4, z = -hz * 0.45, many = Math.max(...m.size) > 5, gap = many ? 0.17 : 0.28, line = 0.9 + Math.max(...m.size) * gap + (z - z0) / 8, r = m.ref;
     for (const p of m.players) {
       const s = -dirOf(p.team), i = p.id - p.team * m.size[0];
-      p.way = { t: 0.55 + i * 0.28, x: s * (1.5 + i * 1.15), hx: p.x, hz: p.z }; Object.assign(p, { x: s * 0.7, y: -50, z: z0, h: Math.PI / 2 });
+      p.way = { t: 0.55 + i * gap, x: s * (1.5 + i * (many ? 0.85 : 1.15)), hx: p.x, hz: p.z }; Object.assign(p, { x: s * 0.7, y: -50, z: z0, h: Math.PI / 2 });
     }
     Object.assign(r, { x: 0, z: z0, h: Math.PI / 2, hold: true }); m.phase = 'entry';
     return { z, line, go: line + 1.3, end: line + 3.3 };
@@ -746,7 +755,7 @@ const Sim = (() => {
     const E = m.entry, r = m.ref, b = m.ball, t = m.pt, gate = -m.W / 2 + 0.8, go = t > E.go, down = Math.PI / 2;
     for (const p of m.players) {
       const w = p.way; if (p.out || t < w.t) continue; p.y = 0;
-      if (go) { if (!w.v) w.v = clamp(hyp(w.hx - p.x, w.hz - p.z) / 1.6, 3, 13.5); walk(p, w.hx, w.hz, w.v, dt, p.team ? Math.PI : 0); }
+      if (go) { if (!w.v) w.v = clamp(hyp(w.hx - p.x, w.hz - p.z) / 1.6, 3, m.f > 5 ? 20 : 13.5); walk(p, w.hx, w.hz, w.v, dt, p.team ? Math.PI : 0); }
       else walk(p, p.z < gate ? p.x : w.x, p.z < gate ? gate + 1 : E.z, 8, dt, down);
       const hi = !go && t > E.line; p.cele = hi && m.ctrl.some(c => c && c.star === p.id); p.since = E.line; p.wave = hi && !p.cele; // le joueur d'un humain fait sa célébration, les autres lèvent le bras
     }
@@ -1218,7 +1227,7 @@ const Sim = (() => {
     if (!gk) tz = 0;
     else tz = (gk.z - b.z * 0.1 > 0 ? -1 : 1) * g2 * rnd(0.55, 1);
     const press = near(field(m, 1 - p.team), p.x, p.z).d < 1.4 ? 1.35 : 1;
-    let err = (0.16 + d * 0.021) * lv.err * (gk || lv === MATE ? 1 : 1.8) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
+    let err = (0.16 + d * 0.021) * lv.err * (gk || lv.mate ? 1 : 1.8) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
     let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55 * (gk ? 1 : 0.4);
     if (pow > 0.88) ty += (pow - 0.88) * 9 * (d / 14);
     if (nod) { speed = 13 + pow * 7; err *= 1.15; } else if (g && g !== 'volley') speed = 18 + pow * 9;
@@ -1322,7 +1331,7 @@ const Sim = (() => {
       m.said = m.said || [0, 0]; if (m.clock > m.said[p.team]) { m.said[p.team] = m.clock + 5; m.ev.push({ k: 'duo', id: o.id, s: say }); } // le bras levé suffit, sauf de temps en temps
       return true;
     };
-    const room = () => others.filter(o => !(o.run > 0)).length > (m.f > 2 ? 1 : 0), lead = Math.max(p.x * s, q.x * s);
+    const room = () => others.filter(o => !(o.run > 0)).length > (m.f > 5 ? 4 : m.f > 2 ? 1 : 0), lead = Math.max(p.x * s, q.x * s);
     if (free(p) && p.x * s > -m.L / 4 && room() && Math.random() < duo * 0.65) dash(p, lead + 7, [p.z, p.z - 5, p.z + 5], 'Une-deux !');
     const l = others.filter(o => o !== p && free(o) && !(o.run > 0) && !o.act && (o.x - q.x) * s > -9).sort((u, v) => (v.x - u.x) * s);
     if (l.length && room() && Math.random() < duo * 0.55) dash(l[0], Math.max(l[0].x * s, q.x * s) + 10, [l[0].z, l[0].z - Math.sign(l[0].z || 1) * 7, q.z > 0 ? -m.W * 0.25 : m.W * 0.25], 'Je pars !');
@@ -1641,14 +1650,14 @@ const Sim = (() => {
     const w = route(m, p, tx, tz); tx = w.x; tz = w.z;
     const dx = tx - p.x, dz = tz - p.z, d = hyp(dx, dz) || 1;
     p.spr = fast && d > 1.5;
-    const v = (p.spr ? sprintOf(p) : JOG) * m.lv[p.team].speed * (m.lv[p.team] !== MATE && m.score[p.team] - m.score[1 - p.team] > 1 ? 0.94 : 1) * Math.min(1, d / 0.9);
+    const v = (p.spr ? sprintOf(p) : JOG) * m.lv[p.team].speed * (!m.lv[p.team].mate && m.score[p.team] - m.score[1 - p.team] > 1 ? 0.94 : 1) * Math.min(1, d / 0.9);
     p.wx = dx / d * v; p.wz = dz / d * v;
   }
 
   // Ce partenaire attend-il le ballon ? Surtout celui qui vient de le donner et part pour le une-deux, humain compris
   const asks = (m, p, q) => !m.fair ? 0 : q === p.giver && (q.run > 0 || q.vx * dirOf(q.team) > 4) ? 1.1 : q.run > 0 ? 0.5 : 0;
   function carrier(m, p, dt) {
-    const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team], greed = lv.greed * (m.mini && lv !== MATE ? 0.45 : 1), opp = m.players.filter(q => q.team !== p.team && !q.jail);
+    const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team], greed = lv.greed * (m.mini && !lv.mate ? 0.45 : 1), opp = m.players.filter(q => q.team !== p.team && !q.jail);
     const nd = near(opp.filter(q => !q.gk), p.x, p.z), dg = hyp(gx - p.x, p.z);
     if (reg(m, p.x, p.z) >= 0) { go(m, p, clamp(p.x, -m.L / 2 + 6, m.L / 2 - 6), p.z * 0.4, true); return; } // derrière la clôture : on revient par la brèche
     p.think -= dt;
@@ -1659,7 +1668,7 @@ const Sim = (() => {
         const d = hyp(q.x - p.x, q.z - p.z); if (d < 3.5 || d > 30 || gone(q)) continue;
         let lane = 3; for (const o of opp) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, q.x, q.z));
         const open = near(opp, q.x, q.z).d, qg = hyp(gx - q.x, q.z);
-        const sc = (dg - qg) * 0.13 + Math.min(open, 5) * 0.24 + Math.min(lane, 2) * 0.85 - (lane < 0.8 ? 1.6 : 0) - (q.gk ? 1.6 : 0) + rnd(0.3) + asks(m, p, q) * lv.duo;
+        const sc = (dg - qg) * 0.13 + Math.min(open, 5) * 0.24 + Math.min(lane, 2) * 0.85 - (lane < 0.8 ? 1.6 : 0) - (q.gk ? 1.6 : 0) + rnd(0.3) + asks(m, p, q) * lv.duo - (m.f > 5 ? Math.max(0, d - 16) * 0.09 : 0);
         if (sc > bs) { bs = sc; best = q; }
       }
       if (p.gk) {
@@ -1667,7 +1676,7 @@ const Sim = (() => {
         return;
       }
       let lane = 3; for (const o of opp) if (!o.gk && (o.x - p.x) * s > 0) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, gx, clamp(p.z, -1.5, 1.5)));
-      const range = m.L * (m.mini ? 0.22 : 0.285), ang = Math.abs(p.z) / Math.max(1, Math.abs(gx - p.x));
+      const range = Math.min(m.L, 86) * (m.mini ? 0.22 : 0.285), ang = Math.abs(p.z) / Math.max(1, Math.abs(gx - p.x));
       let ps = dg < range ? (1 - dg / range) * 1.1 * (lane > 0.75 ? 1 : 0.35) * (ang > 1.6 ? 0.25 : 1) : 0;
       if (dg < 6 && ang < 1.6) ps = Math.max(ps, 0.6);
       if (Math.random() < ps * greed) {
@@ -1677,7 +1686,7 @@ const Sim = (() => {
       if (best && !best.gk && Math.abs(p.z) > m.W * 0.27 && (gx - p.x) * s < (m.fair ? 10 : 8) && (gx - best.x) * s < 10 && Math.random() < 0.5) return passTo(m, p, best, 'lob', 0.4);
       if (best && bs > 2.55 - (nd.d < 2.4 ? 0.95 : 0)) {
         const spaceAhead = near(opp, best.x + s * 6, best.z).d;
-        return passTo(m, p, best, spaceAhead > 3.5 && !best.gk && (gx - best.x) * s > 9 && Math.random() < (m.fair && best.run > 0 ? 0.75 : 0.4) ? 'thru' : 'pass', 0.7);
+        return passTo(m, p, best, spaceAhead > 3.5 && !best.gk && (gx - best.x) * s > 9 && Math.random() < (m.fair && best.run > 0 ? 0.75 : m.f > 5 ? 0.55 : 0.4) ? 'thru' : 'pass', 0.7);
       }
       // Conduite de balle : meilleure direction parmi 14
       let ba = 0, bv = -9;
@@ -1753,15 +1762,15 @@ const Sim = (() => {
       rest.push(p);
     }
     if (poss) {
-      if (own && !own.gk && rest.length && rest.filter(p => p.run > 0).length < (m.f > 3 ? 2 : 1) && Math.random() < dt * (cs.length ? 1.1 : 0.35)) {
-        const r = rest.filter(p => p.run <= 0 && !gone(p) && !p.act && (p.x - b.x) * s > -7);
+      if (own && !own.gk && rest.length && rest.filter(p => p.run > 0).length < (m.f > 5 ? 3 : m.f > 3 ? 2 : 1) && Math.random() < dt * (cs.length || m.f > 5 ? 1.1 : 0.35)) {
+        const r = rest.filter(p => p.run <= 0 && !gone(p) && !p.act && (p.x - b.x) * s > -7 && !(m.f > 5 && SHAPES[m.f][p.slot].d < -20)); // à onze, les centraux restent derrière
         if (r.length) call(m, r[Math.floor(Math.random() * r.length)], opp);
       }
       flood(m, t, rest);
       for (const p of rest) {
         if (p.post && p.post.t === m.clock) { go(m, p, p.post.x, p.post.z, true); continue; }
         const q = SHAPES[m.f][p.slot], bz = b.z;
-        let tx = b.x + s * q.d * 1.2, w = q.w;
+        let tx = b.x + s * q.d * 1.2, w = wideOf(m, t, q);
         if (m.f === 2 && Math.sign(bz) === Math.sign(w) && Math.abs(bz) > 2) w = -w;
         let tz = w * m.W + Math.sin(m.clock * 0.5 + p.seed) * 2 + (q.w === 0 ? -bz * 0.2 : 0);
         tx = clamp(tx * s, -m.L / 2 + 6, m.L / 2 - 4) * s;
@@ -1777,9 +1786,10 @@ const Sim = (() => {
         list.sort((u, v) => hyp(u.x - b.x, u.z - b.z) - hyp(v.x - b.x, v.z - b.z));
         const p = list.shift(), d = hyp(p.x - b.x, p.z - b.z), l = hyp(gx - b.x, b.z) || 1;
         const off = own.hold || own.gk ? 4 : lv.room;
-        go(m, p, b.x + (gx - b.x) / l * off + own.vx * 0.2, b.z - b.z / l * off + own.vz * 0.2, d > 2.5 + lv.room);
+        go(m, p, b.x + (gx - b.x) / l * off + own.vx * 0.2, b.z - b.z / l * off + own.vz * 0.2, d > 2.5 + lv.room + (m.f > 5 ? 2.5 : 0));
         if (!own.gk && !p.act && d < 1.9 + lv.room * 0.4 && Math.random() < lv.tackle * dt * 1.6) tackle(m, p, Math.random() < 0.2);
       }
+      if (m.f > 5) { block(m, t, list, opp, own); list = []; }
       list.sort((u, v) => (u.x - v.x) * s);
       list.forEach((p, i) => {
         if (i === 0 && own && (list.length > 1 || m.f > 2)) { // dernier rempart entre ballon et but
@@ -1794,8 +1804,26 @@ const Sim = (() => {
     rough(m, t, dt); goalie(m, t, dt, poss);
   }
 
+  // À onze, on ne suit plus son adversaire partout : chacun tient sa place dans un bloc qui coulisse avec le ballon, et prend l'adversaire qui entre dans sa zone
+  function block(m, t, list, opp, own) {
+    const b = m.ball, s = dirOf(t), gx = -s * m.L / 2, u = b.x * s, used = new Set(own ? [own] : []);
+    const spots = list.map(p => {
+      const q = SHAPES[m.f][p.slot], x = clamp(Math.min(u + q.d * 0.85 - 5, m.L * 0.2), -m.L / 2 + 8 + Math.max(0, q.d + 22) * 0.55, m.L / 2 - 8);
+      return { p, back: q.d < -15, x: x * s, z: wideOf(m, t, q) * m.W * 0.78 + b.z * 0.32 };
+    }).sort((i, j) => (i.x - j.x) * s);
+    // Couverture : le défenseur le mieux placé se met entre le ballon et le but quand celui-ci approche
+    if (own && hyp(b.x - gx, b.z) < 32) { const x = b.x + (gx - b.x) * 0.3, z = b.z * 0.7, c = spots.reduce((a, q) => !a || hyp(q.p.x - x, q.p.z - z) < hyp(a.p.x - x, a.p.z - z) ? q : a, null); if (c) { spots.splice(spots.indexOf(c), 1); go(m, c.p, x, z, true); } }
+    for (const { p, back, x, z } of spots) {
+      let o = null, bd = back ? 7 : 5;
+      for (const q of opp) { if (used.has(q)) continue; const d = hyp(q.x - x, q.z - z) - ((x - q.x) * s > 0 ? 2 : 0); if (d < bd) { bd = d; o = q; } } // d'abord celui qui passe dans son dos
+      if (!o) { go(m, p, x, z, hyp(x - p.x, z - p.z) > 9); continue; }
+      used.add(o); const l = hyp(gx - o.x, o.z) || 1, tx = o.x + (gx - o.x) / l * 1.8, tz = o.z - o.z / l * 1.8;
+      go(m, p, tx, tz, hyp(tx - p.x, tz - p.z) > 4);
+    }
+  }
+
   // Le gardien plonge mains en avant dans les pieds de l'attaquant : ballon capté, ou il reste au sol si l'attaquant l'évite
-  const inBox = (m, p) => Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6 && Math.abs(p.z) < m.gw / 2 + 4.5;
+  const inBox = (m, p) => Math.abs(p.x + dirOf(p.team) * m.L / 2) < (m.box || 6) && Math.abs(p.z) < m.gw / 2 + (m.box ? 8 : 4.5);
   function smother(m, p) {
     const b = m.ball, k = b.owner || b, x = b.x + k.vx * 0.13 - p.x, z = b.z + k.vz * 0.13 - p.z, d = hyp(x, z) || 1, v = clamp(d * 4.6, 5, 9.5);
     p.h = Math.atan2(z, x); act(p, 'smother', 0.85, { vx: x / d * v, vz: z / d * v, hit: false }); m.ev.push({ k: 'slide' });
@@ -1829,7 +1857,7 @@ const Sim = (() => {
     }
     if (c && c.fixed) return; // gardien humain : placement au stick, plongeons assistés
     const o = b.owner, defs = field(m, t).filter(q => (q.x - b.x) * s < 0 && Math.abs(q.z - b.z) < 5).length;
-    const rush = (ctlsOf(m, t).some(q => q.rush) && db < m.L * 0.45) || (o && o.team !== t && (db < 6 || (db < 9.5 && defs === 0)));
+    const rush = (ctlsOf(m, t).some(q => q.rush) && db < Math.min(m.L, 65) * 0.45) || (o && o.team !== t && (db < 6 || (db < 9.5 && defs === 0)));
     if (rush && home && !poss) { const d = hyp(p.x - b.x, p.z - b.z), u = o || b; go(m, p, b.x + u.vx * 0.2, b.z + u.vz * 0.2, true);
       if (o && d < 2.6 && inBox(m, p)) { if (Math.random() < lv.gk * (o.act ? 14 : 6) * dt) smother(m, p); } // un geste le fait plonger trop tôt
       else if (d < 1.5 && !inBox(m, p) && Math.random() < 6 * dt) tackle(m, p, false);
@@ -1961,7 +1989,7 @@ const Sim = (() => {
       if (a && (a.pend || ['fall', 'boom', 'slide', 'tackle', 'bike', 'diver'].includes(a.k))) continue;
       const d = hyp(p.x - b.x, p.z - b.z);
       // Sorti de sa zone, le gardien n'a plus droit aux mains : il contrôle du pied, comme les autres, mais n'arrête pas les tirs
-      const home = p.gk && Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6;
+      const home = p.gk && (m.box ? inBox(m, p) : Math.abs(p.x + dirOf(p.team) * m.L / 2) < 6);
       if (p.gk && !home && b.shot && b.shot.by.team !== p.team) continue;
       if (home) {
         const reach = a && a.k === 'dive' ? 1.12 : a && a.k === 'smother' ? 1.05 : 0.82;
@@ -2078,7 +2106,7 @@ const Sim = (() => {
         if (p.team === m.goalTeam && !p.gk) {
           if (p === h) go(m, p, s * (m.L / 2 - 3), (h.z >= 0 ? 1 : -1) * (m.W / 2 - 2), true);
           else { // les autres le rejoignent, puis restent en place face à lui
-            const x = h.x - s * (0.9 + p.slot * 0.4), z = h.z + (p.slot - 1.5) * 0.9;
+            const x = h.x - s * (0.9 + p.slot * 0.4), z = h.z + (p.slot % 5 - 1.5) * 0.9;
             if (hyp(x - p.x, z - p.z) > 0.6) go(m, p, x, z, true); else p.h = wrap(p.h + clamp(wrap(Math.atan2(h.z - p.z, h.x - p.x) - p.h), -8 * dt, 8 * dt));
           }
           p.cele = true;
@@ -2127,7 +2155,7 @@ const Sim = (() => {
   // Un invité reprend le match de l'hôte parti : tout ce que l'image montrait devient l'état du jeu.
   // v et u : les deux dernières photos reçues, w leur heure ; level, stats et clock viennent de l'ancien hôte
   function adopt(m, v, u, { level = 1, stats, clock = 10, humans = [] }) {
-    const b = m.ball, own = b.owner; m.open = true; m.clock = clock; if (stats) m.stats = stats; m.lv = [0, 1].map(t => humans.includes(t) ? MATE : LEVELS[level] || LEVELS[1]);
+    const b = m.ball, own = b.owner; m.open = true; m.clock = clock; if (stats) m.stats = stats; m.lv = [0, 1].map(t => humans.includes(t) ? (m.n > 5 ? SQUAD : MATE) : LEVELS[level] || LEVELS[1]);
     for (const c of m.ctrl) if (c) Object.assign(c, { charge: null, buf: null, prev: {}, dead: {}, press: false });
     if (m.phase === 'entry') { skip(m); return; }
     const dt = u && v.w > u.w ? Math.max(0.02, (v.w - u.w) / 1000) : 0, sp = (a, c) => dt ? clamp((a - c) / dt, -30, 30) : 0;
@@ -2174,30 +2202,39 @@ if (typeof module !== 'undefined') module.exports = Sim;
 const Teams = (() => {
   // Un joueur : nom, numéro de 1998, peau, coiffure, cheveux, visage (rangs de Kit.LOOK ; coiffure 12 : dégarni, 13 : rasé court)
   const J = (nick, num, sk, hs, hc, fa = 0) => ({ nick, num, look: { sk, hs, hc, fa, ac: 0, ex: 0, bd: 0, bt: 5, ce: 0, nb: num } });
-  /* squad : gardien, défenseur, milieu, milieu, attaquant, puis le défenseur de plus des matchs sans gardien */
+  /* squad : gardien, défenseur, milieu, milieu, attaquant, puis le défenseur de plus des matchs sans gardien, puis ceux qui complètent le onze.
+     xi : les rangs dans squad du 4-3-3 (deux centraux, latéral gauche, latéral droit, trois milieux, ailier gauche, ailier droit, avant-centre), puis le central de plus des matchs sans gardien */
   const LIST = [
     { n: 'France', c: '#2344b8', s: '#ffffff', sh: '#ffffff', so: '#e1262d', alt: { c: '#f7f7f4', s: '#2344b8', sh: '#2344b8' },
-      squad: [J('Barthez', 16, 0, 6, 0), J('Desailly', 8, 3, 13, 0), J('Zidane', 10, 4, 12, 0), J('Djorkaeff', 6, 4, 0, 0), J('Henry', 12, 1, 13, 0), J('Thuram', 15, 3, 13, 0)] },
+      squad: [J('Barthez', 16, 0, 6, 0), J('Desailly', 8, 3, 13, 0), J('Zidane', 10, 4, 12, 0), J('Djorkaeff', 6, 4, 0, 0), J('Henry', 12, 1, 13, 0), J('Thuram', 15, 3, 13, 0),
+        J('Blanc', 5, 0, 0, 0), J('Lizarazu', 3, 4, 0, 0), J('Deschamps', 7, 0, 0, 1), J('Petit', 17, 0, 8, 3), J('Trezeguet', 20, 4, 0, 0), J('Leboeuf', 18, 0, 6, 0)], xi: [6, 1, 7, 5, 8, 9, 2, 4, 3, 10, 11] },
     { n: 'Brésil', c: '#ffd91a', s: '#149a4a', sh: '#2450c0', so: '#ffffff', alt: { c: '#2450c0', s: '#ffffff', sh: '#ffffff' },
-      squad: [J('Taffarel', 1, 0, 0, 1), J('Cafu', 2, 1, 13, 0), J('Rivaldo', 10, 5, 0, 0), J('R. Carlos', 6, 1, 6, 0), J('Ronaldo', 9, 5, 13, 0), J('Dunga', 8, 0, 2, 1)] },
+      squad: [J('Taffarel', 1, 0, 0, 1), J('Cafu', 2, 1, 13, 0), J('Rivaldo', 10, 5, 0, 0), J('R. Carlos', 6, 1, 6, 0), J('Ronaldo', 9, 5, 13, 0), J('Dunga', 8, 0, 2, 1),
+        J('Aldair', 3, 1, 13, 0), J('J. Baiano', 4, 1, 13, 0), J('C. Sampaio', 5, 5, 13, 0), J('Leonardo', 18, 4, 0, 0), J('Bebeto', 20, 4, 0, 0), J('Gonçalves', 14, 5, 0, 0)], xi: [6, 7, 3, 1, 5, 8, 9, 2, 10, 4, 11] },
     { n: 'Pays-Bas', c: '#ff7a14', s: '#1b1b2a', sh: '#ffffff', alt: { c: '#f7f7f4', s: '#ff7a14' },
-      squad: [J('Van der Sar', 1, 0, 0, 1), J('De Boer', 4, 0, 0, 0), J('Bergkamp', 8, 0, 0, 2), J('Davids', 16, 1, 10, 0), J('Kluivert', 9, 1, 13, 0), J('Stam', 3, 0, 6, 0)] },
+      squad: [J('Van der Sar', 1, 0, 0, 1), J('De Boer', 4, 0, 0, 0), J('Bergkamp', 8, 0, 0, 2), J('Davids', 16, 1, 10, 0), J('Kluivert', 9, 1, 13, 0), J('Stam', 3, 0, 6, 0),
+        J('Numan', 5, 0, 0, 2), J('Reiziger', 2, 1, 13, 0), J('Jonk', 6, 0, 0, 1), J('Cocu', 11, 0, 0, 1), J('Overmars', 14, 0, 0, 1), J('Bogarde', 15, 3, 10, 0)], xi: [1, 5, 6, 7, 8, 3, 9, 10, 2, 4, 11] },
     { n: 'Croatie', c: '#e0222c', s: '#1f3f9e', r: '#ffffff', pat: 'check', sh: '#ffffff', so: '#1f3f9e', alt: { c: '#1f3f9e', s: '#ffffff' },
-      squad: [J('Ladić', 1, 0, 0, 0), J('Bilić', 6, 0, 0, 1), J('Boban', 10, 0, 0, 0), J('Prosinečki', 8, 0, 0, 3), J('Šuker', 9, 0, 0, 1), J('Jarni', 17, 4, 5, 0)] },
+      squad: [J('Ladić', 1, 0, 0, 0), J('Bilić', 6, 0, 0, 1), J('Boban', 10, 0, 0, 0), J('Prosinečki', 8, 0, 0, 3), J('Šuker', 9, 0, 0, 1), J('Jarni', 17, 4, 5, 0),
+        J('Štimac', 4, 0, 0, 0), J('Šimić', 20, 0, 0, 0), J('Soldo', 14, 0, 0, 0), J('Asanović', 7, 0, 5, 1), J('Vlaović', 19, 0, 0, 1), J('Tudor', 15, 0, 0, 0)], xi: [1, 6, 5, 7, 8, 9, 2, 10, 3, 4, 11] },
     { n: 'Italie', c: '#2f7be0', s: '#ffffff', sh: '#ffffff', alt: { c: '#f7f7f4', s: '#2f7be0' },
-      squad: [J('Pagliuca', 12, 4, 0, 1), J('Maldini', 3, 4, 5, 0), J('R. Baggio', 18, 4, 0, 0, 1), J('Del Piero', 10, 4, 0, 0), J('Vieri', 21, 4, 0, 0), J('Cannavaro', 4, 4, 0, 1)] },
+      squad: [J('Pagliuca', 12, 4, 0, 1), J('Maldini', 3, 4, 5, 0), J('R. Baggio', 18, 4, 0, 0, 1), J('Del Piero', 10, 4, 0, 0), J('Vieri', 21, 4, 0, 0), J('Cannavaro', 4, 4, 0, 1),
+        J('Nesta', 6, 4, 5, 0), J('Bergomi', 2, 4, 0, 0), J('Albertini', 9, 4, 0, 0), J('D. Baggio', 11, 4, 0, 1), J('Di Biagio', 14, 4, 0, 0), J('Costacurta', 5, 4, 0, 1)], xi: [5, 6, 1, 7, 8, 9, 10, 3, 2, 4, 11] },
     { n: 'Argentine', c: '#7cc4ee', s: '#17171f', r: '#ffffff', pat: 'stripes', so: '#ffffff', alt: { c: '#1c2a5e', s: '#ffffff', sh: '#17171f' },
-      squad: [J('Roa', 1, 4, 0, 0), J('Ayala', 2, 4, 0, 0), J('Ortega', 10, 4, 0, 0), J('Verón', 11, 4, 6, 0, 1), J('Batistuta', 9, 4, 5, 2), J('Zanetti', 22, 4, 0, 0)] },
+      squad: [J('Roa', 1, 4, 0, 0), J('Ayala', 2, 4, 0, 0), J('Ortega', 10, 4, 0, 0), J('Verón', 11, 4, 6, 0, 1), J('Batistuta', 9, 4, 5, 2), J('Zanetti', 22, 4, 0, 0),
+        J('Sensini', 6, 4, 0, 1), J('Chamot', 3, 4, 5, 0), J('Almeyda', 5, 4, 5, 1), J('Simeone', 8, 4, 0, 0), J('C. López', 7, 4, 0, 0), J('Vivas', 14, 4, 0, 0)], xi: [1, 6, 7, 5, 8, 9, 3, 10, 2, 4, 11] },
     { n: 'Angleterre', c: '#f7f7f4', s: '#1b2a5c', alt: { c: '#d8232f', s: '#ffffff' },
-      squad: [J('Seaman', 1, 0, 0, 1, 2), J('Adams', 5, 0, 0, 1), J('Beckham', 7, 0, 0, 3), J('Owen', 20, 0, 0, 1), J('Shearer', 9, 0, 12, 2), J('Campbell', 2, 3, 13, 0)] },
+      squad: [J('Seaman', 1, 0, 0, 1, 2), J('Adams', 5, 0, 0, 1), J('Beckham', 7, 0, 0, 3), J('Owen', 20, 0, 0, 1), J('Shearer', 9, 0, 12, 2), J('Campbell', 2, 3, 13, 0),
+        J('Le Saux', 3, 0, 0, 1), J('G. Neville', 12, 0, 0, 1), J('Ince', 4, 1, 13, 0), J('Batty', 8, 0, 0, 3), J('Scholes', 16, 0, 0, 4), J('Southgate', 6, 0, 0, 1)], xi: [1, 5, 6, 7, 8, 9, 10, 3, 2, 4, 11] },
     { n: 'Allemagne', c: '#f7f7f4', s: '#17171f', alt: { c: '#1f8a4c', s: '#ffffff' },
-      squad: [J('Köpke', 1, 0, 0, 2), J('Matthäus', 8, 0, 0, 1), J('Häßler', 10, 0, 0, 0), J('Bierhoff', 20, 0, 0, 1), J('Klinsmann', 18, 0, 0, 3), J('Kohler', 4, 0, 0, 1)] }
+      squad: [J('Köpke', 1, 0, 0, 2), J('Matthäus', 8, 0, 0, 1), J('Häßler', 10, 0, 0, 0), J('Bierhoff', 20, 0, 0, 1), J('Klinsmann', 18, 0, 0, 3), J('Kohler', 4, 0, 0, 1),
+        J('Ziege', 17, 0, 0, 1), J('Heinrich', 3, 0, 0, 1), J('Hamann', 16, 0, 0, 1), J('Jeremies', 13, 0, 0, 3), J('Möller', 7, 0, 0, 1), J('Wörns', 2, 0, 0, 1)], xi: [1, 5, 6, 7, 8, 9, 2, 4, 10, 3, 11] }
   ];
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const gap = (a, b) => { const p = rgb(a), q = rgb(b); return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]); };
   const FAR = 150, GK = [['#ffd21f', '#1b1b1b'], ['#19c37d', '#0c3b2a'], ['#8b4fe0', '#241040'], ['#ff5fa8', '#4a1030']];
   // La tenue de rechange garde le nom et les joueurs
-  const away = t => ({ n: t.n, squad: t.squad, ...t.alt });
+  const away = t => ({ n: t.n, squad: t.squad, xi: t.xi, ...t.alt });
   /* Les deux équipes d'un match, habillées pour ne pas se confondre : la seconde se change d'abord, la première s'il le faut.
      Même résultat chez l'hôte et chez les invités. */
   function dress(ids) {
@@ -2209,7 +2246,7 @@ const Teams = (() => {
   }
   // Les joueurs d'une sélection dans l'ordre du terrain, attaquant en dernier ; n joueurs, gardien compris s'il y en a un
   const RANKS = { 1: [4], 2: [2, 4], 3: [1, 2, 4], 4: [1, 2, 3, 4], 5: [1, 5, 2, 3, 4] };
-  const lineup = (t, n, mini) => [...(mini ? [] : [0]), ...RANKS[mini ? n : n - 1]].map(i => t.squad[i]);
+  const lineup = (t, n, mini) => n > 5 ? (mini ? [t.xi[10], ...t.xi.slice(0, 10)] : [0, ...t.xi.slice(0, 10)]).map(i => t.squad[i]) : [...(mini ? [] : [0]), ...RANKS[mini ? n : n - 1]].map(i => t.squad[i]);
   const others = i => LIST.map((_, k) => k).filter(k => k !== i);
   const rival = i => { const l = others(i); return l[Math.floor(Math.random() * l.length)]; }; // un adversaire au hasard
   return { LIST, dress, lineup, others, rival, gap };
@@ -2365,8 +2402,17 @@ const Kit = (() => {
     c.strokeStyle = o.line; c.fillStyle = o.line; c.lineWidth = o.lw * s; c.lineJoin = 'round';
     c.strokeRect(i, i, W - 2 * i, H - 2 * i);
     c.beginPath(); c.moveTo(W / 2, i); c.lineTo(W / 2, H - i); c.stroke();
-    c.beginPath(); c.arc(W / 2, H / 2, 3 * s, 0, 7); c.stroke();
+    c.beginPath(); c.arc(W / 2, H / 2, (m.box ? 7 : 3) * s, 0, 7); c.stroke();
     c.beginPath(); c.arc(W / 2, H / 2, 0.22 * s, 0, 7); c.fill();
+    if (m.box && !m.zone) { // grand terrain : surface de réparation, surface de but, point et arc de cercle
+      for (const e of [1, -1]) {
+        const at = x => e > 0 ? x : W - x, d = m.box * s, w = (m.gw / 2 + 8) * s, d2 = 4.5 * s, w2 = (m.gw / 2 + 3) * s, a = Math.acos((m.box - 8) / 6);
+        for (const [p, q] of [[d, w], [d2, w2]]) { c.beginPath(); c.moveTo(at(i), H / 2 - q); c.lineTo(at(p), H / 2 - q); c.lineTo(at(p), H / 2 + q); c.lineTo(at(i), H / 2 + q); c.stroke(); }
+        c.beginPath(); c.arc(at(8 * s), H / 2, 0.22 * s, 0, 7); c.fill();
+        c.beginPath(); c.arc(at(8 * s), H / 2, 6 * s, e > 0 ? -a : PI - a, e > 0 ? a : PI + a); c.stroke();
+      }
+      return;
+    }
     c.beginPath(); c.arc(i, H / 2, g, -PI / 2, PI / 2); c.stroke();
     c.beginPath(); c.arc(W - i, H / 2, g, PI / 2, PI * 1.5); c.stroke();
     for (const x of [6 * s, W - 6 * s]) { c.beginPath(); c.arc(x, H / 2, 0.16 * s, 0, 7); c.fill(); }
@@ -2377,7 +2423,7 @@ const Kit = (() => {
   function sun(root, m, color, power, pos) {
     const l = new T.DirectionalLight(color, power); l.position.set(...pos); l.castShadow = true;
     l.shadow.mapSize.set(2048, 2048);
-    const c = l.shadow.camera, a = m.L / 2 + 6; c.left = -a; c.right = a; c.top = a * 0.75; c.bottom = -a * 0.75; c.near = 1; c.far = 110;
+    const c = l.shadow.camera, a = Math.min(m.L / 2 + 6, 42); c.left = -a; c.right = a; c.top = a * 0.75; c.bottom = -a * 0.75; c.near = 1; c.far = 110;
     l.shadow.bias = -0.0006; l.shadow.normalBias = 0.03; root.add(l); return l;
   }
   const yaw = h => Math.atan2(Math.cos(h), Math.sin(h));
@@ -2653,6 +2699,9 @@ const Voxel = (() => {
     scene.background = new T.Color(W.sky); scene.fog = new T.Fog(...W.fog);
     root.add(new T.HemisphereLight(...W.hemi)); const light = sun(root, m, ...W.sun, W.at || [-17, 25, 14]); if (W.rim) { const l = new T.DirectionalLight(W.rim[0], W.rim[1]); l.position.set(...W.rim[2]); root.add(l); } if (lite) light.shadow.mapSize.set(1024, 1024);
     const V = new T.MeshLambertMaterial({ vertexColors: true }), VF = new T.MeshLambertMaterial({ vertexColors: true, color: W.far });
+    // Grand terrain : la lumière suit la caméra, pour que les ombres restent nettes sur la partie visible
+    const LX0 = light.position.x, slack = Math.max(0, hx + 6 - 42), ext = Math.max(0, hx - 33); if (slack) root.add(light.target); // ext : mètres de paysage à ajouter de chaque côté
+    const follow = x => { if (!slack) return; x = Math.round(Sim.clamp(x, -slack, slack)); light.position.x = LX0 + x; light.target.position.x = x; };
     // Ciel en dégradé
     if (W.dome) { const t = tex(4, 256, c => { const g = c.createLinearGradient(0, 0, 0, 256); [0, 0.28, 0.44, 0.5].forEach((q, i) => g.addColorStop(q, W.dome[i])); c.fillStyle = g; c.fillRect(0, 0, 4, 256); }), d = new T.Mesh(new T.SphereGeometry(190, 24, 24), new T.MeshBasicMaterial({ map: t, side: T.BackSide, fog: false, depthWrite: false })); d.renderOrder = -1; root.add(d); }
     const cubes = (list, s, cast = true) => { // list : [x, y, z, couleur, échelle]
@@ -2816,33 +2865,33 @@ const Voxel = (() => {
     // Paysage en gros cubes, propre à chaque terrain
     const wave = grp(root), vox = (v, s, x, y, z) => root.add(mesh(v.geo(s, 0, 0, 0, R), VF, x, y, z, false)), pick = l => l[Math.floor(R() * l.length)];
     const ballOf = (v, r, cy, c, sq = 1) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let d = -r; d <= r; d++) if (a * a + b * b * sq + d * d < r * r + R() * 3 - 0.5) v.set(a, b + cy, d, c(a, b, d)); return v; };
-    if (W.cloud) { const cl = []; for (let i = 0; i < 9; i++) { const x = -48 + i * 12 + R() * 5, y = 17 + R() * 7, w = 3 + Math.floor(R() * 4); for (let a = 0; a < w; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) if (!(b && (a === 0 || a === w - 1))) cl.push([x + a * 1.5, y + b * 1.5, -hz - 36 + d * 1.5, W.cloud]); } cubes(cl, 1.5, false); }
+    if (W.cloud) { const cl = []; for (let i = 0; i < 9; i++) { const x = (-48 + i * 12) * (1 + ext / 48) + R() * 5, y = 17 + R() * 7, w = 3 + Math.floor(R() * 4); for (let a = 0; a < w; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) if (!(b && (a === 0 || a === w - 1))) cl.push([x + a * 1.5, y + b * 1.5, -hz - 36 + d * 1.5, W.cloud]); } cubes(cl, 1.5, false); }
     if (place === 0) { // collines et arbres
-      const land = []; for (let x = -56; x < 56; x += 2) for (let z = 0; z < 9; z++) { const h = Math.round(2 + z * 0.8 + Math.sin(x * 0.13) * 2.4 + Math.cos(x * 0.07 + z) * 2); land.push([x, h - 6, -hz - 14 - z * 2, pick(['#6dbd4e', '#62b047', '#79c85a'])]); }
+      const land = []; const far = 56 + 2 * Math.ceil(ext); for (let x = -far; x < far; x += 2) for (let z = 0; z < 9; z++) { const h = Math.round(2 + z * 0.8 + Math.sin(x * 0.13) * 2.4 + Math.cos(x * 0.07 + z) * 2); land.push([x, h - 6, -hz - 14 - z * 2, pick(['#6dbd4e', '#62b047', '#79c85a'])]); }
       cubes(land, [2, 12, 2], false).material.color.set(W.far);
       const G1 = ['#3f9a46', '#4aab50', '#378a3f'], G2 = ['#ff9ec2', '#ffb3d0', '#f588b2'], G3 = ['#ffb03b', '#ff9a2e', '#ffc355'];
-      for (let i = 0; i < 30; i++) { const r = 3 + Math.floor(R() * 2), c = [G1, G1, G2, G1, G3][i % 5]; vox(ballOf(new Vox().fill(0, 0, 0, 1, 4, 1, '#8a5a36'), r, 4 + r - 1, () => pick(c), 1.1), 0.5 + R() * 0.15, -55 + i * 3.8 + R() * 2, 0.5 + (i % 3) * 2.5, -hz - 11 - (i % 3) * 5); }
+      const nt = 30 + Math.ceil(ext / 1.9); for (let i = 0; i < nt; i++) { const r = 3 + Math.floor(R() * 2), c = [G1, G1, G2, G1, G3][i % 5]; vox(ballOf(new Vox().fill(0, 0, 0, 1, 4, 1, '#8a5a36'), r, 4 + r - 1, () => pick(c), 1.1), 0.5 + R() * 0.15, -55 - ext + i * 3.8 + R() * 2, 0.5 + (i % 3) * 2.5, -hz - 11 - (i % 3) * 5); }
     } else if (place === 1) { // toit d'immeuble, la ville autour
       const slab = mesh(box(m.L + 26, 24, m.W + 20), new T.MeshLambertMaterial({ color: '#8d8799' }), 0, -12.06, -1, false, true); root.add(slab);
       const bl = [], win = [], C = ['#6b5b8c', '#8a5f86', '#a86c7c', '#55528a', '#c07f74'];
       const tower = (x, z, w, h) => { const c = pick(C); for (let y = -22; y < h; y += w) bl.push([x, y + w / 2, z, c, w]); for (let y = -8; y < h - 1; y += 1.5) for (let a = -w / 2 + 0.9; a < w / 2 - 0.4; a += 1.4) if (R() < 0.6) win.push([x + a, y, z + w / 2, R() < 0.7 ? '#ffe08a' : '#fff4cf']); };
-      for (let i = 0; i < 15; i++) tower(-60 + i * 8.6 + R() * 2, -hz - 20 - R() * 6, 6, 1 + R() * 15); for (let i = 0; i < 14; i++) tower(-60 + i * 9, -hz - 40, 8, 10 + R() * 16);
+      for (let i = 0; i < 15; i++) tower((-60 + i * 8.6) * (1 + ext / 60) + R() * 2, -hz - 20 - R() * 6, 6, 1 + R() * 15); for (let i = 0; i < 14; i++) tower((-60 + i * 9) * (1 + ext / 60), -hz - 40, 8, 10 + R() * 16);
       for (const s of [-1, 1]) for (let i = 0; i < 4; i++) tower(s * (hx + 24 + R() * 5), -hz + 2 + i * 9, 6, -5 + R() * 9);
       cubes(bl, 1, false); cubes(win, [0.7, 0.8, 0.12], false);
       const tank = new Vox(); for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if (x * x + z * z < 12) for (let y = 4; y < 11; y++) tank.set(x, y, z, y === 10 ? '#5b3b2c' : x % 2 ? '#a5683f' : '#955c37'); for (const x of [-2, 2]) for (const z of [-2, 2]) tank.fill(x, 0, z, 1, 4, 1, '#4b4657');
       vox(tank, 0.6, -hx - 7, 0, -hz - 5); vox(new Vox().fill(0, 0, 0, 1, 16, 1, '#d9d4e6').fill(-2, 10, 0, 5, 1, 1, '#d9d4e6').set(0, 16, 0, '#ff4d43'), 0.5, hx + 8, 0, -hz - 6);
     } else if (place === 2) { // mer, palmiers, parasols, voilier
       const sea = mesh(new T.PlaneGeometry(260, 90), new T.MeshLambertMaterial({ color: '#23b5d6' }), 0, 0.02, -hz - 61, false, true); sea.rotation.x = -PI / 2; root.add(sea);
-      const foam = []; for (let x = -60; x < 60; x += 1) for (let k = 0; k < 4; k++) if (k === 0 || R() < 0.25) foam.push([x, 0.08, -hz - 16.5 - k * 7 + Math.sin(x * 0.4 + k) * 0.8, '#ffffff']);
+      const foam = []; for (let x = -60 - Math.ceil(ext); x < 60 + ext; x += 1) for (let k = 0; k < 4; k++) if (k === 0 || R() < 0.25) foam.push([x, 0.08, -hz - 16.5 - k * 7 + Math.sin(x * 0.4 + k) * 0.8, '#ffffff']);
       const fm = cubes(foam, [1, 0.25, 0.6], false); root.remove(fm); wave.add(fm);
-      for (let i = 0; i < 16; i++) { const v = new Vox(), h = 9 + Math.floor(R() * 4); for (let y = 0; y < h; y++) v.set(Math.round(y * y / 60), y, 0, y % 2 ? '#a9743f' : '#8f5f33'); const o = Math.round(h * h / 60); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let k = 0; k < 6; k++) v.set(o + a * k, h + (k < 3 ? 1 : 3 - k + 1), b * k, k % 2 ? '#3fa94d' : '#58c25a'); vox(v, 0.55, -55 + i * 7.3 + R() * 2, 0, -hz - 11.5 - R() * 2); }
+      for (let i = 0; i < 16; i++) { const v = new Vox(), h = 9 + Math.floor(R() * 4); for (let y = 0; y < h; y++) v.set(Math.round(y * y / 60), y, 0, y % 2 ? '#a9743f' : '#8f5f33'); const o = Math.round(h * h / 60); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let k = 0; k < 6; k++) v.set(o + a * k, h + (k < 3 ? 1 : 3 - k + 1), b * k, k % 2 ? '#3fa94d' : '#58c25a'); vox(v, 0.55, (-55 + i * 7.3) * (1 + ext / 55) + R() * 2, 0, -hz - 11.5 - R() * 2); }
       for (let i = 0; i < 12; i++) { const v = new Vox().fill(0, 0, 0, 1, 7, 1, '#ffffff'), c = pick(['#ff6257', '#ffd046', '#3fb0ff']); for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const d = Math.max(Math.abs(a), Math.abs(b)); if (Math.abs(a) + Math.abs(b) < 7) v.set(a, 8 - Math.floor(d / 2), b, (a + b + 20) % 4 < 2 ? c : '#ffffff'); } const s = i % 2 ? 1 : -1; vox(v, 0.4, s * (hx + 13 + R() * 12), 0, -hz + i * 2.6); }
       const b = new Vox().fill(-5, 0, -1, 11, 2, 3, '#ffffff').fill(-4, -1, -1, 9, 1, 3, '#ff6257').fill(0, 2, 0, 1, 12, 1, '#8a5a36'); for (let y = 0; y < 10; y++) b.fill(1, 3 + y, 0, Math.ceil((10 - y) * 0.6), 1, 1, '#fff6e0'); vox(b, 0.9, 14, 0.8, -hz - 34);
     } else { // Lune : cratères, étoiles, la Terre, une fusée
       const st = []; for (let i = 0; i < 260; i++) st.push([-90 + R() * 180, 3 + R() * 60, -hz - 85 - R() * 20, '#ffffff', 0.5 + R() * 1.2]);
       const sm = cubes(st, 0.45, false); sm.material.emissive.set('#cfd8ff');
-      const rk = []; for (let i = 0; i < 16; i++) { const x = -48 + i * 6.4 + R() * 3, z = -hz - 13 - R() * 14, r = 1.5 + R() * 2.5; for (let a = 0; a < 22; a++) rk.push([x + Math.cos(a / 22 * 2 * PI) * r, 0.2 + R() * 0.25, z + Math.sin(a / 22 * 2 * PI) * r, pick(['#9da1b5', '#b7bbca', '#868aa0']), 0.8 + R() * 0.5]); }
-      for (let x = -60; x < 60; x += 3) for (let k = 0; k < 3; k++) rk.push([x, Math.sin(x * 0.2 + k * 2) * 1.2 + k - 3.2, -hz - 34 - k * 4, pick(['#7b7f95', '#8a8ea3']), 5]);
+      const rk = []; for (let i = 0; i < 16; i++) { const x = (-48 + i * 6.4) * (1 + ext / 48) + R() * 3, z = -hz - 13 - R() * 14, r = 1.5 + R() * 2.5; for (let a = 0; a < 22; a++) rk.push([x + Math.cos(a / 22 * 2 * PI) * r, 0.2 + R() * 0.25, z + Math.sin(a / 22 * 2 * PI) * r, pick(['#9da1b5', '#b7bbca', '#868aa0']), 0.8 + R() * 0.5]); }
+      for (let x = -60 - 3 * Math.ceil(ext / 3); x < 60 + ext; x += 3) for (let k = 0; k < 3; k++) rk.push([x, Math.sin(x * 0.2 + k * 2) * 1.2 + k - 3.2, -hz - 34 - k * 4, pick(['#7b7f95', '#8a8ea3']), 5]);
       cubes(rk, 0.8, false);
       const earth = ballOf(new Vox(), 8, 0, (a, b, d) => Math.abs(b) > 6 ? '#ffffff' : Math.sin(a * 0.7 + b * 0.4) + Math.cos(b * 0.9 - d * 0.5) > 0.5 ? '#58c25a' : '#2f7fe0'), em = mesh(earth.geo(1.1, 0, 0, 0, R), new T.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: '#223355' }), -14, 13, -hz - 62, false); root.add(em); wave.userData.earth = em;
       const v = new Vox(); for (let y = 0; y < 14; y++) { const r = y > 10 ? 13 - y : 2; v.fill(-r, y + 2, -r, r * 2 + 1, 1, r * 2 + 1, y > 10 ? '#ff4d43' : y === 7 ? '#3fb0ff' : '#f2f4fa'); } for (const s of [-1, 1]) v.fill(s * 3, 0, 0, 1, 5, 1, '#ff4d43').set(s * 4, 0, 0, '#ff4d43').set(s * 4, 1, 0, '#ff4d43'); vox(v, 0.7, hx + 3, 0, -hz - 13);
@@ -3056,7 +3105,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { ball, crowd, player, crew, sweeper, referee, judge, helper, assist, jail, title, trophy, confetti, pose, smash, fence, gate, lamp, flame, dust, post: post_, dispose() { rt.dispose(); b1.dispose(); b2.dispose(); m1.dispose(); m2.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; sway.forEach((f, i) => { f.rotation.z = Math.sin(t * 2.1 + i * 1.7) * 0.22; f.rotation.y = Math.sin(t * 1.3 + i) * 0.35; }); for (const [im, l] of blink) { l.forEach((q, i) => { const on = Math.sin(t * 1.7 + i * 2.4) > 0.55 ? 1 : 0; im.setMatrixAt(i, M4.makeScale(0.11 * on, 0.11 * on, 0.11 * on).setPosition(q[0], q[1] + 0.75, q[2] + 0.3)); }); im.instanceMatrix.needsUpdate = true; } wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
+    let last = 0; return { follow, ball, crowd, player, crew, sweeper, referee, judge, helper, assist, jail, title, trophy, confetti, pose, smash, fence, gate, lamp, flame, dust, post: post_, dispose() { rt.dispose(); b1.dispose(); b2.dispose(); m1.dispose(); m2.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; sway.forEach((f, i) => { f.rotation.z = Math.sin(t * 2.1 + i * 1.7) * 0.22; f.rotation.y = Math.sin(t * 1.3 + i) * 0.35; }); for (const [im, l] of blink) { l.forEach((q, i) => { const on = Math.sin(t * 1.7 + i * 2.4) > 0.55 ? 1 : 0; im.setMatrixAt(i, M4.makeScale(0.11 * on, 0.11 * on, 0.11 * on).setPosition(q[0], q[1] + 0.75, q[2] + 0.3)); }); im.instanceMatrix.needsUpdate = true; } wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
   }
   return { build };
 })();
@@ -3412,7 +3461,7 @@ const Emotes = (() => {
    Si l'hôte s'en va, un invité prend le relais à l'adresse suivante (gen + 1) et les autres l'y rejoignent.
    Un téléphone-manette (g.pad) est un invité sans image : il ne reçoit que l'état de ses boutons. */
 const Net = (() => {
-  const PRE = 'cage-voxel-', V = 39, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
+  const PRE = 'cage-voxel-', V = 40, ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ', MAX = 9;
   const BTN = ['pass', 'shoot', 'lob', 'thru', 'sw', 'fin', 'sprint', 'jockey'];
   const NAV = ['up', 'down', 'left', 'right', 'ok', 'back', 'start'], pads = new Map();
   let gen = 0, door = null, orphan = 0; // gen : combien de fois le match a changé d'hôte ; door : l'adresse d'origine, reprise pour que le code marche toujours
@@ -3635,6 +3684,7 @@ const Net = (() => {
     kit.forEach((k, t) => { const l = Teams.lineup(k, m.n, m.mini); m.players.filter(p => p.team === t).forEach((p, i) => { if (p.own) return; p.nick = l[i].nick; p.num = l[i].num; looks[p.id] = l[i].look; }); });
     $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; walkIn = false; body.classList.remove('entry'); says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
   }
+  const fmtOf = v => Sim.SIZES[v] && v > 2 ? +v : 5; // format reçu d'ailleurs : 3, 4, 5 ou 11 joueurs
   const demo = () => { dirty = true; newMatch({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()], place: opt.place, mini: opt.mini, looks: [] }); };
   // Le décor du menu est refait un instant après le dernier réglage, pour que les lignes défilent sans attendre
   let redress = 0; const soon = () => { clearTimeout(redress); redress = setTimeout(() => { if (mode === 'demo') demo(); }, 220); };
@@ -3740,7 +3790,7 @@ const Net = (() => {
     el.addEventListener('click', e => { const b = e.target.closest('button'); el.focus({ preventScroll: true }); turn(b ? +b.dataset.d : 1); }); steps[id] = turn;
     syncs.push(() => { const i = Math.max(0, list.findIndex(q => q[0] === src()[key])); el.querySelector('output').textContent = list[i][1]; el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuemin', 1); el.setAttribute('aria-valuemax', list.length); el.setAttribute('aria-valuetext', list[i][1]); });
   }
-  const NS = [[3, '3 contre 3'], [4, '4 contre 4'], [5, '5 contre 5']], MINS = [[2, '2 min'], [3, '3 min'], [5, '5 min']], LV = [[0, 'Facile'], [1, 'Normal'], [2, 'Difficile']];
+  const NS = [[3, '3 contre 3'], [4, '4 contre 4'], [5, '5 contre 5'], [11, '11 contre 11']], MINS = [[2, '2 min'], [3, '3 min'], [5, '5 min']], LV = [[0, 'Facile'], [1, 'Normal'], [2, 'Difficile']];
   stepper('o-n', 'Joueurs', NS, 'n', soon); choices('l-n', NS, 'n', () => lobby());
   stepper('o-vs', 'Ordinateur', LV, 'vs', () => {}); choices('l-lv', LV, 'vs', () => lobby());
   stepper('o-min', 'Durée', MINS, 'min', () => {}); choices('l-min', MINS, 'min', () => lobby());
@@ -3966,7 +4016,7 @@ const Net = (() => {
   function crown(seat) {
     const w = will, at = performance.now(), int = (v, a, b) => clamp(v | 0, a, b), num = v => +v || 0; will = null; willKey = ''; cutOff = back2 = still = false; veil(); body.classList.remove('guest'); if (replay) stopReplay();
     if (!ownOpt) ownOpt = Object.fromEntries(LEGACY.map(k => [k, opt[k]]));
-    const o = w.opt; Object.assign(opt, { n: int(o.n, 3, 5), min: num(o.min) || 3, vs: int(o.vs, 0, 2), place: int(o.place, 0, Sim.NIGHT), mini: int(o.mini, 0, 1), law: int(o.law ?? 0, 0, 1), cup: int(o.cup, 0, 1), best: [3, 5].includes(o.best) ? o.best : 0, solo: int(o.solo, 0, 1), fill: int(o.fill, 0, 1), team: TEAMS[o.team] ? o.team : 0, rival: TEAMS[o.rival] ? o.rival : -1 }); sync();
+    const o = w.opt; Object.assign(opt, { n: fmtOf(o.n), min: num(o.min) || 3, vs: int(o.vs, 0, 2), place: int(o.place, 0, Sim.NIGHT), mini: int(o.mini, 0, 1), law: int(o.law ?? 0, 0, 1), cup: int(o.cup, 0, 1), best: [3, 5].includes(o.best) ? o.best : 0, solo: int(o.solo, 0, 1), fill: int(o.fill, 0, 1), team: TEAMS[o.team] ? o.team : 0, rival: TEAMS[o.rival] ? o.rival : -1 }); sync();
     rivalKit = TEAMS[w.rk] ? w.rk : pickRival(); cupKits = Array.isArray(w.ck) && w.ck.length === 4 ? w.ck.map(i => TEAMS[i] ? i : 0) : draw4(); stage2 = w.stage === 'sides' ? 'sides' : 'lobby'; goId = w.goId | 0; oks.clear(); startAt = 0; gate = null; gateKey = '-'; gateN += 1000; heldN += 1000; held = null; heldKey = ''; evq = []; party0();
     const live = mode === 'guest' && !!lastS && !!lastGo && lastGo.id === goId, me = w.ppl.find(p => p.id === seatId) || {}, by = {};
     champ = cleanChamp(w.champ); goals = Object.fromEntries((Array.isArray(w.goals) ? w.goals : []).slice(0, 30).map(q => [Net.cleanName(q[0]), int(q[1], 0, 999)]));
@@ -3974,7 +4024,7 @@ const Net = (() => {
     locals = []; padsOn = ''; devices(); const dev = Input.used === 'pad' && locals[1] || locals[0]; if (opt.solo) { dev.team = me0.team; dev.at = ++order; }
     for (const p of w.ppl.slice(0, 12)) if (p.id !== seatId) by[p.id] = seat({ id: String(p.id).slice(0, 40), name: Net.cleanName(p.name), look: Kit.cleanLook(p.look), team: int(p.team, -1, 3), won: int(p.won, 0, 999), slot: live ? int(p.slot, -1, 9) : -1 });
     const who = (id, team, i) => id === seatId ? { team, name: Net.cleanName(opt.name), look: opt.look, g: null, ...(opt.solo ? { dev: dev.dev } : {}) } : by[id] ? { team, name: by[id].name, look: by[id].look, g: by[id] } : null;
-    cup = w.cup ? { kits: w.cup.kits.map(i => TEAMS[i] ? i : 0), res: w.cup.res.map(q => q && [int(q[0], 0, 99), int(q[1], 0, 99)]), step: int(w.cup.step, 0, 3), n: int(w.cup.n, 3, 5), people: [] } : null;
+    cup = w.cup ? { kits: w.cup.kits.map(i => TEAMS[i] ? i : 0), res: w.cup.res.map(q => q && [int(q[0], 0, 99), int(q[1], 0, 99)]), step: int(w.cup.step, 0, 3), n: fmtOf(w.cup.n), people: [] } : null;
     const inCup = {}; if (cup) for (const p of w.cup.ppl) { const q = who(p.id, int(p.team, 0, 3)); if (!q) continue; if (q.g) inCup[p.id] = q; else cup.people.push(q); }
     for (const id in by) { const g = by[id]; g.hold = { m, c: live && g.slot >= 0 ? m.all[g.slot] || null : null, p: inCup[id], team: g.team, at }; }
     if (live) {
@@ -4363,7 +4413,7 @@ const Net = (() => {
   function startCup(list, kits) { cup = { kits, people: list, res: [null, null, null], step: 0, n: opt.n }; playing = Net.role === 'host'; cupNext(); }
   // Un match sans humain est joué en accéléré par l'ordinateur
   function simulate() {
-    const q = Sim.create({ n: cup.n, minutes: 2, level: 1, humans: [], place: opt.place, mini: opt.mini });
+    const q = Sim.create({ n: Math.min(cup.n, 5), minutes: 2, level: 1, humans: [], place: opt.place, mini: opt.mini });
     while (q.phase !== 'over' && q.clock < 600) { Sim.step(q); q.ev.length = 0; if (q.phase === 'goal' && q.pt > 0.2) Sim.resume(q); }
     if (q.score[0] === q.score[1]) q.score[Math.random() < 0.5 ? 0 : 1]++; return q.score.slice();
   }
@@ -4392,7 +4442,7 @@ const Net = (() => {
     const host = Net.role !== 'guest'; $('cupGo').hidden = !host; $('cupGo').textContent = cupWord(v.step);
     $('cupMsg').textContent = won ? (v.who[v.win].length ? 'Bravo ' + v.who[v.win].join(', ') + ' !' : 'L’ordinateur soulève la coupe, cette fois.') : host ? '' : 'L’hôte lance le prochain match.';
     if (won) {
-      const list = Teams.lineup(T(v.win), v.n, false).map((p, i) => ({ team: 0, kit: T(v.win), i, gk: !i, num: p.num, look: p.look, ce: 1 + i % 4 }));
+      const list = Teams.lineup(T(v.win), Math.min(v.n, 5), false).map((p, i) => ({ team: 0, kit: T(v.win), i, gk: !i, num: p.num, look: p.look, ce: 1 + i % 4 }));
       makeStage(list, true); Audio2.start(); Audio2.play({ k: 'cup' });
     }
     oks.clear(); show('cup'); regate();
@@ -4428,7 +4478,7 @@ const Net = (() => {
       const same = mode === 'guest' && d.id === goId && (mine.length ? mine[0] : -1) === d.you && m.phase !== 'over'; goId = d.id | 0; // retour dans le match qu'on avait à l'écran : rien à refaire
       buf = []; sent = []; skew = null; needs = []; off = { x: 0, z: 0 }; gacc = 0; if (same) return; lastS = null;
       gate = null; drawGate();
-      newMatch({ mode: 'guest', n: clamp(d.n | 0, 3, 5), minutes: +d.minutes || 3, level: 1, humans: hum, names: d.names.map(Net.cleanName), looks: Array.isArray(d.looks) ? d.looks.slice(0, 10) : [], place: d.place, mini: d.mini, law: d.law, solo: !!d.solo, own: !!d.own, kits: d.kits.map(i => TEAMS[i] ? i : 0), mine: d.you >= 0 ? [d.you] : [] });
+      newMatch({ mode: 'guest', n: fmtOf(d.n), minutes: +d.minutes || 3, level: 1, humans: hum, names: d.names.map(Net.cleanName), looks: Array.isArray(d.looks) ? d.looks.slice(0, 10) : [], place: d.place, mini: d.mini, law: d.law, solo: !!d.solo, own: !!d.own, kits: d.kits.map(i => TEAMS[i] ? i : 0), mine: d.you >= 0 ? [d.you] : [] });
       if (['lobby', 'end', 'online', 'cup', 'sides'].includes(screen)) show('play'); if (d.you < 0) banner('', 'Tu regardes ce match', 3);
     } else if (d.k === 'h') { if (d.opt && Array.isArray(d.rank) && Array.isArray(d.ppl)) will = d;
     } else if (d.k === 'w') {
@@ -4438,7 +4488,7 @@ const Net = (() => {
       gate = Array.isArray(d.list) ? { you: d.you | 0, sec: clamp(d.sec | 0, 0, 5), list: d.list.slice(0, 10).map(p => ({ name: Net.cleanName(p.name), c: /^#[0-9a-f]{3,6}$/i.test(p.c) ? p.c : '#fff', ok: !!p.ok })) } : null; drawGate();
     } else if (d.k === 'cup') {
       const side = t => clamp(t | 0, -1, 3), num = v => clamp(v | 0, 0, 99);
-      showCup({ kits: d.kits.map(i => TEAMS[i] ? i : 0), step: num(d.step), res: d.res.map(q => q && [num(q[0]), num(q[1])]), pairs: d.pairs.map(q => [side(q[0]), side(q[1])]), who: d.who.map(l => l.slice(0, 5).map(Net.cleanName)), n: clamp(d.n | 0, 3, 5), win: d.win === undefined ? -1 : side(d.win) });
+      showCup({ kits: d.kits.map(i => TEAMS[i] ? i : 0), step: num(d.step), res: d.res.map(q => q && [num(q[0]), num(q[1])]), pairs: d.pairs.map(q => [side(q[0]), side(q[1])]), who: d.who.map(l => l.slice(0, 5).map(Net.cleanName)), n: fmtOf(d.n), win: d.win === undefined ? -1 : side(d.win) });
     } else if (d.k === 'e') { if (mode === 'guest') react(d.id | 0, d.e | 0);
     } else if (d.k === 's' && mode === 'guest' && d.p.length === m.players.length) {
       if (Array.isArray(d.e)) for (const e of d.e) m.ev.push(e);
@@ -4614,7 +4664,7 @@ const Net = (() => {
     rc.fillStyle = 'rgba(18,30,62,.62)'; rc.fillRect(-m.L * s / 2, -m.W * s / 2, m.L * s, m.W * s); rc.strokeStyle = 'rgba(255,255,255,.75)'; rc.lineWidth = 3; rc.strokeRect(-m.L * s / 2, -m.W * s / 2, m.L * s, m.W * s);
     rc.fillStyle = '#ffd046'; for (const k in m.dmg) if (k < 400 && m.dmg[k] > 1) { const q = Sim.panelAt(m, +k), v = k < 200; rc.fillRect(q.x * s - (v ? s : 3), q.z * s - (v ? 3 : s), v ? 2 * s : 6, v ? 6 : 2 * s); }
     rc.beginPath(); rc.moveTo(0, -m.W * s / 2); rc.lineTo(0, m.W * s / 2); rc.stroke();
-    v.p.forEach((p, i) => { if (p.y < -9) return; const q = m.players[i], me = mine.some(k => m.ctrl[k] && m.ctrl[k].pid === i), r = me ? 11 : 8; rc.fillStyle = me ? '#ffd046' : kit[q.team].s; rc.fillRect(p.x * s - r, p.z * s - r, r * 2, r * 2); rc.fillStyle = kit[q.team].c; rc.fillRect(p.x * s - r + 3, p.z * s - r + 3, r * 2 - 6, r * 2 - 6); });
+    v.p.forEach((p, i) => { if (p.y < -9) return; const q = m.players[i], me = mine.some(k => m.ctrl[k] && m.ctrl[k].pid === i), r = (me ? 11 : 8) - (m.f > 5 ? 1 : 0); rc.fillStyle = me ? '#ffd046' : kit[q.team].s; rc.fillRect(p.x * s - r, p.z * s - r, r * 2, r * 2); rc.fillStyle = kit[q.team].c; rc.fillRect(p.x * s - r + 3, p.z * s - r + 3, r * 2 - 6, r * 2 - 6); });
     rc.fillStyle = '#16264a'; rc.fillRect(v.b.x * s - 7, v.b.z * s - 7, 14, 14); rc.fillStyle = '#fff'; rc.fillRect(v.b.x * s - 5, v.b.z * s - 5, 10, 10); rc.restore();
   }
 
@@ -4725,14 +4775,14 @@ const Net = (() => {
       side.style.setProperty('--k', k.c); side.append(h, list);
       for (const p of all) {
         const w = who.find(q => q.c.fixed && q.c.star === p.id), me = !!w && mine.includes(w.i), c = p.gk ? k.gk[0] : k.c, dark = Teams.gap(c, '#ffffff') < 230, li = el('li', me ? 'me' : ''), n = el('i', '', p.num);
-        const f = p.gk ? null : Sim.SHAPES[m.solo ? m.size[t] : m.f][p.slot], x = f ? 27 + (f.d + 13) / 21 * 60 : 9, dot = el('i', me ? 'me' : '', p.num); // x : profondeur dans son camp, de sa cage au rond central
+        const f = p.gk ? null : Sim.SHAPES[m.solo ? m.size[t] : m.f][p.slot], many = m.f > 5, x = !f ? 9 : many ? 24 + (f.d + 26) / 42 * 66 : 27 + (f.d + 13) / 21 * 60, dot = el('i', me ? 'me' : '', p.num); // x : profondeur dans son camp, de sa cage au rond central
         for (const e of [n, dot]) { e.style.background = c; e.style.color = dark ? '#16264a' : '#fff'; }
-        dot.style.left = (t ? 100 - x / 2 : x / 2) + '%'; dot.style.top = 50 + (f ? f.w * 100 : 0) + '%'; pitch.append(dot);
+        dot.style.left = (t ? 100 - x / 2 : x / 2) + '%'; dot.style.top = 50 + (f ? f.w * (many && t ? -100 : 100) : 0) + '%'; pitch.append(dot);
         li.append(n, el('b', '', p.nick || (w && names[w.i]) || (w && me && opt.name) || 'Joueur')); list.append(li);
       }
       return side;
     });
-    box.textContent = ''; box.append(sides[0], pitch, sides[1]);
+    box.textContent = ''; box.classList.toggle('many', m.f > 5); box.append(sides[0], pitch, sides[1]);
   }
   function intro() {
     const v = m.phase === 'entry'; $('teams').classList.toggle('on', v && walkIn && m.pt > 0.4 && m.pt < m.entry.go + 0.3); if (v === walkIn) return; if (v) drawTeams(); walkIn = v; body.classList.toggle('entry', v); $('skip').style.display = v && mode !== 'guest' ? 'block' : 'none';
@@ -4780,11 +4830,11 @@ const Net = (() => {
     } else if (replay) {
       const s = m.goalTeam ? -1 : 1; tx = mix(b.x, s * m.L / 2, 0.4); ty = 5.5; tz = m.W / 2 + 7; lx = mix(b.x, s * m.L / 2, 0.1); ly = 1; lz = b.z * 0.6; fov = 24; k = replay.t < 3 ? 1 : 1 - Math.exp(-dt * 6);
     } else if (m.phase === 'entry' && m.pt < m.entry.go) { // face au tunnel, puis recul devant les équipes qui s'alignent
-      const E = m.entry, a = Kit.ease(clamp((m.pt - 0.5) / (E.line - 0.5), 0, 1)), wide = 2.6 + Math.max(...m.size) * 1.15, D = Math.max(9.5, wide / (0.268 * (vw / vh))), slide = clamp((m.pt - E.line) / 1.3, 0, 1);
+      const E = m.entry, a = Kit.ease(clamp((m.pt - 0.5) / (E.line - 0.5), 0, 1)), wide = 2.6 + Math.max(...m.size) * (m.f > 5 ? 0.85 : 1.15), D = Math.max(9.5, wide / (0.268 * (vw / vh))), slide = clamp((m.pt - E.line) / 1.3, 0, 1);
       lx = calm ? 0 : mix(0, mix(-0.5, 0.5, slide), a); lz = mix(-m.W / 2 - Sim.OUT, E.z, a); ly = mix(1.7, 1.75, a); tx = calm ? 0 : mix(2.6, mix(-1.8, 1.8, slide), a); ty = mix(1.7, 2.5, a); tz = calm ? E.z + D : mix(-m.W / 2 + 6.5, E.z + D, a);
       k = calm || m.pt < 0.1 ? 1 : 1 - Math.exp(-dt * 9);
     } else {
-      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh; let D = Math.max({ 1: 23, 2: 24.5, 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : m.own && mine.length > 1 ? 1.2 : 1), 14 / (0.536 * asp));
+      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh; let D = Math.max({ 1: 23, 2: 24.5, 3: 26, 4: 28.5, 5: 30.5, 11: 39 }[m.n] * (c && c.fixed ? 1.14 : m.own && mine.length > 1 ? 1.2 : 1), 14 / (0.536 * asp));
       const us = m.own && mine.length > 1 ? mine.filter(i => m.ctrl[i]).map(i => v.p[m.ctrl[i].pid]) : [];
       const hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
       let fx = b.x, hug = null; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
@@ -4814,7 +4864,7 @@ const Net = (() => {
     punch *= Math.exp(-dt * 9);
     shake *= Math.exp(-dt * 7); cam.lookAt(look);
     base = mix(base, fov, k); const f = base - (calm ? 0 : punch); if (Math.abs(cam.fov - f) > 0.02) { cam.fov = f; cam.updateProjectionMatrix(); }
-    paint();
+    st.follow(look.x); paint();
     for (const id in emos) { const e = emos[id], p = v.p[id]; if ((e.t -= dt) <= 0) { e.el.remove(); delete emos[id]; continue; } v3.set(p.x, p.y + 2.7, p.z).project(cam); e.el.style.transform = `translate(${clamp((v3.x + 1) / 2 * vw, 40, vw - 40)}px,${clamp((1 - v3.y) / 2 * vh, 100, vh - 10)}px) translate(-50%,-100%) translateY(-34px) scale(${Math.min(1, e.t * 6, (2 - e.t) * 8 + 0.3)})`; }
     // Étiquettes au-dessus des joueurs contrôlés
     for (const id in says) if ((says[id].t -= dt) <= 0) delete says[id];

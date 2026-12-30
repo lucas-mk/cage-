@@ -42,6 +42,7 @@
     kit.forEach((k, t) => { const l = Teams.lineup(k, m.n, m.mini); m.players.filter(p => p.team === t).forEach((p, i) => { if (p.own) return; p.nick = l[i].nick; p.num = l[i].num; looks[p.id] = l[i].look; }); });
     $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; walkIn = false; body.classList.remove('entry'); says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress();
   }
+  const fmtOf = v => Sim.SIZES[v] && v > 2 ? +v : 5; // format reçu d'ailleurs : 3, 4, 5 ou 11 joueurs
   const demo = () => { dirty = true; newMatch({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()], place: opt.place, mini: opt.mini, looks: [] }); };
   // Le décor du menu est refait un instant après le dernier réglage, pour que les lignes défilent sans attendre
   let redress = 0; const soon = () => { clearTimeout(redress); redress = setTimeout(() => { if (mode === 'demo') demo(); }, 220); };
@@ -147,7 +148,7 @@
     el.addEventListener('click', e => { const b = e.target.closest('button'); el.focus({ preventScroll: true }); turn(b ? +b.dataset.d : 1); }); steps[id] = turn;
     syncs.push(() => { const i = Math.max(0, list.findIndex(q => q[0] === src()[key])); el.querySelector('output').textContent = list[i][1]; el.setAttribute('aria-valuenow', i + 1); el.setAttribute('aria-valuemin', 1); el.setAttribute('aria-valuemax', list.length); el.setAttribute('aria-valuetext', list[i][1]); });
   }
-  const NS = [[3, '3 contre 3'], [4, '4 contre 4'], [5, '5 contre 5']], MINS = [[2, '2 min'], [3, '3 min'], [5, '5 min']], LV = [[0, 'Facile'], [1, 'Normal'], [2, 'Difficile']];
+  const NS = [[3, '3 contre 3'], [4, '4 contre 4'], [5, '5 contre 5'], [11, '11 contre 11']], MINS = [[2, '2 min'], [3, '3 min'], [5, '5 min']], LV = [[0, 'Facile'], [1, 'Normal'], [2, 'Difficile']];
   stepper('o-n', 'Joueurs', NS, 'n', soon); choices('l-n', NS, 'n', () => lobby());
   stepper('o-vs', 'Ordinateur', LV, 'vs', () => {}); choices('l-lv', LV, 'vs', () => lobby());
   stepper('o-min', 'Durée', MINS, 'min', () => {}); choices('l-min', MINS, 'min', () => lobby());
@@ -373,7 +374,7 @@
   function crown(seat) {
     const w = will, at = performance.now(), int = (v, a, b) => clamp(v | 0, a, b), num = v => +v || 0; will = null; willKey = ''; cutOff = back2 = still = false; veil(); body.classList.remove('guest'); if (replay) stopReplay();
     if (!ownOpt) ownOpt = Object.fromEntries(LEGACY.map(k => [k, opt[k]]));
-    const o = w.opt; Object.assign(opt, { n: int(o.n, 3, 5), min: num(o.min) || 3, vs: int(o.vs, 0, 2), place: int(o.place, 0, Sim.NIGHT), mini: int(o.mini, 0, 1), law: int(o.law ?? 0, 0, 1), cup: int(o.cup, 0, 1), best: [3, 5].includes(o.best) ? o.best : 0, solo: int(o.solo, 0, 1), fill: int(o.fill, 0, 1), team: TEAMS[o.team] ? o.team : 0, rival: TEAMS[o.rival] ? o.rival : -1 }); sync();
+    const o = w.opt; Object.assign(opt, { n: fmtOf(o.n), min: num(o.min) || 3, vs: int(o.vs, 0, 2), place: int(o.place, 0, Sim.NIGHT), mini: int(o.mini, 0, 1), law: int(o.law ?? 0, 0, 1), cup: int(o.cup, 0, 1), best: [3, 5].includes(o.best) ? o.best : 0, solo: int(o.solo, 0, 1), fill: int(o.fill, 0, 1), team: TEAMS[o.team] ? o.team : 0, rival: TEAMS[o.rival] ? o.rival : -1 }); sync();
     rivalKit = TEAMS[w.rk] ? w.rk : pickRival(); cupKits = Array.isArray(w.ck) && w.ck.length === 4 ? w.ck.map(i => TEAMS[i] ? i : 0) : draw4(); stage2 = w.stage === 'sides' ? 'sides' : 'lobby'; goId = w.goId | 0; oks.clear(); startAt = 0; gate = null; gateKey = '-'; gateN += 1000; heldN += 1000; held = null; heldKey = ''; evq = []; party0();
     const live = mode === 'guest' && !!lastS && !!lastGo && lastGo.id === goId, me = w.ppl.find(p => p.id === seatId) || {}, by = {};
     champ = cleanChamp(w.champ); goals = Object.fromEntries((Array.isArray(w.goals) ? w.goals : []).slice(0, 30).map(q => [Net.cleanName(q[0]), int(q[1], 0, 999)]));
@@ -381,7 +382,7 @@
     locals = []; padsOn = ''; devices(); const dev = Input.used === 'pad' && locals[1] || locals[0]; if (opt.solo) { dev.team = me0.team; dev.at = ++order; }
     for (const p of w.ppl.slice(0, 12)) if (p.id !== seatId) by[p.id] = seat({ id: String(p.id).slice(0, 40), name: Net.cleanName(p.name), look: Kit.cleanLook(p.look), team: int(p.team, -1, 3), won: int(p.won, 0, 999), slot: live ? int(p.slot, -1, 9) : -1 });
     const who = (id, team, i) => id === seatId ? { team, name: Net.cleanName(opt.name), look: opt.look, g: null, ...(opt.solo ? { dev: dev.dev } : {}) } : by[id] ? { team, name: by[id].name, look: by[id].look, g: by[id] } : null;
-    cup = w.cup ? { kits: w.cup.kits.map(i => TEAMS[i] ? i : 0), res: w.cup.res.map(q => q && [int(q[0], 0, 99), int(q[1], 0, 99)]), step: int(w.cup.step, 0, 3), n: int(w.cup.n, 3, 5), people: [] } : null;
+    cup = w.cup ? { kits: w.cup.kits.map(i => TEAMS[i] ? i : 0), res: w.cup.res.map(q => q && [int(q[0], 0, 99), int(q[1], 0, 99)]), step: int(w.cup.step, 0, 3), n: fmtOf(w.cup.n), people: [] } : null;
     const inCup = {}; if (cup) for (const p of w.cup.ppl) { const q = who(p.id, int(p.team, 0, 3)); if (!q) continue; if (q.g) inCup[p.id] = q; else cup.people.push(q); }
     for (const id in by) { const g = by[id]; g.hold = { m, c: live && g.slot >= 0 ? m.all[g.slot] || null : null, p: inCup[id], team: g.team, at }; }
     if (live) {
@@ -770,7 +771,7 @@
   function startCup(list, kits) { cup = { kits, people: list, res: [null, null, null], step: 0, n: opt.n }; playing = Net.role === 'host'; cupNext(); }
   // Un match sans humain est joué en accéléré par l'ordinateur
   function simulate() {
-    const q = Sim.create({ n: cup.n, minutes: 2, level: 1, humans: [], place: opt.place, mini: opt.mini });
+    const q = Sim.create({ n: Math.min(cup.n, 5), minutes: 2, level: 1, humans: [], place: opt.place, mini: opt.mini });
     while (q.phase !== 'over' && q.clock < 600) { Sim.step(q); q.ev.length = 0; if (q.phase === 'goal' && q.pt > 0.2) Sim.resume(q); }
     if (q.score[0] === q.score[1]) q.score[Math.random() < 0.5 ? 0 : 1]++; return q.score.slice();
   }
@@ -799,7 +800,7 @@
     const host = Net.role !== 'guest'; $('cupGo').hidden = !host; $('cupGo').textContent = cupWord(v.step);
     $('cupMsg').textContent = won ? (v.who[v.win].length ? 'Bravo ' + v.who[v.win].join(', ') + ' !' : 'L’ordinateur soulève la coupe, cette fois.') : host ? '' : 'L’hôte lance le prochain match.';
     if (won) {
-      const list = Teams.lineup(T(v.win), v.n, false).map((p, i) => ({ team: 0, kit: T(v.win), i, gk: !i, num: p.num, look: p.look, ce: 1 + i % 4 }));
+      const list = Teams.lineup(T(v.win), Math.min(v.n, 5), false).map((p, i) => ({ team: 0, kit: T(v.win), i, gk: !i, num: p.num, look: p.look, ce: 1 + i % 4 }));
       makeStage(list, true); Audio2.start(); Audio2.play({ k: 'cup' });
     }
     oks.clear(); show('cup'); regate();
@@ -835,7 +836,7 @@
       const same = mode === 'guest' && d.id === goId && (mine.length ? mine[0] : -1) === d.you && m.phase !== 'over'; goId = d.id | 0; // retour dans le match qu'on avait à l'écran : rien à refaire
       buf = []; sent = []; skew = null; needs = []; off = { x: 0, z: 0 }; gacc = 0; if (same) return; lastS = null;
       gate = null; drawGate();
-      newMatch({ mode: 'guest', n: clamp(d.n | 0, 3, 5), minutes: +d.minutes || 3, level: 1, humans: hum, names: d.names.map(Net.cleanName), looks: Array.isArray(d.looks) ? d.looks.slice(0, 10) : [], place: d.place, mini: d.mini, law: d.law, solo: !!d.solo, own: !!d.own, kits: d.kits.map(i => TEAMS[i] ? i : 0), mine: d.you >= 0 ? [d.you] : [] });
+      newMatch({ mode: 'guest', n: fmtOf(d.n), minutes: +d.minutes || 3, level: 1, humans: hum, names: d.names.map(Net.cleanName), looks: Array.isArray(d.looks) ? d.looks.slice(0, 10) : [], place: d.place, mini: d.mini, law: d.law, solo: !!d.solo, own: !!d.own, kits: d.kits.map(i => TEAMS[i] ? i : 0), mine: d.you >= 0 ? [d.you] : [] });
       if (['lobby', 'end', 'online', 'cup', 'sides'].includes(screen)) show('play'); if (d.you < 0) banner('', 'Tu regardes ce match', 3);
     } else if (d.k === 'h') { if (d.opt && Array.isArray(d.rank) && Array.isArray(d.ppl)) will = d;
     } else if (d.k === 'w') {
@@ -845,7 +846,7 @@
       gate = Array.isArray(d.list) ? { you: d.you | 0, sec: clamp(d.sec | 0, 0, 5), list: d.list.slice(0, 10).map(p => ({ name: Net.cleanName(p.name), c: /^#[0-9a-f]{3,6}$/i.test(p.c) ? p.c : '#fff', ok: !!p.ok })) } : null; drawGate();
     } else if (d.k === 'cup') {
       const side = t => clamp(t | 0, -1, 3), num = v => clamp(v | 0, 0, 99);
-      showCup({ kits: d.kits.map(i => TEAMS[i] ? i : 0), step: num(d.step), res: d.res.map(q => q && [num(q[0]), num(q[1])]), pairs: d.pairs.map(q => [side(q[0]), side(q[1])]), who: d.who.map(l => l.slice(0, 5).map(Net.cleanName)), n: clamp(d.n | 0, 3, 5), win: d.win === undefined ? -1 : side(d.win) });
+      showCup({ kits: d.kits.map(i => TEAMS[i] ? i : 0), step: num(d.step), res: d.res.map(q => q && [num(q[0]), num(q[1])]), pairs: d.pairs.map(q => [side(q[0]), side(q[1])]), who: d.who.map(l => l.slice(0, 5).map(Net.cleanName)), n: fmtOf(d.n), win: d.win === undefined ? -1 : side(d.win) });
     } else if (d.k === 'e') { if (mode === 'guest') react(d.id | 0, d.e | 0);
     } else if (d.k === 's' && mode === 'guest' && d.p.length === m.players.length) {
       if (Array.isArray(d.e)) for (const e of d.e) m.ev.push(e);
@@ -1021,7 +1022,7 @@
     rc.fillStyle = 'rgba(18,30,62,.62)'; rc.fillRect(-m.L * s / 2, -m.W * s / 2, m.L * s, m.W * s); rc.strokeStyle = 'rgba(255,255,255,.75)'; rc.lineWidth = 3; rc.strokeRect(-m.L * s / 2, -m.W * s / 2, m.L * s, m.W * s);
     rc.fillStyle = '#ffd046'; for (const k in m.dmg) if (k < 400 && m.dmg[k] > 1) { const q = Sim.panelAt(m, +k), v = k < 200; rc.fillRect(q.x * s - (v ? s : 3), q.z * s - (v ? 3 : s), v ? 2 * s : 6, v ? 6 : 2 * s); }
     rc.beginPath(); rc.moveTo(0, -m.W * s / 2); rc.lineTo(0, m.W * s / 2); rc.stroke();
-    v.p.forEach((p, i) => { if (p.y < -9) return; const q = m.players[i], me = mine.some(k => m.ctrl[k] && m.ctrl[k].pid === i), r = me ? 11 : 8; rc.fillStyle = me ? '#ffd046' : kit[q.team].s; rc.fillRect(p.x * s - r, p.z * s - r, r * 2, r * 2); rc.fillStyle = kit[q.team].c; rc.fillRect(p.x * s - r + 3, p.z * s - r + 3, r * 2 - 6, r * 2 - 6); });
+    v.p.forEach((p, i) => { if (p.y < -9) return; const q = m.players[i], me = mine.some(k => m.ctrl[k] && m.ctrl[k].pid === i), r = (me ? 11 : 8) - (m.f > 5 ? 1 : 0); rc.fillStyle = me ? '#ffd046' : kit[q.team].s; rc.fillRect(p.x * s - r, p.z * s - r, r * 2, r * 2); rc.fillStyle = kit[q.team].c; rc.fillRect(p.x * s - r + 3, p.z * s - r + 3, r * 2 - 6, r * 2 - 6); });
     rc.fillStyle = '#16264a'; rc.fillRect(v.b.x * s - 7, v.b.z * s - 7, 14, 14); rc.fillStyle = '#fff'; rc.fillRect(v.b.x * s - 5, v.b.z * s - 5, 10, 10); rc.restore();
   }
 
@@ -1132,14 +1133,14 @@
       side.style.setProperty('--k', k.c); side.append(h, list);
       for (const p of all) {
         const w = who.find(q => q.c.fixed && q.c.star === p.id), me = !!w && mine.includes(w.i), c = p.gk ? k.gk[0] : k.c, dark = Teams.gap(c, '#ffffff') < 230, li = el('li', me ? 'me' : ''), n = el('i', '', p.num);
-        const f = p.gk ? null : Sim.SHAPES[m.solo ? m.size[t] : m.f][p.slot], x = f ? 27 + (f.d + 13) / 21 * 60 : 9, dot = el('i', me ? 'me' : '', p.num); // x : profondeur dans son camp, de sa cage au rond central
+        const f = p.gk ? null : Sim.SHAPES[m.solo ? m.size[t] : m.f][p.slot], many = m.f > 5, x = !f ? 9 : many ? 24 + (f.d + 26) / 42 * 66 : 27 + (f.d + 13) / 21 * 60, dot = el('i', me ? 'me' : '', p.num); // x : profondeur dans son camp, de sa cage au rond central
         for (const e of [n, dot]) { e.style.background = c; e.style.color = dark ? '#16264a' : '#fff'; }
-        dot.style.left = (t ? 100 - x / 2 : x / 2) + '%'; dot.style.top = 50 + (f ? f.w * 100 : 0) + '%'; pitch.append(dot);
+        dot.style.left = (t ? 100 - x / 2 : x / 2) + '%'; dot.style.top = 50 + (f ? f.w * (many && t ? -100 : 100) : 0) + '%'; pitch.append(dot);
         li.append(n, el('b', '', p.nick || (w && names[w.i]) || (w && me && opt.name) || 'Joueur')); list.append(li);
       }
       return side;
     });
-    box.textContent = ''; box.append(sides[0], pitch, sides[1]);
+    box.textContent = ''; box.classList.toggle('many', m.f > 5); box.append(sides[0], pitch, sides[1]);
   }
   function intro() {
     const v = m.phase === 'entry'; $('teams').classList.toggle('on', v && walkIn && m.pt > 0.4 && m.pt < m.entry.go + 0.3); if (v === walkIn) return; if (v) drawTeams(); walkIn = v; body.classList.toggle('entry', v); $('skip').style.display = v && mode !== 'guest' ? 'block' : 'none';
@@ -1187,11 +1188,11 @@
     } else if (replay) {
       const s = m.goalTeam ? -1 : 1; tx = mix(b.x, s * m.L / 2, 0.4); ty = 5.5; tz = m.W / 2 + 7; lx = mix(b.x, s * m.L / 2, 0.1); ly = 1; lz = b.z * 0.6; fov = 24; k = replay.t < 3 ? 1 : 1 - Math.exp(-dt * 6);
     } else if (m.phase === 'entry' && m.pt < m.entry.go) { // face au tunnel, puis recul devant les équipes qui s'alignent
-      const E = m.entry, a = Kit.ease(clamp((m.pt - 0.5) / (E.line - 0.5), 0, 1)), wide = 2.6 + Math.max(...m.size) * 1.15, D = Math.max(9.5, wide / (0.268 * (vw / vh))), slide = clamp((m.pt - E.line) / 1.3, 0, 1);
+      const E = m.entry, a = Kit.ease(clamp((m.pt - 0.5) / (E.line - 0.5), 0, 1)), wide = 2.6 + Math.max(...m.size) * (m.f > 5 ? 0.85 : 1.15), D = Math.max(9.5, wide / (0.268 * (vw / vh))), slide = clamp((m.pt - E.line) / 1.3, 0, 1);
       lx = calm ? 0 : mix(0, mix(-0.5, 0.5, slide), a); lz = mix(-m.W / 2 - Sim.OUT, E.z, a); ly = mix(1.7, 1.75, a); tx = calm ? 0 : mix(2.6, mix(-1.8, 1.8, slide), a); ty = mix(1.7, 2.5, a); tz = calm ? E.z + D : mix(-m.W / 2 + 6.5, E.z + D, a);
       k = calm || m.pt < 0.1 ? 1 : 1 - Math.exp(-dt * 9);
     } else {
-      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh; let D = Math.max({ 1: 23, 2: 24.5, 3: 26, 4: 28.5, 5: 30.5 }[m.n] * (c && c.fixed ? 1.14 : m.own && mine.length > 1 ? 1.2 : 1), 14 / (0.536 * asp));
+      const c = mine.length === 1 && m.ctrl[mine[0]], asp = vw / vh; let D = Math.max({ 1: 23, 2: 24.5, 3: 26, 4: 28.5, 5: 30.5, 11: 39 }[m.n] * (c && c.fixed ? 1.14 : m.own && mine.length > 1 ? 1.2 : 1), 14 / (0.536 * asp));
       const us = m.own && mine.length > 1 ? mine.filter(i => m.ctrl[i]).map(i => v.p[m.ctrl[i].pid]) : [];
       const hw = D * 0.268 * asp, lim = Math.max(0, m.L / 2 + 3 - hw);
       let fx = b.x, hug = null; if (c) { const p = v.p[c.pid]; fx = mix(b.x, p.x, c.fixed ? 0.4 : 0.2) + Math.cos(p.h) * p.v * 0.28; }
@@ -1221,7 +1222,7 @@
     punch *= Math.exp(-dt * 9);
     shake *= Math.exp(-dt * 7); cam.lookAt(look);
     base = mix(base, fov, k); const f = base - (calm ? 0 : punch); if (Math.abs(cam.fov - f) > 0.02) { cam.fov = f; cam.updateProjectionMatrix(); }
-    paint();
+    st.follow(look.x); paint();
     for (const id in emos) { const e = emos[id], p = v.p[id]; if ((e.t -= dt) <= 0) { e.el.remove(); delete emos[id]; continue; } v3.set(p.x, p.y + 2.7, p.z).project(cam); e.el.style.transform = `translate(${clamp((v3.x + 1) / 2 * vw, 40, vw - 40)}px,${clamp((1 - v3.y) / 2 * vh, 100, vh - 10)}px) translate(-50%,-100%) translateY(-34px) scale(${Math.min(1, e.t * 6, (2 - e.t) * 8 + 0.3)})`; }
     // Étiquettes au-dessus des joueurs contrôlés
     for (const id in says) if ((says[id].t -= dt) <= 0) delete says[id];
