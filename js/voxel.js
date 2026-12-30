@@ -10,36 +10,42 @@ const Voxel = (() => {
     set(x, y, z, c) { this.c.set(key(x, y, z), c); return this; }
     has(x, y, z) { return this.c.has(key(x, y, z)); }
     fill(x0, y0, z0, w, h, d, c) { for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) for (let z = 0; z < d; z++) { const v = typeof c === 'function' ? c(x, y, z) : c; if (v) this.set(x0 + x, y0 + y, z0 + z, v); } return this; }
+    // Cases occupées, dans un tableau plein : bien plus rapide à consulter que la Map, qui sert à l'ordre et aux couleurs
+    grid() {
+      const l = [1e9, 1e9, 1e9], h = [-1e9, -1e9, -1e9], cells = []; for (const [k, c] of this.c) { const p = cell(k); cells.push([p[0], p[1], p[2], c]); for (let a = 0; a < 3; a++) { if (p[a] < l[a]) l[a] = p[a]; if (p[a] > h[a]) h[a] = p[a]; } }
+      const w = h[0] - l[0] + 3, d = w * (h[1] - l[1] + 3), g = new Uint8Array(cells.length ? d * (h[2] - l[2] + 3) : 0), o = 1 - l[0] + (1 - l[1]) * w + (1 - l[2]) * d; // une case vide tout autour
+      for (const p of cells) g[o + p[0] + p[1] * w + p[2] * d] = 1; return { g, o, step: [1, w, d], cells };
+    }
     // Le même objet en cubes deux fois plus fins, arêtes adoucies. paint(x, y, z, couleur) : retouche d'un petit cube
     fine(paint) {
-      const o = new Vox();
-      for (const [k, c] of this.c) {
-        const p = cell(k);
+      const out = new Vox(), { g, o, step, cells } = this.grid();
+      for (const [X, Y, Z, c] of cells) {
+        const at = o + X + Y * step[1] + Z * step[2];
         for (let i = 0; i < 8; i++) {
-          const d = [i & 1, i >> 1 & 1, i >> 2]; let e = 0;
-          for (let a = 0; a < 3; a++) { const n = [0, 0, 0]; n[a] = d[a] ? 1 : -1; if (!this.has(p[0] + n[0], p[1] + n[1], p[2] + n[2]) && this.has(p[0] - n[0], p[1] - n[1], p[2] - n[2])) e++; }
-          if (e < 2) { const x = p[0] * 2 + d[0], y = p[1] * 2 + d[1], z = p[2] * 2 + d[2]; o.set(x, y, z, paint ? paint(x, y, z, c) || c : c); }
+          const a = i & 1, b = i >> 1 & 1, d = i >> 2; let e = 0;
+          for (let k = 0; k < 3; k++) { const n = (k ? k > 1 ? d : b : a) ? step[k] : -step[k]; if (!g[at + n] && g[at - n]) e++; }
+          if (e < 2) { const x = X * 2 + a, y = Y * 2 + b, z = Z * 2 + d; out.set(x, y, z, paint ? paint(x, y, z, c) || c : c); }
         }
       }
-      return o;
+      return out;
     }
     geo(s, ox, oy, oz, rnd, vary = 0.05) {
-      const P = [], N = [], C = [], I = [];
-      for (const [k, c] of this.c) {
-        const p = cell(k), sh = 1 + (rnd() - 0.5) * 2 * vary;
-        for (const n of FACE) {
-          if (this.has(p[0] + n[0], p[1] + n[1], p[2] + n[2])) continue;
-          const a = n.findIndex(v => v), u = (a + 1) % 3, w = (a + 2) % 3, b = P.length / 3, ao = [];
-          for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-            const q = p.slice(); q[a] += n[a] > 0 ? 1 : 0; q[u] += i; q[w] += j;
-            P.push(q[0] * s + ox, q[1] * s + oy, q[2] * s + oz); N.push(...n);
-            const at = (du, dw) => { const r = [p[0] + n[0], p[1] + n[1], p[2] + n[2]]; r[u] += du; r[w] += dw; return this.has(...r) ? 1 : 0; }, si = i * 2 - 1, sj = j * 2 - 1, e = at(si, 0), f = at(0, sj), o = e && f ? 3 : e + f + at(si, sj);
-            ao.push(o); col.set(c).multiplyScalar(sh * (1 - o * 0.16)); C.push(col.r, col.g, col.b);
+      const P = [], N = [], C = [], I = [], { g, o, step, cells } = this.grid(), O = [ox, oy, oz], tone = new Map(), q = [0, 0, 0], ao = [0, 0, 0, 0];
+      for (const p of cells) {
+        const sh = 1 + (rnd() - 0.5) * 2 * vary, at = o + p[0] + p[1] * step[1] + p[2] * step[2]; let t = tone.get(p[3]); if (!t) { col.set(p[3]); tone.set(p[3], t = [col.r, col.g, col.b]); }
+        for (let k = 0; k < 6; k++) {
+          const a = k >> 1, up = !(k & 1), n = at + (up ? step[a] : -step[a]); if (g[n]) continue;
+          const u = (a + 1) % 3, w = (a + 2) % 3, b = P.length / 3;
+          for (let v = 0; v < 4; v++) {
+            const i = v === 1 || v === 2 ? 1 : 0, j = v > 1 ? 1 : 0; q[a] = p[a] + (up ? 1 : 0); q[u] = p[u] + i; q[w] = p[w] + j;
+            P.push(q[0] * s + O[0], q[1] * s + O[1], q[2] * s + O[2]); N.push(FACE[k][0], FACE[k][1], FACE[k][2]);
+            const du = i ? step[u] : -step[u], dw = j ? step[w] : -step[w], e = g[n + du], f = g[n + dw], c = e && f ? 3 : e + f + g[n + du + dw], l = sh * (1 - c * 0.16);
+            ao[v] = c; C.push(t[0] * l, t[1] * l, t[2] * l);
           }
-          const t = ao[0] + ao[2] > ao[1] + ao[3] ? [1, 2, 3, 1, 3, 0] : [0, 1, 2, 0, 2, 3]; if (n[a] < 0) t.reverse(); I.push(...t.map(v => v + b));
+          const r = ao[0] + ao[2] > ao[1] + ao[3] ? [1, 2, 3, 1, 3, 0] : [0, 1, 2, 0, 2, 3]; if (!up) r.reverse(); for (const v of r) I.push(v + b);
         }
       }
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.setIndex(I); return g;
+      const G = new T.BufferGeometry(); G.setAttribute('position', new T.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new T.Float32BufferAttribute(N, 3)); G.setAttribute('color', new T.Float32BufferAttribute(C, 3)); G.setIndex(I); return G;
     }
   }
   const DIG = { 2: [7, 1, 7, 4, 7], 3: [7, 1, 7, 1, 7], 4: [5, 5, 7, 1, 1], 6: [7, 4, 7, 5, 7], 8: [7, 5, 7, 5, 7], 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 5: [7, 4, 7, 1, 7], 7: [7, 1, 1, 2, 2], 9: [7, 5, 7, 1, 7] }; // chiffres 3 x 5
@@ -57,7 +63,14 @@ const Voxel = (() => {
     soir: { sky: '#f6c79a', dome: ['#4f78c4', '#9db4dc', '#ffd3a0', '#ffb877'], fog: ['#f3c6a0', 60, 170], hemi: ['#c3d3ff', '#8f9a55', 1.75], sun: ['#ffd095', 4.7], at: [-26, 21, 13], rim: ['#ff9d62', 1.1, [16, 9, -26]], turf: ['#5dba3e', '#48a236'], line: '#fbf8f4', tuft: ['#6cc646', '#52a83a', '#83cf4e'], soil: '#7aa850', cloud: '#ffdcc4', far: '#ffffff', bloom: 0.5, cut: 1.25, warm: [1.04, 1.0, 0.93], cool: [0.94, 0.98, 1.08] },
     nuit: { sky: '#111c40', dome: ['#070c20', '#0f1a3f', '#22356e', '#38518f'], fog: ['#1a2a58', 50, 190], hemi: ['#a9bdff', '#3a4a4a', 1.15], sun: ['#f2f6ff', 3.5], at: [-20, 27, 15], rim: ['#8fb4ff', 1.5, [18, 16, -24]], turf: ['#4fa53d', '#3d8c36'], line: '#ffffff', tuft: ['#5cb347', '#45983c', '#6dbd50'], soil: '#2c4a3c', cloud: null, far: '#4a5a8c', bloom: 0.8, cut: 1.5, warm: [1.0, 1.0, 1.0], cool: [0.9, 0.97, 1.14] }
   };
-  function build(scene, m, { lite = false, half = true, place = 0, calm = false, kit } = {}) {
+  // Images de travail du flou et du halo : les mêmes d'un décor à l'autre, sinon chaque changement les redemande à la carte graphique
+  let lens = null;
+  const lenses = (lite, half) => {
+    if (lens) return lens; const type = half ? T.HalfFloatType : T.UnsignedByteType, small = () => new T.WebGLRenderTarget(4, 4, { type, depthBuffer: false }), full = n => new T.WebGLRenderTarget(n, n, { samples: lite ? 2 : 4, type });
+    return lens = { rt: full(4), b1: small(), b2: small(), tiny: full(16) };
+  };
+  // Construit par étapes : chaque « yield » est un endroit où l'on peut s'arrêter pour laisser passer une image, et reprendre à la suivante
+  function* build(scene, m, { lite = false, half = true, place = 0, calm = false, kit } = {}) {
     const night = place === Sim.NIGHT; if (night) place = 0; // même terrain, autre lumière
     const W = place ? { far: '#ffffff', bloom: 0.45, cut: 1.2, warm: [1, 1, 1], cool: [0.97, 0.99, 1.04], ...(PLACES[place] || PLACES[1]) } : MOOD[night ? 'nuit' : 'soir'];
     const root = grp(scene), R = seeded(1234), hx = m.L / 2, hz = m.W / 2, M4 = new T.Matrix4();
@@ -79,9 +92,10 @@ const Voxel = (() => {
     const grid = Array.from({ length: 4096 }, () => R()), nz = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j), at = (a, b) => grid[((b & 63) << 6) + (a & 63)]; return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
     const worn = (x, z) => place ? 0 : Math.max(0, 1 - Math.hypot((Math.abs(x) - hx + 1.2) / 3.2, z / (m.gw * 0.75)), 0.75 - Math.hypot(x, z) / 3.4) * (0.2 + nz(x * 1.7 + 40, z * 1.7 + 40));
     const WORN = new T.Color('#a89a55'), DRY = new T.Color('#9db04a'), DEEP = new T.Color('#2f7a3a');
-    const turf = tex(nw, nh, c => {
-      const im = c.createImageData(nw, nh);
-      for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) {
+    yield; const im = new ImageData(nw, nh);
+    for (let y = 0; y < nh; y++) {
+      if (y % 16 === 15) yield;
+      for (let x = 0; x < nw; x++) {
         const X = x / g - hx, Z = y / g - hz, big = nz(X * 0.16 + 9, Z * 0.16 + 9), mid = nz(X * 0.8 + 20, Z * 0.8), i = (y * nw + x) * 4;
         col.copy(Math.floor(x / nw * 14) % 2 ? A : B); if (!place) { if (Math.floor(y / nh * 8) % 2) col.multiplyScalar(0.93); col.lerp(DRY, Math.max(0, big - 0.6) * 0.4).lerp(DEEP, Math.max(0, 0.45 - big) * 0.6); }
         const w = worn(X, Z); if (w > 0.12 && R() < w * 1.5) col.lerp(WORN, Math.min(0.75, w * 1.3));
@@ -89,18 +103,20 @@ const Voxel = (() => {
         else if (!place) { const l = nz(X * 0.05 + 3, Z * 0.05 + 7); col.multiplyScalar(0.86 + l * 0.3); col.r *= 1 + l * 0.16; }
         col.multiplyScalar(0.9 + mid * 0.12 + R() * 0.1); im.data[i] = Math.pow(col.r, 1 / 2.2) * 255; im.data[i + 1] = Math.pow(col.g, 1 / 2.2) * 255; im.data[i + 2] = Math.pow(col.b, 1 / 2.2) * 255; im.data[i + 3] = 255;
       }
-      c.putImageData(im, 0, 0);
-    });
+    }
+    yield; const turf = tex(nw, nh, c => c.putImageData(im, 0, 0));
     turf.magFilter = T.NearestFilter; pitch(root, m, new T.MeshLambertMaterial({ map: turf }));
     const lc = document.createElement('canvas'); lc.width = nw; lc.height = nh; const lx = lc.getContext('2d', { willReadFrequently: true }); lines(lx, m, g, { line: '#fff', lw: lite ? 0.25 : 0.2 });
-    const px = lx.getImageData(0, 0, nw, nh).data, ln = [], tuft = [], dens = lite ? 0.006 : 0.022;
-    for (let y = 0; y < nh; y++) for (let x = 0; x < nw; x++) { const X = -hx + (x + 0.5) / g, Z = -hz + (y + 0.5) / g; if (px[(y * nw + x) * 4 + 3] > 105) { if (R() > worn(X, Z) * 0.2) ln.push([X, 0.008, Z, W.line]); } else if (W.tuft.length && R() < dens * (Math.max(0, nz(X * 0.5, Z * 0.5 + 30) - 0.42) * 5 + 4 * Math.max(0, Math.abs(Z) - hz + 1.1)) * (1 - Math.min(1, worn(X, Z) * 2))) tuft.push([X, 0.03, Z, W.tuft[Math.floor(R() * 3)], 0.6 + R() * 0.8]); }
-    cubes(ln, [1 / g, 0.03, 1 / g], false); if (tuft.length) cubes(tuft, place ? [0.09, 0.1, 0.09] : [0.045, 0.1, 0.045], false);
+    yield; const px = lx.getImageData(0, 0, nw, nh).data, ln = [], tuft = [], dens = lite ? 0.006 : 0.022;
+    for (let y = 0; y < nh; y++) { if (y % 32 === 31) yield; for (let x = 0; x < nw; x++) { const X = -hx + (x + 0.5) / g, Z = -hz + (y + 0.5) / g; if (px[(y * nw + x) * 4 + 3] > 105) { if (R() > worn(X, Z) * 0.2) ln.push([X, 0.008, Z, W.line]); } else if (W.tuft.length && R() < dens * (Math.max(0, nz(X * 0.5, Z * 0.5 + 30) - 0.42) * 5 + 4 * Math.max(0, Math.abs(Z) - hz + 1.1)) * (1 - Math.min(1, worn(X, Z) * 2))) tuft.push([X, 0.03, Z, W.tuft[Math.floor(R() * 3)], 0.6 + R() * 0.8]); } }
+    yield; cubes(ln, [1 / g, 0.03, 1 / g], false); yield; if (tuft.length) cubes(tuft, place ? [0.09, 0.1, 0.09] : [0.045, 0.1, 0.045], false);
     const soil = mesh(new T.PlaneGeometry(260, 200), new T.MeshLambertMaterial({ color: W.soil }), 0, place === 1 ? -22 : -0.05, 0, false, true); soil.rotation.x = -PI / 2; root.add(soil);
+    yield;
     // Couloir autour du terrain, fermé par un muret bas
     const OUT = Sim.OUT, lane = mesh(new T.PlaneGeometry(m.L + 2 * OUT, m.W + 2 * OUT), new T.MeshLambertMaterial({ color: [night ? '#a8694f' : '#c9805a', '#6d6590', '#e6c98a', '#959ab0'][place] }), 0, -0.02, 0, false, true); lane.rotation.x = -PI / 2; root.add(lane);
     const rim = []; for (let x = -hx - OUT - 0.25; x <= hx + OUT + 0.3; x += 0.5) { if (Math.abs(x) > (m.law ? 6.6 : 2.7)) rim.push([x, 0.3, -hz - OUT - 0.25, '#e9edf2']); rim.push([x, 0.02, hz + OUT + 0.25, '#e9edf2']); } for (let z = -hz - OUT + 0.25; z < hz + OUT; z += 0.5) for (const s of [-1, 1]) rim.push([s * (hx + OUT + 0.25), 0.3, z, '#e9edf2']);
     cubes(rim, [0.5, 0.6, 0.5]);
+    yield;
     // Clôture de briques colorées, par panneaux destructibles : le cinquième champ relie chaque brique à son panneau
     const wall = [], BR = ['#ff6257', '#ffd046', '#3fb0ff', '#ffffff'], put = (x, z, h, k, id) => { for (let j = 0; j < h; j++) wall.push(Object.assign([x, 0.25 + j * 0.5, z, h > 1 && j === h - 1 ? '#ffffff' : BR[(k >> 2) % 4]], { id })); };
     for (let i = 0; i < m.L * 2; i++) { const x = -hx + 0.25 + i * 0.5; put(x, -hz - 0.25, 2, i, Sim.panel(m, 0, x)); put(x, hz + 0.25, 1, i, Sim.panel(m, 1, x)); }
@@ -109,13 +125,16 @@ const Voxel = (() => {
     // Portillon : devant le tunnel, la clôture s'enfonce dans le sol pendant l'entrée des équipes. k : 0 fermé, 1 ouvert
     const door = wall.map((q, i) => i).filter(i => wall[i][2] < -hz && Math.abs(wall[i][0]) < 2); let ajar = 0;
     const gate = k => { if (k === ajar) return; ajar = k; for (const i of door) { const q = wall[i]; wallM.setMatrixAt(i, M4.makeScale(0.5, 0.5, 0.5).setPosition(q[0], q[1] - 1.1 * k, q[2])); } wallM.instanceMatrix.needsUpdate = true; };
+    yield;
     // Zone interdite, avec les petites cages
     if (m.zone) for (const s of [-1, 1]) { const z = mesh(new T.CircleGeometry(m.zone, 28, s > 0 ? PI / 2 : -PI / 2, PI), new T.MeshBasicMaterial({ color: '#ff6257', transparent: true, opacity: 0.34, depthWrite: false }), s * hx, 0.03, 0, false); z.rotation.x = -PI / 2; root.add(z); }
+    yield;
     // Buts
     const haloT = tex(128, 128, c => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,60,45,1)'); g.addColorStop(0.25, 'rgba(255,40,30,.55)'); g.addColorStop(1, 'rgba(255,20,20,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
     const beamT = tex(128, 64, c => { const g = c.createLinearGradient(0, 0, 128, 0); g.addColorStop(0, 'rgba(255,60,45,.95)'); g.addColorStop(1, 'rgba(255,20,20,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(0, 27); c.lineTo(128, 0); c.lineTo(128, 64); c.lineTo(0, 37); c.fill(); });
     const post = []; for (const s of [-1, 1]) { for (let y = 0; y < m.gh * 5; y++) for (const k of [-1, 1]) post.push([s * hx, 0.1 + y * 0.2, k * m.gw / 2, '#ffffff'], [s * (hx + Sim.NET), 0.1 + y * 0.2, k * m.gw / 2, '#dfe6ea', 0.7]); for (let z = -m.gw / 2; z <= m.gw / 2 + 0.01; z += 0.2) post.push([s * hx, m.gh, z, '#ffffff'], [s * (hx + Sim.NET), m.gh, z, '#dfe6ea', 0.7]); }
     const postM = cubes(post, 0.2);
+    yield;
     // Gyrophare de but, sur un mât derrière chaque cage : s'allume quand le ballon est dedans
     const LY = m.gh + 0.75, LX = hx + Sim.NET + 0.25, lamps = [-1, 1].map(s => {
       const g = grp(root); g.position.set(s * LX, 0, 0);
@@ -128,6 +147,7 @@ const Voxel = (() => {
       on.visible = false; return { s, bulb, on, turn, halo };
     });
     const lamp = (side, t) => lamps.forEach(l => { const v = l.s === side; if (l.on.visible !== v) { l.on.visible = v; l.bulb.material.color.set(v ? '#ff4a3d' : '#7a1f1c'); } if (v) { l.turn.rotation.y = t * 5; l.halo.scale.setScalar(5.5 + Math.sin(t * 5) * 0.6); } });
+    yield;
     // Filets en panneaux, pour pouvoir en arracher un morceau
     const panel = [], q4 = new T.Quaternion(), e3 = new T.Euler(), p3 = new T.Vector3(), s3 = new T.Vector3(), D = Sim.NET;
     const sheet = (w, h, rx, ry, at) => { const a = Math.round(w / 0.6), b = Math.round(h / 0.6); for (let i = 0; i < a; i++) for (let j = 0; j < b; j++) panel.push([...at((i + 0.5) / a - 0.5, (j + 0.5) / b - 0.5), rx, ry, w / a, h / b]); };
@@ -139,6 +159,7 @@ const Voxel = (() => {
     const nt = tex(64, 64, c => { c.strokeStyle = 'rgba(255,255,255,.95)'; c.lineWidth = 8; c.strokeRect(0, 0, 64, 64); }, { repeat: [2, 2] });
     const netM = new T.InstancedMesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: nt, transparent: true, side: T.DoubleSide, depthWrite: false }), panel.length);
     panel.forEach((q, i) => netM.setMatrixAt(i, M4.compose(p3.set(q[0], q[1], q[2]), q4.setFromEuler(e3.set(q[3], q[4], 0)), s3.set(q[5], q[6], 1)))); netM.frustumCulled = false; root.add(netM);
+    yield;
     // Morceaux arrachés par les super frappes, et débris qui volent
     const bits = cubes(Array.from({ length: 70 }, (_, i) => [0, -5, 0, ['#ffffff', '#ff6257', '#ffd046', '#3fb0ff'][i % 4]]), 0.22), fly = []; let holes = 0, nb = 0;
     const smash = (list, quiet) => {
@@ -149,6 +170,7 @@ const Voxel = (() => {
       }
       holes = list.length;
     };
+    yield;
     // Objets à casser : drapeaux, caisses, tonneaux et bancs
     const PROP = {
       flag: () => new Vox().fill(0, 0, 0, 1, 12, 1, '#ffffff').fill(1, 9, 0, 4, 3, 1, '#ff6257'),
@@ -177,11 +199,14 @@ const Voxel = (() => {
       fly.forEach((f, i) => { if (f.t > 4) return; f.t += dt; f.vy -= m.world.g * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.z += f.vz * dt; if (f.y < 0.1) { f.y = 0.1; f.vy *= -0.4; f.vx *= 0.6; f.vz *= 0.6; } const s = f.t > 3.99 ? 0 : 0.22 * Math.min(1, (4 - f.t) * 2), a = f.r + f.t * Math.hypot(f.vx, f.vz); bits.setMatrixAt(i, M4.compose(p3.set(f.x, f.y, f.z), q4.setFromEuler(e3.set(a, a * 0.7, 0)), s3.set(s, s, s))); });
       if (fly.length) bits.instanceMatrix.needsUpdate = true;
     };
+    yield;
     // Tribunes, et le public (js/crowd.js)
     const st = [], seats = []; for (let r = 0; r < (place ? 2 : 6); r++) { for (let i = 0; i < m.L + 8; i++) { st.push([-hx - 3.5 + i, 0.45 + r * 0.8, -hz - OUT - 1.1 - r, !place ? (((i >> 2) + r) % 2 ? (night ? '#6d86c8' : '#5f86cf') : (night ? '#c9d3ea' : '#f1ece4')) : r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([-hx - 3.5 + i, 1.0 + r * 0.8, -hz - OUT - 1.25 - r, 0]); } for (let i = 0; i < m.W; i++) for (const s of [-1, 1]) { st.push([s * (hx + OUT + 1.1 + r), 0.45 + r * 0.8, -hz + 0.5 + i, !place ? (((i >> 2) + r) % 2 ? (night ? '#6d86c8' : '#5f86cf') : (night ? '#c9d3ea' : '#f1ece4')) : r % 2 ? '#e9edf2' : '#d5dce6']); seats.push([s * (hx + OUT + 1.25 + r), 1.0 + r * 0.8, -hz + 0.5 + i, -s * PI / 2]); } }
+    yield;
     // Tunnel des joueurs au milieu de la tribune du fond, un montant aux couleurs de chaque équipe
     const free = q => q[2] > -hz - OUT - 5.6 && q[2] < -hz - OUT && Math.abs(q[0]) < 3; for (const l of [st, seats]) l.splice(0, l.length, ...l.filter(q => !free(q)));
     { const v = new Vox().fill(-5, 0, 0, 10, 7, 10, (x, y, z) => { const a = x < 5 ? 0 : 1, inn = x > 1 && x < 8 && y < 5; if (inn) return z ? null : '#0d1120'; if (z < 9) return (x > 0 && x < 9 && y < 6) ? '#1b2136' : '#aeb9c7'; return y === 6 ? '#ffffff' : kit ? (y + x) % 2 ? kit[a].c : kit[a].s : '#3fb0ff'; }); root.add(mesh(v.geo(0.5, 0, 0, -hz - OUT - 5, R), V, 0, 0, 0, true, true)); }
+    yield;
     // Prisons : une cage par équipe de chaque côté du tunnel, à la place des premiers rangs. La grille s'ouvre quand quelqu'un entre ou sort
     const CX = Sim.CELL, pens = []; // ouvertes sur le dessus et claires au fond, pour qu'on voie le prisonnier
     if (m.law) {
@@ -199,7 +224,7 @@ const Voxel = (() => {
     // Grille ouverte tant qu'un joueur passe la porte
     const jail = (v, dt) => pens.forEach((c, t) => { const on = v.p.some((p, i) => m.players[i].team === t && (p.a === 'cuff' || p.a === 'free') && p.z < -hz - 0.5); c.k += ((on ? 1 : 0) - c.k) * (1 - Math.exp(-dt * 12)); c.d.rotation.y = c.k * 1.9; });
     cubes(st, [1, 0.8, 1]); cubes(st.filter(q => q[1] > 0.5).map(q => [q[0], q[1] / 2 - 0.2, q[2], '#aeb9c7']), [1, 2.4, 1], false);
-    const crowd = Crowd.build(root, m, { V: night ? new T.MeshLambertMaterial({ vertexColors: true, color: '#8f9cd0' }) : V, Vox, R, seats, SKIN, HAIR, kit, place, lite, calm, land: (mat, c) => mark(mat, c) });
+    yield; const crowd = yield* Crowd.build(root, m, { V: night ? new T.MeshLambertMaterial({ vertexColors: true, color: '#8f9cd0' }) : V, Vox, R, seats, SKIN, HAIR, kit, place, lite, calm, land: (mat, c) => mark(mat, c) });
     const sway = [], blink = [];
     if (!place) {
       const zb = -hz - OUT, glowT = tex(128, 128, c => { const g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.18, 'rgba(255,250,235,.5)'); g.addColorStop(1, 'rgba(255,240,210,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); });
@@ -209,59 +234,62 @@ const Voxel = (() => {
         t.magFilter = T.NearestFilter; const o = mesh(new T.PlaneGeometry(w, 1), new T.MeshBasicMaterial({ map: t, color: night ? '#ffffff' : '#d8d2cc' }), x, 0.55, z, false); o.rotation.y = ry; root.add(o);
       };
       const from = m.law ? 6.7 : 2.9, half = hx + OUT - from; led(half, -(from + half / 2), zb + 0.06, 0); led(half, from + half / 2, zb + 0.06, 0); led(m.W + 2 * OUT, -hx - OUT - 0.06 + 0.12, 0, PI / 2); led(m.W + 2 * OUT, hx + OUT - 0.06, 0, -PI / 2);
+      yield;
       // Mur du fond coiffé d'une guirlande de fanions
       const back = [], pen = [], C2 = kit ? [kit[1].c, kit[1].s, kit[0].c, kit[0].s] : BR; for (let x = -hx - 4; x <= hx + 4; x += 1) { if (Math.abs(x) < 2.8) continue; for (let y = 0; y < 3; y++) back.push([x, 5.0 + y * 0.6, zb - 7.2, y === 2 ? '#f4f0ea' : night ? '#2a3a6c' : '#33508f']); }
       cubes(back, [1, 0.6, 0.6]);
       for (let x = -hx - 4; x <= hx + 4; x += 0.8) { const u = ((x + hx + 4) % 8) / 8, y = 8.2 - 4 * u * (1 - u) * 1.1; pen.push([x, y, zb - 6.8, C2[(x < 0 ? 0 : 2) + (Math.round(x / 0.8) & 1)]], [x, y - 0.24, zb - 6.8, C2[(x < 0 ? 0 : 2) + (Math.round(x / 0.8) & 1)], 0.55]); }
       cubes(pen, [0.44, 0.3, 0.08], false); const pole = []; for (let x = -hx - 4; x <= hx + 4.1; x += 8) for (let y = 0; y < 8; y++) pole.push([x, 6.6 + y * 0.22, zb - 6.85, '#f4f0ea']); cubes(pole, [0.16, 0.24, 0.16], false);
       // Grands drapeaux agités dans la tribune
-      for (let i = 0; i < 10; i++) { const x = (i - 4.5) * (m.L / 10.5) + (i < 5 ? -1 : 1), t = x < 0 ? 1 : 0, K2 = kit ? kit[t] : { c: '#ff6257', s: '#fff' }, v = new Vox().fill(0, 0, 0, 1, 20, 1, '#e8dcc6').fill(1, 11, 0, 13, 8, 1, (a, b) => i % 3 === 0 ? (a < 4 ? K2.c : a < 9 ? '#ffffff' : K2.s) : i % 3 === 1 ? (b % 4 < 2 ? K2.c : K2.s) : (a > 4 && a < 9 && b > 1 && b < 6 ? K2.s : K2.c)), f = grp(root, x, 2.2 + (i % 3) * 0.8, zb - 2.4 - (i % 3)); f.add(mesh(v.geo(0.17, 0, 0, 0, R), V, 0, 0, 0, true, true)); sway.push(f); }
+      for (let i = 0; i < 10; i++) { const x = (i - 4.5) * (m.L / 10.5) + (i < 5 ? -1 : 1), t = x < 0 ? 1 : 0, K2 = kit ? kit[t] : { c: '#ff6257', s: '#fff' }, v = new Vox().fill(0, 0, 0, 1, 20, 1, '#e8dcc6').fill(1, 11, 0, 13, 8, 1, (a, b) => i % 3 === 0 ? (a < 4 ? K2.c : a < 9 ? '#ffffff' : K2.s) : i % 3 === 1 ? (b % 4 < 2 ? K2.c : K2.s) : (a > 4 && a < 9 && b > 1 && b < 6 ? K2.s : K2.c)), f = grp(root, x, 2.2 + (i % 3) * 0.8, zb - 2.4 - (i % 3)); f.add(mesh(v.geo(0.17, 0, 0, 0, R), V, 0, 0, 0, true, true)); sway.push(f); yield; }
       // Quatre pylônes d'éclairage
       for (const [x, z] of [[-hx - 9.5, zb - 6], [hx + 9.5, zb - 6], [-13, zb - 9.5], [13, zb - 9.5]]) {
         const v = new Vox(); for (let y = 0; y < 19; y++) { v.set(0, y, 0, '#c9d0dc').set(2, y, 0, '#c9d0dc'); if (y % 3 === 0) v.set(1, y, 0, '#aab3c4'); } v.fill(-4, 19, 0, 11, 7, 1, '#39435f'); const o = mesh(v.geo(0.5, -0.75, 0, 0, R), V, x, 0, z, true); root.add(o);
         const lp = []; for (let a = 0; a < 5; a++) for (let b = 0; b < 3; b++) lp.push([x - 2 + a, 10.25 + b * 1.05, z + 0.55, night ? '#ffffff' : '#fff0c8']); const im = cubes(lp, [0.72, 0.72, 0.2], false); im.material.emissive.set(night ? '#ffffff' : '#ffdf9a'); im.material.emissiveIntensity = night ? 2.4 : 0.7;
-        const h = new T.Sprite(new T.SpriteMaterial({ map: glowT, transparent: true, opacity: night ? 0.75 : 0.25, blending: T.AdditiveBlending, depthWrite: false, fog: false })); h.scale.setScalar(night ? 20 : 9); h.position.set(x, 11.3, z + 1); root.add(h);
+        const h = new T.Sprite(new T.SpriteMaterial({ map: glowT, transparent: true, opacity: night ? 0.75 : 0.25, blending: T.AdditiveBlending, depthWrite: false, fog: false })); h.scale.setScalar(night ? 20 : 9); h.position.set(x, 11.3, z + 1); root.add(h); yield;
       }
       if (night) { // étoiles, et flashs de téléphones dans le public
         const st = []; for (let i = 0; i < 200; i++) st.push([-100 + R() * 200, 22 + R() * 60, zb - 110 + R() * 10, '#ffffff', 0.4 + R()]); const q = cubes(st, 0.34, false); q.material = new T.MeshBasicMaterial({ color: '#dfe8ff', fog: false });
         const n = 90, fl = seats.filter(() => R() < 0.2).slice(0, n), im = cubes(fl.map(q => [q[0], q[1] + 0.75, q[2] + 0.3, '#ffffff']), 0.11, false); im.material = new T.MeshBasicMaterial({ color: '#f4f8ff' }); blink.push([im, fl]);
       }
     }
+    yield;
     // Paysage en gros cubes, propre à chaque terrain
     const wave = grp(root), vox = (v, s, x, y, z) => root.add(mesh(v.geo(s, 0, 0, 0, R), VF, x, y, z, false)), pick = l => l[Math.floor(R() * l.length)];
     const ballOf = (v, r, cy, c, sq = 1) => { for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let d = -r; d <= r; d++) if (a * a + b * b * sq + d * d < r * r + R() * 3 - 0.5) v.set(a, b + cy, d, c(a, b, d)); return v; };
     if (W.cloud) { const cl = []; for (let i = 0; i < 9; i++) { const x = (-48 + i * 12) * (1 + ext / 48) + R() * 5, y = 17 + R() * 7, w = 3 + Math.floor(R() * 4); for (let a = 0; a < w; a++) for (let b = 0; b < 2; b++) for (let d = 0; d < 2; d++) if (!(b && (a === 0 || a === w - 1))) cl.push([x + a * 1.5, y + b * 1.5, -hz - 36 + d * 1.5, W.cloud]); } cubes(cl, 1.5, false); }
     if (place === 0) { // collines et arbres
       const land = []; const far = 56 + 2 * Math.ceil(ext); for (let x = -far; x < far; x += 2) for (let z = 0; z < 9; z++) { const h = Math.round(2 + z * 0.8 + Math.sin(x * 0.13) * 2.4 + Math.cos(x * 0.07 + z) * 2); land.push([x, h - 6, -hz - 14 - z * 2, pick(['#6dbd4e', '#62b047', '#79c85a'])]); }
-      cubes(land, [2, 12, 2], false).material.color.set(W.far);
+      cubes(land, [2, 12, 2], false).material.color.set(W.far); yield;
       const G1 = ['#3f9a46', '#4aab50', '#378a3f'], G2 = ['#ff9ec2', '#ffb3d0', '#f588b2'], G3 = ['#ffb03b', '#ff9a2e', '#ffc355'];
-      const nt = 30 + Math.ceil(ext / 1.9); for (let i = 0; i < nt; i++) { const r = 3 + Math.floor(R() * 2), c = [G1, G1, G2, G1, G3][i % 5]; vox(ballOf(new Vox().fill(0, 0, 0, 1, 4, 1, '#8a5a36'), r, 4 + r - 1, () => pick(c), 1.1), 0.5 + R() * 0.15, -55 - ext + i * 3.8 + R() * 2, 0.5 + (i % 3) * 2.5, -hz - 11 - (i % 3) * 5); }
+      const nt = 30 + Math.ceil(ext / 1.9); for (let i = 0; i < nt; i++) { yield; const r = 3 + Math.floor(R() * 2), c = [G1, G1, G2, G1, G3][i % 5]; vox(ballOf(new Vox().fill(0, 0, 0, 1, 4, 1, '#8a5a36'), r, 4 + r - 1, () => pick(c), 1.1), 0.5 + R() * 0.15, -55 - ext + i * 3.8 + R() * 2, 0.5 + (i % 3) * 2.5, -hz - 11 - (i % 3) * 5); }
     } else if (place === 1) { // toit d'immeuble, la ville autour
       const slab = mesh(box(m.L + 26, 24, m.W + 20), new T.MeshLambertMaterial({ color: '#8d8799' }), 0, -12.06, -1, false, true); root.add(slab);
       const bl = [], win = [], C = ['#6b5b8c', '#8a5f86', '#a86c7c', '#55528a', '#c07f74'];
       const tower = (x, z, w, h) => { const c = pick(C); for (let y = -22; y < h; y += w) bl.push([x, y + w / 2, z, c, w]); for (let y = -8; y < h - 1; y += 1.5) for (let a = -w / 2 + 0.9; a < w / 2 - 0.4; a += 1.4) if (R() < 0.6) win.push([x + a, y, z + w / 2, R() < 0.7 ? '#ffe08a' : '#fff4cf']); };
       for (let i = 0; i < 15; i++) tower((-60 + i * 8.6) * (1 + ext / 60) + R() * 2, -hz - 20 - R() * 6, 6, 1 + R() * 15); for (let i = 0; i < 14; i++) tower((-60 + i * 9) * (1 + ext / 60), -hz - 40, 8, 10 + R() * 16);
       for (const s of [-1, 1]) for (let i = 0; i < 4; i++) tower(s * (hx + 24 + R() * 5), -hz + 2 + i * 9, 6, -5 + R() * 9);
-      cubes(bl, 1, false); cubes(win, [0.7, 0.8, 0.12], false);
+      yield; cubes(bl, 1, false); yield; cubes(win, [0.7, 0.8, 0.12], false);
       const tank = new Vox(); for (let x = -3; x <= 3; x++) for (let z = -3; z <= 3; z++) if (x * x + z * z < 12) for (let y = 4; y < 11; y++) tank.set(x, y, z, y === 10 ? '#5b3b2c' : x % 2 ? '#a5683f' : '#955c37'); for (const x of [-2, 2]) for (const z of [-2, 2]) tank.fill(x, 0, z, 1, 4, 1, '#4b4657');
       vox(tank, 0.6, -hx - 7, 0, -hz - 5); vox(new Vox().fill(0, 0, 0, 1, 16, 1, '#d9d4e6').fill(-2, 10, 0, 5, 1, 1, '#d9d4e6').set(0, 16, 0, '#ff4d43'), 0.5, hx + 8, 0, -hz - 6);
     } else if (place === 2) { // mer, palmiers, parasols, voilier
       const sea = mesh(new T.PlaneGeometry(260, 90), new T.MeshLambertMaterial({ color: '#23b5d6' }), 0, 0.02, -hz - 61, false, true); sea.rotation.x = -PI / 2; root.add(sea);
       const foam = []; for (let x = -60 - Math.ceil(ext); x < 60 + ext; x += 1) for (let k = 0; k < 4; k++) if (k === 0 || R() < 0.25) foam.push([x, 0.08, -hz - 16.5 - k * 7 + Math.sin(x * 0.4 + k) * 0.8, '#ffffff']);
       const fm = cubes(foam, [1, 0.25, 0.6], false); root.remove(fm); wave.add(fm);
-      for (let i = 0; i < 16; i++) { const v = new Vox(), h = 9 + Math.floor(R() * 4); for (let y = 0; y < h; y++) v.set(Math.round(y * y / 60), y, 0, y % 2 ? '#a9743f' : '#8f5f33'); const o = Math.round(h * h / 60); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let k = 0; k < 6; k++) v.set(o + a * k, h + (k < 3 ? 1 : 3 - k + 1), b * k, k % 2 ? '#3fa94d' : '#58c25a'); vox(v, 0.55, (-55 + i * 7.3) * (1 + ext / 55) + R() * 2, 0, -hz - 11.5 - R() * 2); }
-      for (let i = 0; i < 12; i++) { const v = new Vox().fill(0, 0, 0, 1, 7, 1, '#ffffff'), c = pick(['#ff6257', '#ffd046', '#3fb0ff']); for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const d = Math.max(Math.abs(a), Math.abs(b)); if (Math.abs(a) + Math.abs(b) < 7) v.set(a, 8 - Math.floor(d / 2), b, (a + b + 20) % 4 < 2 ? c : '#ffffff'); } const s = i % 2 ? 1 : -1; vox(v, 0.4, s * (hx + 13 + R() * 12), 0, -hz + i * 2.6); }
+      for (let i = 0; i < 16; i++) { yield; const v = new Vox(), h = 9 + Math.floor(R() * 4); for (let y = 0; y < h; y++) v.set(Math.round(y * y / 60), y, 0, y % 2 ? '#a9743f' : '#8f5f33'); const o = Math.round(h * h / 60); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) for (let k = 0; k < 6; k++) v.set(o + a * k, h + (k < 3 ? 1 : 3 - k + 1), b * k, k % 2 ? '#3fa94d' : '#58c25a'); vox(v, 0.55, (-55 + i * 7.3) * (1 + ext / 55) + R() * 2, 0, -hz - 11.5 - R() * 2); }
+      for (let i = 0; i < 12; i++) { yield; const v = new Vox().fill(0, 0, 0, 1, 7, 1, '#ffffff'), c = pick(['#ff6257', '#ffd046', '#3fb0ff']); for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) { const d = Math.max(Math.abs(a), Math.abs(b)); if (Math.abs(a) + Math.abs(b) < 7) v.set(a, 8 - Math.floor(d / 2), b, (a + b + 20) % 4 < 2 ? c : '#ffffff'); } const s = i % 2 ? 1 : -1; vox(v, 0.4, s * (hx + 13 + R() * 12), 0, -hz + i * 2.6); }
       const b = new Vox().fill(-5, 0, -1, 11, 2, 3, '#ffffff').fill(-4, -1, -1, 9, 1, 3, '#ff6257').fill(0, 2, 0, 1, 12, 1, '#8a5a36'); for (let y = 0; y < 10; y++) b.fill(1, 3 + y, 0, Math.ceil((10 - y) * 0.6), 1, 1, '#fff6e0'); vox(b, 0.9, 14, 0.8, -hz - 34);
     } else { // Lune : cratères, étoiles, la Terre, une fusée
       const st = []; for (let i = 0; i < 260; i++) st.push([-90 + R() * 180, 3 + R() * 60, -hz - 85 - R() * 20, '#ffffff', 0.5 + R() * 1.2]);
       const sm = cubes(st, 0.45, false); sm.material.emissive.set('#cfd8ff');
       const rk = []; for (let i = 0; i < 16; i++) { const x = (-48 + i * 6.4) * (1 + ext / 48) + R() * 3, z = -hz - 13 - R() * 14, r = 1.5 + R() * 2.5; for (let a = 0; a < 22; a++) rk.push([x + Math.cos(a / 22 * 2 * PI) * r, 0.2 + R() * 0.25, z + Math.sin(a / 22 * 2 * PI) * r, pick(['#9da1b5', '#b7bbca', '#868aa0']), 0.8 + R() * 0.5]); }
       for (let x = -60 - 3 * Math.ceil(ext / 3); x < 60 + ext; x += 3) for (let k = 0; k < 3; k++) rk.push([x, Math.sin(x * 0.2 + k * 2) * 1.2 + k - 3.2, -hz - 34 - k * 4, pick(['#7b7f95', '#8a8ea3']), 5]);
-      cubes(rk, 0.8, false);
+      yield; cubes(rk, 0.8, false); yield;
       const earth = ballOf(new Vox(), 8, 0, (a, b, d) => Math.abs(b) > 6 ? '#ffffff' : Math.sin(a * 0.7 + b * 0.4) + Math.cos(b * 0.9 - d * 0.5) > 0.5 ? '#58c25a' : '#2f7fe0'), em = mesh(earth.geo(1.1, 0, 0, 0, R), new T.MeshLambertMaterial({ vertexColors: true, fog: false, emissive: '#223355' }), -14, 13, -hz - 62, false); root.add(em); wave.userData.earth = em;
       const v = new Vox(); for (let y = 0; y < 14; y++) { const r = y > 10 ? 13 - y : 2; v.fill(-r, y + 2, -r, r * 2 + 1, 1, r * 2 + 1, y > 10 ? '#ff4d43' : y === 7 ? '#3fb0ff' : '#f2f4fa'); } for (const s of [-1, 1]) v.fill(s * 3, 0, 0, 1, 5, 1, '#ff4d43').set(s * 4, 0, 0, '#ff4d43').set(s * 4, 1, 0, '#ff4d43'); vox(v, 0.7, hx + 3, 0, -hz - 13);
     }
 
+    yield;
     // Joueurs : cubes de 7,5 cm coupés en deux, articulés ; en match sur téléphone, ils restent entiers
     const S = 0.075, BIT = 0.15;
     const blobM = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, opacity: 0.5, map: tex(64, 64, c => { const g = c.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(10,24,30,1)'); g.addColorStop(0.45, 'rgba(10,24,30,.55)'); g.addColorStop(1, 'rgba(10,24,30,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }) }), blobG = new T.PlaneGeometry(1.25, 1.25);
@@ -324,6 +352,7 @@ const Voxel = (() => {
       const blob = new T.Mesh(blobG, blobM); blob.rotation.x = -PI / 2; blob.renderOrder = 1; g0.add(blob);
       return { blob, cape, g: g0, body, hips, torso, head, arms, legs, bm, home, rank, left: new Set(), t0: 1 };
     };
+    yield;
     // Traces au sol, gardées jusqu'à la fin du match : sillons des tacles et cubes des joueurs désintégrés. Une fois la réserve pleine, les plus anciennes laissent la place
     const MARKS = lite ? 3000 : 9000, markM = cubes(Array.from({ length: MARKS }, () => [0, -5, 0, '#ffffff']), 1, false), cells = new Map(), owner = []; let nm = 0; markM.count = 0;
     const mark = (mat, color, key) => {
@@ -331,6 +360,7 @@ const Voxel = (() => {
       markM.setMatrixAt(i, mat); markM.setColorAt(i, col.set(color)); markM.count = Math.min(nm, MARKS);
       markM.instanceMatrix.addUpdateRange(i * 16, 16); markM.instanceColor.addUpdateRange(i * 3, 3); markM.instanceMatrix.needsUpdate = markM.instanceColor.needsUpdate = true;
     };
+    yield;
     // Coup de balai : les cubes proches s'envolent un à un
     const wipe = (x, z) => {
       const M = markM.instanceMatrix.array;
@@ -410,6 +440,7 @@ const Voxel = (() => {
     const bv = new Vox(); for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) for (let z = -3; z <= 3; z++) { const d = Math.hypot(x, y, z); if (d < 3.4) { const e = [Math.abs(x), Math.abs(y), Math.abs(z)].sort(); bv.set(x, y, z, (e[2] === 3 && e[0] + e[1] <= 1) || (e[0] === 2 && e[2] === 2) ? '#23232e' : '#ffffff'); } }
     const ball = grp(scene); ball.add(mesh(bv.fine().geo(0.033, -0.033, -0.033, -0.033, R, 0.02), V));
 
+    yield;
     // Traînée de feu de la super frappe
     const trail = [], fire = new T.InstancedMesh(box(1, 1, 1), new T.MeshBasicMaterial({ color: '#fff' }), 40); for (let i = 0; i < 40; i++) fire.setColorAt(i, col.set(i < 8 ? '#fff3a0' : i < 20 ? '#ffb020' : i < 32 ? '#ff5a1f' : '#7a2a1a')); fire.frustumCulled = false; fire.visible = false; root.add(fire);
     let hot = 1;
@@ -421,6 +452,7 @@ const Voxel = (() => {
       for (let i = 0; i < 40; i++) { const q = trail[i], s = !q ? 0 : hot === 2 ? 0.24 * (1 - i / 12) : 0.42 * (1 - i / 44); fire.setMatrixAt(i, M4.makeScale(s, s, s).setPosition(q ? q[0] : 0, q ? q[1] : 0, q ? q[2] : 0)); } fire.instanceMatrix.needsUpdate = true;
     };
 
+    yield;
     // Mottes soulevées par les sprints, les virages et les tacles
     const DN = 60, dirt = cubes(Array.from({ length: DN }, (_, i) => [0, -5, 0, [...W.turf, W.tuft[0] || '#ffffff'][i % 3]]), 0.12, false), clod = []; let dn = 0;
     const dust = (v, dt, keep) => {
@@ -430,9 +462,10 @@ const Voxel = (() => {
       if (clod.length) dirt.instanceMatrix.needsUpdate = true;
     };
 
+    yield;
     // Flou de miniature : net au centre de l'image, doux en haut et en bas
-    const rt = new T.WebGLRenderTarget(4, 4, { samples: lite ? 2 : 4, type: half ? T.HalfFloatType : T.UnsignedByteType }), qs = new T.Scene(), oc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), sz = new T.Vector2();
-    const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', small = () => new T.WebGLRenderTarget(4, 4, { type: half ? T.HalfFloatType : T.UnsignedByteType, depthBuffer: false }), b1 = small(), b2 = small();
+    const { rt, b1, b2, tiny } = lenses(lite, half), qs = new T.Scene(), oc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), sz = new T.Vector2();
+    const VS = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}';
     // Halo autour des zones très claires, calculé au quart de la taille
     const blur = (src, first) => new T.ShaderMaterial({ depthTest: false, uniforms: { t: { value: src.texture }, d: { value: new T.Vector2() } }, vertexShader: VS, fragmentShader: `uniform sampler2D t;uniform vec2 d;varying vec2 u;
       vec3 g(vec2 p){vec3 c=min(texture2D(t,p).rgb,vec3(4.));${first ? 'float l=max(c.r,max(c.g,c.b));c*=smoothstep(' + W.cut.toFixed(2) + ',' + (W.cut + 0.6).toFixed(2) + ',l);' : ''}return c;}
@@ -445,7 +478,22 @@ const Voxel = (() => {
       c=mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(.0031308,c));gl_FragColor=vec4(c,1.);}` });
     const quad = new T.Mesh(new T.PlaneGeometry(2, 2), pm); qs.add(quad);
     const pass = (r, mat, to) => { quad.material = mat; r.setRenderTarget(to); r.render(qs, oc); };
-    const post_ = (r, s, cam) => { r.getDrawingBufferSize(sz); if (rt.width !== sz.x || rt.height !== sz.y) { rt.setSize(sz.x, sz.y); const w = Math.max(1, sz.x >> 2), h = Math.max(1, sz.y >> 2); b1.setSize(w, h); b2.setSize(w, h); m1.uniforms.d.value.set(1.3 / w, 0); m2.uniforms.d.value.set(0, 1.3 / h); pm.uniforms.res.value.copy(sz); } r.setRenderTarget(rt); r.render(s, cam); if (!lite) { pass(r, m1, b1); pass(r, m2, b2); } pass(r, pm, null); };
+    const post_ = (r, s, cam) => { r.getDrawingBufferSize(sz); if (rt.width !== sz.x || rt.height !== sz.y) { rt.setSize(sz.x, sz.y); b1.setSize(Math.max(1, sz.x >> 2), Math.max(1, sz.y >> 2)); b2.setSize(b1.width, b1.height); }
+      if (pm.uniforms.res.value.x !== sz.x || pm.uniforms.res.value.y !== sz.y) { const w = b1.width, h = b1.height; m1.uniforms.d.value.set(1.3 / w, 0); m2.uniforms.d.value.set(0, 1.3 / h); pm.uniforms.res.value.copy(sz); } r.setRenderTarget(rt); r.render(s, cam); if (!lite) { pass(r, m1, b1); pass(r, m2, b2); } pass(r, pm, null); };
+    // Tout est dessiné une fois d'avance dans une image minuscule (gyrophare, éclats, joueurs en cubes) : sinon la carte graphique prépare ces effets en plein but, et l'image saccade.
+    // wait : on attend, sans bloquer, que la carte graphique ait fini de préparer ses programmes
+    function* warm(r, cam, wait) {
+      const aim = f => { r.setRenderTarget(tiny); f(); r.setRenderTarget(null); };
+      aim(() => { r.compile(scene, cam); r.compile(new T.Mesh(quad.geometry, m1), oc); r.compile(new T.Mesh(quad.geometry, m2), oc); }); r.compile(new T.Mesh(quad.geometry, pm), oc);
+      while (wait && !r.info.programs.every(p => p.isReady())) yield 'wait';
+      const was = [], all = []; scene.traverse(o => { was.push([o, o.visible, o.frustumCulled]); o.frustumCulled = false; o.visible = !(o.isMesh || o.isSprite); if (!o.visible) all.push(o); });
+      for (let i = 0; i < all.length;) {
+        const lot = []; for (let w = 0; i < all.length && w < 24000 && lot.length < 24; i++) { const o = all[i]; lot.push(o); w += o.geometry.attributes.position.count + (o.isInstancedMesh ? o.count * 6 : 0); }
+        for (const o of lot) for (let q = o; q; q = q.parent) q.visible = true;
+        aim(() => r.render(scene, cam)); for (const o of lot) o.visible = false; yield;
+      }
+      was.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; });
+    }
     // Titre du jeu en deux lignes : VOXEL aux couleurs de la clôture, posé sur FOOTBALL en blanc, chaque lettre sur une plaque sombre qui la détoure
     const title = () => {
       const G = {
@@ -470,7 +518,7 @@ const Voxel = (() => {
       const N = 110, im = new T.InstancedMesh(box(0.09, 0.09, 0.03), new T.MeshLambertMaterial({ color: '#fff' }), N), q = Array.from({ length: N }, (_, i) => { im.setColorAt(i, col.set(['#ff6257', '#ffd046', '#3fb0ff', '#ffffff', '#58c25a'][i % 5])); return [(R() - 0.5) * 10, R() * 6, (R() - 0.5) * 4, 0.7 + R() * 0.8, R() * 6]; });
       im.frustumCulled = false; to.add(im); return t => { q.forEach((c, i) => im.setMatrixAt(i, M4.compose(p3.set(c[0] + Math.sin(t + c[4]) * 0.3, 6 - (c[1] + t * c[3]) % 6, c[2]), q4.setFromEuler(e3.set(t * 3 + c[4], t * 2, c[4])), s3.set(1, 1, 1)))); im.instanceMatrix.needsUpdate = true; };
     };
-    let last = 0; return { follow, ball, crowd, player, crew, sweeper, referee, judge, helper, assist, jail, title, trophy, confetti, pose, smash, fence, gate, lamp, flame, dust, post: post_, dispose() { rt.dispose(); b1.dispose(); b2.dispose(); m1.dispose(); m2.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; sway.forEach((f, i) => { f.rotation.z = Math.sin(t * 2.1 + i * 1.7) * 0.22; f.rotation.y = Math.sin(t * 1.3 + i) * 0.35; }); for (const [im, l] of blink) { l.forEach((q, i) => { const on = Math.sin(t * 1.7 + i * 2.4) > 0.55 ? 1 : 0; im.setMatrixAt(i, M4.makeScale(0.11 * on, 0.11 * on, 0.11 * on).setPosition(q[0], q[1] + 0.75, q[2] + 0.3)); }); im.instanceMatrix.needsUpdate = true; } wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
+    let last = 0; return { follow, ball, crowd, player, crew, sweeper, referee, judge, helper, assist, jail, title, trophy, confetti, pose, smash, fence, gate, lamp, flame, dust, warm, post: post_, dispose() { m1.dispose(); m2.dispose(); pm.dispose(); crowd.dispose(); }, tick: t => { debris(Math.min(0.05, t - last)); last = t; sway.forEach((f, i) => { f.rotation.z = Math.sin(t * 2.1 + i * 1.7) * 0.22; f.rotation.y = Math.sin(t * 1.3 + i) * 0.35; }); for (const [im, l] of blink) { l.forEach((q, i) => { const on = Math.sin(t * 1.7 + i * 2.4) > 0.55 ? 1 : 0; im.setMatrixAt(i, M4.makeScale(0.11 * on, 0.11 * on, 0.11 * on).setPosition(q[0], q[1] + 0.75, q[2] + 0.3)); }); im.instanceMatrix.needsUpdate = true; } wave.position.z = Math.sin(t * 0.8) * 1.2; if (wave.userData.earth) wave.userData.earth.rotation.y = t * 0.08; } };
   }
   return { build };
 })();

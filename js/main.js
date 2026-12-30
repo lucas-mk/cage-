@@ -32,34 +32,54 @@
   // L'adversaire choisi au réglage, sinon un tirage au sort
   const pickRival = () => opt.rival >= 0 && opt.rival !== opt.team ? opt.rival : Teams.rival(opt.team);
   // o : humains (équipe de chacun), noms, couleurs, « mine », les joueurs de cet écran, et « hands », ceux tenus par cet ordinateur (les autres jouent au téléphone)
-  function newMatch(o) {
-    clearTimeout(redress); mode = o.mode; place = clamp(o.place | 0, 0, Sim.NIGHT); emos = {}; kit = Teams.dress(o.kits); names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
-    m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, law: !!o.law, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined, entry: o.mode !== 'demo' && o.drill === undefined }); m.all = m.ctrl.slice(); for (const g of Net.guests) g.hit = 0;
-    drill = o.drill === undefined ? null : Drills.create(m, o.drill); body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match';
+  // set : décor et joueurs déjà préparés, sinon ils le sont ici d'un seul coup
+  function newMatch(o, set) {
+    drop(); if (!set) { set = {}; const g = prepare(o, set); while (!g.next().done); }
+    mode = o.mode; place = set.place; emos = {}; kit = set.kit; names = o.names || []; mine = o.mine || []; hands = o.hands || mine; devs = o.devs || []; wait = hands.map(() => null); body.classList.toggle('watch', !hands.length);
+    m = set.m; for (const g of Net.guests) g.hit = 0;
+    drill = set.drill; body.classList.toggle('train', !!drill); coachKey = ''; $('quit').textContent = drill ? 'Quitter l’entraînement' : 'Quitter le match'; looks = set.looks;
+    $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; walkIn = false; body.classList.remove('entry'); says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress(set); if (mode !== 'demo' && !drill) Chants.load(kit.map(k => k.n));
+  }
+  // Prépare un match sans toucher à celui qui est à l'écran : règles, décor, joueurs. Chaque « yield » permet de laisser passer une image
+  function* prepare(o, set, wait) {
+    const place = set.place = clamp(o.place | 0, 0, Sim.NIGHT), kit = set.kit = Teams.dress(o.kits), looks = set.looks = {};
+    const m = set.m = Sim.create({ n: o.n, minutes: o.minutes, level: o.level, humans: o.humans, place, mini: !!o.mini, law: !!o.law, solo: !!o.solo, own: !!o.own, drill: o.drill !== undefined, entry: o.mode !== 'demo' && o.drill === undefined }); m.all = m.ctrl.slice();
+    set.drill = o.drill === undefined ? null : Drills.create(m, o.drill);
     // Le personnage de chaque humain prend la place d'un joueur ; seul dans son équipe, tous fêtent les buts à sa façon
-    looks = {}; (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; l = Kit.cleanLook(l); if (c.fixed || o.drill !== undefined) { looks[c.star] = l; m.players[c.star].num = l.nb; m.players[c.star].own = true; } for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
+    (o.looks || []).forEach((l, i) => { const c = m.ctrl[i]; if (!l || !c) return; l = Kit.cleanLook(l); if (c.fixed || o.drill !== undefined) { looks[c.star] = l; m.players[c.star].num = l.nb; m.players[c.star].own = true; } for (const p of m.players) if (p.id === c.star || (!c.fixed && p.team === c.t && !p.gk)) m.celes[p.id] = l.ce + 1; });
     // Sélections : les joueurs de 1998, sauf à la place d'un personnage. Celui qui dirige toute l'équipe les garde tous, sauf à l'entraînement
     kit.forEach((k, t) => { const l = Teams.lineup(k, m.n, m.mini); m.players.filter(p => p.team === t).forEach((p, i) => { if (p.own) return; p.nick = l[i].nick; p.num = l[i].num; looks[p.id] = l[i].look; }); });
-    $('emos').textContent = ''; padKey = gaugeKey = ''; body.classList.remove('ready'); ring = []; replay = null; body.classList.remove('replay'); acc = 0; walkIn = false; body.classList.remove('entry'); says = {}; $('skip').style.display = 'none'; $('banner').classList.remove('on'); prev = cur = Sim.view(m); hud(); dress(); if (mode !== 'demo' && !drill) Chants.load(kit.map(k => k.n));
+    yield; const scene = set.scene = new THREE.Scene(), st = set.st = yield* Voxel.build(scene, m, { lite, half, place, calm, kit });
+    set.actors = []; for (const p of m.players) { yield; set.actors.push(st.player(p.team, kit[p.team], p.gk ? 0 : p.slot + 1, p.gk, p.num, looks[p.id])); }
+    set.sweepers = []; for (let i = 0; i < m.crew.length; i++) { yield; set.sweepers.push(st.crew(i)); }
+    yield; set.ref = m.ref && st.referee(); yield; set.cop = m.cop && st.helper(); yield;
+    set.logo = null; if (o.mode === 'demo') { const l = set.logo = st.title(); scene.add(l.g); l.g.position.set(0, 0, m.W / 2 + 2.2); yield; hero(l, st); yield; }
+    yield* st.warm(renderer, cam, wait);
   }
   const fmtOf = v => Sim.SIZES[v] && v > 2 ? +v : 5; // format reçu d'ailleurs : 3, 4, 5 ou 11 joueurs
-  const demo = () => { dirty = true; newMatch({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()], place: opt.place, mini: opt.mini, looks: [] }); };
-  // Le décor du menu est refait un instant après le dernier réglage, pour que les lignes défilent sans attendre
-  let redress = 0; const soon = () => { clearTimeout(redress); redress = setTimeout(() => { if (mode === 'demo') demo(); }, 220); };
+  const demoOf = () => ({ mode: 'demo', n: opt.n, minutes: 60, level: 1, humans: [], kits: [opt.team, pickRival()], place: opt.place, mini: opt.mini, looks: [] });
+  const demo = () => { dirty = true; newMatch(demoOf()); };
+  // Au réglage du match, le nouveau décor se prépare par petits bouts entre deux images, derrière l'ancien qui continue de vivre, puis le remplace d'un coup. Un autre réglage entre-temps recommence tout
+  let redress = 0, prep = null; const soon = () => { drop(); redress = setTimeout(() => { if (mode !== 'demo') return; const o = demoOf(), set = {}; prep = { o, set, run: prepare(o, set, true) }; }, 120); };
+  function drop() { clearTimeout(redress); if (prep) scrap(prep.set); prep = null; }
+  function advance(dt) { // environ un tiers du temps d'une image
+    if (!prep) return; const end = performance.now() + clamp(dt * 300, 4, 40); let q; do q = prep.run.next(); while (!q.done && q.value !== 'wait' && performance.now() < end);
+    if (q.done) { const { o, set } = prep; prep = null; dirty = true; newMatch(o, set); }
+  }
   const paint = () => st.post(renderer, scene, cam);
-  function dress() {
+  function scrap({ scene, st }) {
     if (st) st.dispose();
     if (scene) scene.traverse(o => { if (o.geometry) o.geometry.dispose(); for (const k of [].concat(o.material || [])) { if (k.map) k.map.dispose(); k.dispose(); } if (o.shadow && o.shadow.map) o.shadow.map.dispose(); if (o.isInstancedMesh) o.dispose(); });
-    scene = new THREE.Scene(); st = Voxel.build(scene, m, { lite, half, place, calm, kit });
-    actors = m.players.map(p => st.player(p.team, kit[p.team], p.gk ? 0 : p.slot + 1, p.gk, p.num, looks[p.id]));
-    sweepers = m.crew.map((w, i) => st.crew(i)); ref = m.ref && st.referee(); cop = m.cop && st.helper(); jailKey = '-';
+  }
+  function dress(set) {
+    scrap({ scene, st }); // après la préparation du nouveau : la carte graphique garde ainsi les programmes communs aux deux
+    ({ scene, st, actors, sweepers, ref, cop, logo } = set); jailKey = '-'; if (logo && logo.look !== JSON.stringify(opt.look)) hero();
     const T = THREE, flat = (g, c, y) => { const r = new T.Mesh(g, new T.MeshBasicMaterial({ color: c })); r.rotation.x = -Math.PI / 2; r.position.y = y; return r; };
     marks = m.ctrl.map((c, i) => {
       const me = mine.indexOf(i), g = new T.Group(), w = me >= 0;
       g.add(flat(new T.RingGeometry(w ? 0.5 : 0.56, w ? 0.76 : 0.7, 4, 1, Math.PI / 4), '#16264a', 0.055), flat(new T.RingGeometry(w ? 0.55 : 0.6, w ? 0.71 : 0.66, 4, 1, Math.PI / 4), w ? HUES[me % HUES.length] : kit[c.t].c, 0.065));
       g.visible = false; scene.add(g); return g;
     });
-    logo = null; if (mode === 'demo') { logo = st.title(); scene.add(logo.g); logo.g.position.set(0, 0, m.W / 2 + 2.2); hero(); }
     // Sous le partenaire qui recevra la passe
     aimRing = new T.Group(); aimRing.add(flat(new T.RingGeometry(0.42, 0.62, 4, 1), '#16264a', 0.05), flat(new T.RingGeometry(0.46, 0.58, 4, 1), '#ffffff', 0.06)); aimRing.visible = false; scene.add(aimRing);
     // Entraînement : la ligne à ne pas dépasser et le cercle à rejoindre
@@ -70,17 +90,14 @@
     $('tags').textContent = '';
     callers = [0, 1].map(() => { const e = document.createElement('div'); e.className = 'tag other'; e.innerHTML = '<span></span>'; e.style.display = 'none'; $('tags').append(e); return e; });
     tags = m.ctrl.map((c, i) => { const e = document.createElement('div'); e.className = 'tag' + (mine.includes(i) ? '' : ' other'); e.innerHTML = '<span></span><div class="pow"><i></i></div><div class="sta"><i></i></div>'; e.style.display = 'none'; $('tags').append(e); return e; });
-    // Tout est dessiné une fois d'avance (gyrophare, éclats, joueurs en cubes) : sinon la carte graphique prépare ces effets en plein but, et l'image saccade
-    const was = []; scene.traverse(o => { was.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
-    paint(); was.forEach(([o, v, f]) => { o.visible = v; o.frustumCulled = f; });
   }
 
   /* ---------- accueil : le titre en cubes, avec le personnage du joueur dessus ---------- */
   let logo = null, up = 0, cheer = 0, homeSel = 'play', column = 0;
   const home = () => screen === 'menu' || (screen === 'help' && back === 'menu');
-  function hero() {
-    if (!logo) return; if (logo.top) { free(logo.top); logo.g.remove(logo.top); }
-    logo.top = new THREE.Group(); logo.g.add(logo.top); logo.hero = st.player(0, TEAMS[opt.team], 0, false, opt.look.nb, opt.look, logo.top);
+  function hero(l = logo, s = st) {
+    if (!l) return; if (l.top) { free(l.top); l.g.remove(l.top); }
+    l.top = new THREE.Group(); l.g.add(l.top); l.look = JSON.stringify(opt.look); l.hero = s.player(0, TEAMS[opt.team], 0, false, opt.look.nb, opt.look, l.top);
   }
   // Les lettres sortent du sol une à une à l'accueil, et y retournent quand on le quitte
   function drawLogo(dt) {
@@ -1338,6 +1355,7 @@
     return inp;
   }
   function tick(dt, blind) {
+    advance(dt);
     if (heldKey && mode !== 'host') { heldKey = ''; veil(); }
     if (screen === 'lobby' && sharing() && devices()) lobby();
     for (const [k, who] of Input.nav()) { body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
