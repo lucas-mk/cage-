@@ -385,3 +385,9 @@ body.entry #jail,body.train #jail{display:none}
 @media(max-width:759px){.cols{grid-template-columns:1fr}#lobby{padding:16px 14px}#lobby .go .play{flex:1 0 100%}#lobby .go button{flex:1}#lobbyWait{flex:1 0 100%}#roster td.pick{width:170px}#roster .pick .step output{font-size:15px;gap:6px}#roster td{font-size:15px}#roster small{display:none}}
 @media(max-height:760px){#lobby{--line-h:38px;gap:10px;padding-block:16px}#lobby .go{bottom:-16px;padding:8px 0 16px;margin-bottom:-16px}#lobby .go button{min-height:46px}}
 @media(max-height:480px){#lobby{--line-h:32px;gap:8px;padding-block:12px}#lobby h1,#lobbyCode{font-size:28px}#lobby .codeline button{min-height:36px;padding-block:4px 8px}#lobby .step{font-size:14px}#lobbyHint{font-size:13px}.cols h2{font-size:18px}#lobby .go{bottom:-12px;padding:6px 0 12px;margin-bottom:-12px}#lobby .go button{min-height:40px}}
+/* Introduction : la vidéo remplit l'écran ; sur un téléphone tenu droit, elle se couche, comme le jeu */
+#intro{position:fixed;inset:0;z-index:50;background:#101f42;color:#fff;overflow:hidden;cursor:pointer;touch-action:none}#intro[hidden]{display:none}
+#intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#introMsg{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));font-weight:700;font-size:15px;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;transition:opacity .5s}#introMsg.off{opacity:0}
+@media(max-aspect-ratio:4/3){#intro video{object-fit:contain}}
+@media(orientation:portrait){body.lying #intro video{inset:auto;left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;object-fit:cover;transform:translate(-50%,-50%) rotate(90deg)}body.lying #introMsg{right:auto;bottom:auto;left:calc(14px + env(safe-area-inset-left));top:calc(100% - 18px - env(safe-area-inset-bottom));transform-origin:0 0;transform:rotate(90deg) translate(-100%,-100%);white-space:nowrap}}

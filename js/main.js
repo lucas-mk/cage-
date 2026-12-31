@@ -261,6 +261,8 @@
   $('music').onclick = () => { opt.music = !opt.music; save(); aids(); };
   $('chants').onclick = () => { opt.chants = !opt.chants; save(); aids(); };
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { back = screen; show(b.dataset.open); });
+  // L'introduction (js/intro.js), absente de cage.html
+  let warm = 0; const film = window.Intro; if (film) { film.done = () => show(screen); $('introAgain').onclick = () => film.replay(opt.mute); $('introAgain').hidden = window !== window.top; }
   $('closeHelp').onclick = () => show(back); $('closePerso').onclick = () => leavePerso();
   const leavePerso = () => { hero(); cheer = 2.4; show(back); };
 
@@ -986,8 +988,9 @@
     if (k === 'ok' && gate && Net.role !== 'guest' && a.classList.contains('okgo') && list.includes(a)) { Audio2.start(); return setOk(who); } // chacun répond pour soi
     if (k === 'ok') { Audio2.start(); if (list.includes(a)) a.click(); return; }
     if (screen === 'help' && !sure) { // haut et bas font défiler ; tout en bas, on arrive sur « Fermer »
-      const box = root.querySelector('.scroll'), end = box.scrollTop + box.clientHeight >= box.scrollHeight - 2, on = a.id === 'closeHelp';
-      if (k === 'left' || k === 'right') { Audio2.play({ k: 'move' }); openTab('help', tabs.help.at + (k === 'left' ? -1 : 1)); }
+      const box = root.querySelector('.scroll'), end = box.scrollTop + box.clientHeight >= box.scrollHeight - 2, on = a.id === 'closeHelp' || a.id === 'introAgain';
+      if (on && (k === 'left' || k === 'right')) { const b = $(a.id === 'closeHelp' ? 'introAgain' : 'closeHelp'); if (b && b.offsetParent) { b.focus(); Audio2.play({ k: 'move' }); } }
+      else if (k === 'left' || k === 'right') { Audio2.play({ k: 'move' }); openTab('help', tabs.help.at + (k === 'left' ? -1 : 1)); }
       else if (k === 'down' && end) $('closeHelp').focus(); else if (k === 'up' && on) $('h-' + tabs.help.at).focus(); else box.scrollBy(0, k === 'down' ? 90 : -90); return;
     }
     if (!list.includes(a)) { if (list[0]) list[0].focus(); return; }
@@ -1363,9 +1366,9 @@
     advance(dt);
     if (heldKey && mode !== 'host') { heldKey = ''; veil(); }
     if (screen === 'lobby' && sharing() && devices()) lobby();
-    for (const [k, who] of Input.nav()) { Audio2.start(); body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
+    for (const [k, who] of Input.nav()) { Audio2.start(); if (film && film.open) { film.key(k); continue; } body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
     if (Net.role !== 'guest') tellGate(); if (Net.role === 'host') { tellPads(); sendWill(); }
-    Musique.tick(browsing());
+    Musique.tick(browsing() && !(film && film.open)); if (film && film.open && warm++ > 2) return; // trois images pour préparer le menu, puis rien à dessiner derrière la vidéo
     if (screen === 'menu') { const n = Input.pads().length, d = !n && Touch.on ? 'Au doigt : stick à gauche, boutons à droite.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
     hints(); if (screen === 'help') drawCmds();
     if (screen === 'perso') { time += dt; if (dirty || !stage || stage.cup) { dirty = false; makeStage([{ team: 0, kit: TEAMS[opt.team], i: 0, gk: false, num: opt.look.nb, look: opt.look }]); } stage.a[0].ce = opt.look.ce + 1; drawStage(dt); return; }
@@ -1415,7 +1418,7 @@
 
   const hash = location.hash.slice(1).toUpperCase();
   Promise.race([Promise.all(['40px "Lilita One"', '800 14px Figtree'].map(f => document.fonts.load(f, '10').catch(() => {}))), new Promise(r => setTimeout(r, 2500))]).then(() => {
-    demo(); show('menu'); if (/^[A-Z]{5}$/.test(hash)) invited(hash);
+    demo(); show('menu'); if (film) film.mute(opt.mute); if (/^[A-Z]{5}$/.test(hash)) invited(hash);
     if (!window.CAGE_MANUAL) requestAnimationFrame(t => { lt = t; frame(t); });
   });
   window.Cage = { tick, get m() { return m; }, get cur() { return cur; }, get replay() { return replay; }, get drill() { return drill; }, get screen() { return screen; }, get mode() { return mode; }, get lag() { return lag; }, get delay() { return delay; }, opt, renderer };

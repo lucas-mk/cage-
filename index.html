@@ -7,9 +7,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=0a70e49d">
+<link rel="stylesheet" href="style.css?v=e67345e3">
 </head>
 <body data-screen="menu">
+<!--intro--><div id="intro" role="dialog" aria-modal="true" aria-label="Vidéo d’introduction" hidden>
+  <video data-src="intro/intro.mp4?v=024f702a" preload="none" playsinline disablepictureinpicture></video>
+  <p id="introMsg" role="status"></p>
+</div>
+<script src="js/intro.js?v=73dca0ac"></script><!--/intro-->
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
 
 <div id="hud" aria-live="off">
@@ -136,8 +141,8 @@
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <div id="legal"><p id="version">Version du 30 décembre à 17:07</p><p id="credits"><a href="https://github.com/lucas-mk/cage-/blob/main/outils/chants/LISEZMOI.md" target="_blank" rel="noopener" tabindex="-1">Crédits des sons de tribune</a></p></div>
-  <button class="play" id="closeHelp">Fermer</button>
+  <div id="legal"><p id="version">Version du 31 décembre à 15:48</p><p id="credits"><a href="https://github.com/lucas-mk/cage-/blob/main/outils/chants/LISEZMOI.md" target="_blank" rel="noopener" tabindex="-1">Crédits des sons de tribune</a></p></div>
+  <div class="go"><button class="play" id="closeHelp">Fermer</button><!--intro--><button id="introAgain">Revoir l’introduction</button><!--/intro--></div>
 </section>
 
 <section id="online" class="panel mid">
@@ -244,6 +249,6 @@
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
 <script src="js/net.js?v=18d461c2"></script>
-<script src="js/main.js?v=5a8b0081"></script>
+<script src="js/main.js?v=0b646dff"></script>
 </body>
 </html>
