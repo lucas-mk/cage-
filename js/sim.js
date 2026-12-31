@@ -30,14 +30,14 @@ const Sim = (() => {
   };
   SHAPES[11] = [{ d: -26, w: 0 }, ...SHAPES[10]]; // petites cages : un défenseur de plus à la place du gardien
   const wideOf = (m, t, q) => m.f > 5 ? q.w * dirOf(t) : q.w;
-  // Niveau de l'ordinateur. read = temps pour lire une passe adverse, room = distance laissée au porteur, greed = envie de tirer, mean = tacles sans ballon par minute, duo = envie de combiner (une-deux, troisième joueur)
+  // Niveau de l'ordinateur. read = temps pour lire une passe adverse, room = distance laissée au porteur, greed = envie de tirer, mean = tacles sans ballon par minute, iq = justesse des choix (passe, démarquage, couverture), duo = envie de combiner (une-deux, troisième joueur)
   const LEVELS = [
-    { speed: 0.78, read: 0.6, steal: 0.1, tackle: 0.12, err: 2.6, gk: 0.6, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4, sup: 0.12, mean: 0.8, duo: 0.2 },
-    { speed: 0.86, read: 0.42, steal: 0.3, tackle: 0.3, err: 1.9, gk: 0.74, think: 0.42, react: 0.2, skill: 0.15, room: 1.5, greed: 0.65, sup: 0.3, mean: 1.8, duo: 0.45 },
-    { speed: 0.94, read: 0.25, steal: 0.8, tackle: 0.6, err: 1.4, gk: 0.88, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85, sup: 0.6, mean: 3, duo: 0.75 }
+    { speed: 0.78, read: 0.6, steal: 0.1, tackle: 0.12, err: 2.6, gk: 0.6, think: 0.62, react: 0.27, skill: 0.03, room: 2.3, greed: 0.4, sup: 0.12, mean: 0.8, duo: 0.2, iq: 0.35 },
+    { speed: 0.86, read: 0.42, steal: 0.3, tackle: 0.3, err: 1.9, gk: 0.74, think: 0.42, react: 0.2, skill: 0.15, room: 1.9, greed: 0.7, sup: 0.3, mean: 1.8, duo: 0.45, iq: 0.6 },
+    { speed: 0.94, read: 0.25, steal: 0.8, tackle: 0.6, err: 1.4, gk: 0.88, think: 0.3, react: 0.16, skill: 0.35, room: 0.9, greed: 0.85, sup: 0.6, mean: 3, duo: 0.75, iq: 1 }
   ];
   // Coéquipiers et gardien du joueur humain, identiques à tous les niveaux
-  const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0, duo: 1, mate: true };
+  const MATE = { speed: 1, read: 0.2, steal: 1.9, tackle: 0.9, err: 1, gk: 0.95, think: 0.3, react: 0.14, skill: 0.1, room: 0.8, greed: 1, sup: 0, duo: 1, iq: 1, mate: true };
   const SQUAD = { ...MATE, speed: 0.93, steal: 0.7, tackle: 0.4, read: 0.35, gk: 0.86, room: 1.3 }; // à onze, dix partenaires aussi forts étoufferaient l'adversaire
   // Secondes pour atteindre le trait blanc : très court, le bon dosage se joue à quelques centièmes. Au-delà, zone rouge de 90 % : geste surdosé
   const RED = 0.9, CHARGE = { shoot: 0.15, lob: 0.16, thru: 0.15, pass: 0.2 };
@@ -122,7 +122,7 @@ const Sim = (() => {
         const f = SHAPES[m.solo ? m.size[p.team] : m.f][p.slot];
         p.x = -s * clamp(7 - f.d * (m.f > 5 ? 1.05 : 0.5), 4, m.L / 2 - 5); p.z = wideOf(m, p.team, f) * m.W;
       }
-      Object.assign(p, { vx: 0, vz: 0, wx: 0, wz: 0, y: 0, h: s > 0 ? 0 : Math.PI, act: null, noBall: 0, run: 0, safe: 0, post: null, giver: null });
+      Object.assign(p, { vx: 0, vz: 0, wx: 0, wz: 0, y: 0, h: s > 0 ? 0 : Math.PI, act: null, noBall: 0, run: 0, safe: 0, post: null, giver: null, at: null });
     }
     m.wing = null; m.chain = [[], []]; const f = field(m, team); if (!f.length) f.push(...field(m, 1 - team)); if (!f.length) return; // plus personne : le match va s'arrêter
     const taker = f[f.length - 1], sup = f[f.length - 2], s = dirOf(taker.team);
@@ -636,7 +636,7 @@ const Sim = (() => {
     const d = hyp(gx - b.x, b.z), g2 = m.gw / 2 - 0.35, gk = keeper(m, 1 - p.team), low = m.gh / GH;
     let tz;
     if (!gk) tz = 0;
-    else tz = (gk.z - b.z * 0.1 > 0 ? -1 : 1) * g2 * rnd(0.55, 1);
+    else tz = (p.eye || (gk.z - b.z * 0.1 > 0 ? -1 : 1)) * g2 * rnd(0.55, 1); p.eye = 0; // eye : le côté que le tireur a vu libre
     const press = near(field(m, 1 - p.team), p.x, p.z).d < 1.4 ? 1.35 : 1;
     let err = (0.16 + d * 0.021) * lv.err * (gk || lv.mate ? 1 : 1.8) * press * (first ? 1.3 : 1) * (p.spr ? 1.15 : 1);
     let speed = 21 + pow * 13, ty = 0.25 + clamp(pow / 0.85, 0, 1) * 1.55 * (gk ? 1 : 0.4);
@@ -1103,40 +1103,63 @@ const Sim = (() => {
     p.wx = dx / d * v; p.wz = dz / d * v;
   }
 
+  /* Lecture du jeu, commune aux passes, aux appels et au démarquage */
+  // Chance qu'une passe au sol de (x0, z0) arrive en (x, z) : chaque adversaire peut-il couper la trajectoire avant le passage du ballon ?
+  function odds(x0, z0, x, z, opp) {
+    const dx = x - x0, dz = z - z0, d = hyp(dx, dz) || 1, v = groundSpeed(d) * 0.88; let gap = 9;
+    for (const o of opp) {
+      if (gone(o)) continue;
+      const ox = o.x + o.vx * 0.15 - x0, oz = o.z + o.vz * 0.15 - z0, on = (ox * dx + oz * dz) / d; if (on < 0) continue;
+      const off = Math.abs(ox * dz - oz * dx) / d;
+      for (const k of [on, on + off * 0.6]) { const a = Math.min(k, d); gap = Math.min(gap, (hyp(ox - dx / d * a, oz - dz / d * a) - 0.75) / 7.5 + 0.1 - a / v); }
+    }
+    return clamp(0.55 + gap * 2.2, 0.03, 0.97) * (1 - Math.max(0, d - 18) * 0.015);
+  }
+  // Chance de marquer d'ici, puis valeur d'une position : avancer compte un peu, une vraie occasion beaucoup
+  const chance = (m, s, x, z) => { const ax = Math.max(0.5, m.L / 2 - x * s), az = Math.abs(z); return Math.exp(-hyp(ax, az) / (m.mini ? 5 : m.f > 5 ? 13 : 10)) * clamp(1.5 - az / ax * 0.7, 0.15, 1); };
+  const worth = (m, s, x, z, opp) => 0.23 * (x * s / m.L + 0.5) + 0.75 * chance(m, s, x, z) * (0.55 + 0.15 * Math.min(3, near(opp, x, z).d));
+
   // Ce partenaire attend-il le ballon ? Surtout celui qui vient de le donner et part pour le une-deux, humain compris
   const asks = (m, p, q) => !m.fair ? 0 : q === p.giver && (q.run > 0 || q.vx * dirOf(q.team) > 4) ? 1.1 : q.run > 0 ? 0.5 : 0;
   function carrier(m, p, dt) {
     const b = m.ball, s = dirOf(p.team), gx = s * m.L / 2, lv = m.lv[p.team], greed = lv.greed * (m.mini && !lv.mate ? 0.45 : 1), opp = m.players.filter(q => q.team !== p.team && !q.jail);
     const nd = near(opp.filter(q => !q.gk), p.x, p.z), dg = hyp(gx - p.x, p.z);
     if (reg(m, p.x, p.z) >= 0) { go(m, p, clamp(p.x, -m.L / 2 + 6, m.L / 2 - 6), p.z * 0.4, true); return; } // derrière la clôture : on revient par la brèche
-    p.think -= dt;
+    p.think -= dt * (nd.d < 2.2 ? 1 + lv.iq * 0.7 : 1); // pressé, il se décide plus vite
     if (p.think <= 0 && !p.act) {
       p.think = lv.think * rnd(0.7, 1.4);
-      let best = null, bs = -9;
+      // Chaque passe vaut la position qu'elle offre, si elle arrive, moins ce que coûte une perte de balle ici
+      const outf = opp.filter(q => !q.gk && !gone(q)), blur = 0.02 + (1 - lv.iq) * 0.1, loss = 0.05 + 0.14 * (0.5 - p.x * s / m.L), limit = m.f > 5 ? 26 : 30;
+      let best = null, bs = -9, top = -9, bo = 0, deep = false;
       for (const q of mates(m, p)) {
-        const d = hyp(q.x - p.x, q.z - p.z); if (d < 3.5 || d > 30 || gone(q)) continue;
-        let lane = 3; for (const o of opp) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, q.x, q.z));
-        const open = near(opp, q.x, q.z).d, qg = hyp(gx - q.x, q.z);
-        const sc = (dg - qg) * 0.13 + Math.min(open, 5) * 0.24 + Math.min(lane, 2) * 0.85 - (lane < 0.8 ? 1.6 : 0) - (q.gk ? 1.6 : 0) + rnd(0.3) + asks(m, p, q) * lv.duo - (m.f > 5 ? Math.max(0, d - 16) * 0.09 : 0);
-        if (sc > bs) { bs = sc; best = q; }
+        const d = hyp(q.x - p.x, q.z - p.z); if (d < 3 || d > limit || gone(q)) continue;
+        const T = d / (groundSpeed(d) * 0.85), ax = q.x + q.vx * T * 0.75, az = q.z + q.vz * T * 0.75, ask = asks(m, p, q) * lv.duo * 0.05, err = gauss() * blur;
+        const rate = (x, z, dp) => {
+          let o = odds(p.x, p.z, x, z, outf); if (dp) o *= clamp(0.75 + (near(outf, x, z).d - hyp(x - q.x, z - q.z)) * 0.12, 0.05, 1); // en profondeur, il faut arriver le premier
+          const v = o * worth(m, s, x, z, outf) * (q.gk ? 0.6 : 1) - (1 - o) * loss + ask; if (v + err > top) { top = v + err; bs = v; best = q; bo = o; deep = dp; }
+        };
+        rate(ax, az, false); if (!q.gk && q.x * s < m.L / 2 - 9 && (q.vx * s > 1 || q.run > 0)) rate(q.x + s * 6.8, q.z * 0.9, true);
       }
       if (p.gk) {
-        if (b.hold > 0.9 || !b.hold) { if (best && bs > 1) passTo(m, p, best, 'pass', 0.2); else if (b.hold > 2.2 && best) passTo(m, p, best, 'lob', 0.4); }
+        if (b.hold > 0.7 || !b.hold) { if (best && !deep && bo > (b.hold > 1.8 ? 0.6 : 0.8)) passTo(m, p, best, 'pass', 0.2); else if (b.hold > 2.4) { const far = mates(m, p).filter(q => !gone(q)).sort((u, v) => near(outf, v.x, v.z).d + v.x * s * 0.08 - near(outf, u.x, u.z).d - u.x * s * 0.08)[0]; if (far) passTo(m, p, far, 'lob', 0.4); } }
         return;
       }
-      let lane = 3; for (const o of opp) if (!o.gk && (o.x - p.x) * s > 0) lane = Math.min(lane, segDist(o.x, o.z, p.x, p.z, gx, clamp(p.z, -1.5, 1.5)));
-      const range = Math.min(m.L, 86) * (m.mini ? 0.22 : 0.285), ang = Math.abs(p.z) / Math.max(1, Math.abs(gx - p.x));
-      let ps = dg < range ? (1 - dg / range) * 1.1 * (lane > 0.75 ? 1 : 0.35) * (ang > 1.6 ? 0.25 : 1) : 0;
-      if (dg < 6 && ang < 1.6) ps = Math.max(ps, 0.6);
+      // Le côté du but le plus ouvert, défenseurs compris ; le gardien rend l'autre côté plus tentant
+      const K = keeper(m, 1 - p.team), view = z => { let l = 3; for (const o of outf) if ((o.x - p.x) * s > 0) l = Math.min(l, segDist(o.x + o.vx * 0.1, o.z + o.vz * 0.1, p.x, p.z, gx, z)); return l; };
+      const post = m.gw / 2 - 0.5, [l1, l2] = [view(-post), view(post)], pull = K ? clamp(K.z - p.z * 0.1, -1, 1) * 0.5 : 0, eye = Math.min(l1, 1.2) + pull > Math.min(l2, 1.2) - pull ? -1 : 1, lane = eye < 0 ? l1 : l2;
+      const range = Math.min(m.L, 86) * (m.mini ? 0.22 : 0.285), ang = Math.abs(p.z) / Math.max(1, Math.abs(gx - p.x)), mine = 0.75 * chance(m, s, p.x, p.z) * (lane > 0.75 ? 1 : 0.4);
+      let ps = dg < range ? (1 - dg / range) * 1.1 * (lane > 0.75 ? 1 : 0.35 - 0.27 * lv.iq) * (ang > 1.6 ? 0.25 : 1) : 0;
+      if (dg < 6 && ang < 1.6) ps = Math.max(ps, lane > 0.75 ? 0.6 + 0.3 * lv.iq : 0.6 - 0.35 * lv.iq);
+      ps *= 1 - lv.iq * (1 - clamp(mine / 0.2, 0.35, 1)); // pas de tir au hasard
+      if (best && bs > mine + 0.1) ps *= 1 - 0.6 * lv.iq; // un partenaire est mieux placé : il le sert au lieu de tenter sa chance
       if (Math.random() < ps * greed) {
-        const fin = dg < 14 && Math.random() < 0.3;
+        const fin = dg < 14 && Math.random() < 0.3; if (Math.random() < lv.iq) p.eye = eye;
         return shoot(m, p, clamp(0.35 + dg * 0.025 + rnd(-0.1, 0.2), 0, 0.9), null, fin ? 'fin' : null);
       }
-      if (best && !best.gk && Math.abs(p.z) > m.W * 0.27 && (gx - p.x) * s < (m.fair ? 10 : 8) && (gx - best.x) * s < 10 && Math.random() < 0.5) return passTo(m, p, best, 'lob', 0.4);
-      if (best && bs > 2.55 - (nd.d < 2.4 ? 0.95 : 0)) {
-        const spaceAhead = near(opp, best.x + s * 6, best.z).d;
-        return passTo(m, p, best, spaceAhead > 3.5 && !best.gk && (gx - best.x) * s > 9 && Math.random() < (m.fair && best.run > 0 ? 0.75 : m.f > 5 ? 0.55 : 0.4) ? 'thru' : 'pass', 0.7);
-      }
+      if (best && !best.gk && Math.abs(p.z) > m.W * 0.27 && (gx - p.x) * s < (m.fair ? 10 : 8) && (gx - best.x) * s < 10 && bo < 0.75 && Math.random() < 0.5) return passTo(m, p, best, 'lob', 0.4);
+      // Garder le ballon : la position 3 m plus loin, et le risque de se faire prendre
+      const keep = nd.d > 3.5 ? 0.97 : nd.d > 2 ? 0.89 : 0.72, ahead = worth(m, s, Math.min(p.x * s + 3, m.L / 2 - 2) * s, p.z * 0.92, outf);
+      if (best && bs > keep * ahead - (1 - keep) * loss + 0.004) return passTo(m, p, best, deep ? 'thru' : 'pass', 0.7);
       // Conduite de balle : meilleure direction parmi 14
       let ba = 0, bv = -9;
       for (let i = 0; i < 14; i++) {
@@ -1176,7 +1199,9 @@ const Sim = (() => {
       { x: end(b.x + s * 9), z: (Math.sign(p.z) || zs) * wide },
       { x: end(b.x + s * 5), z: clamp(b.z + zs * 5.5, -wide, wide) }
     ];
-    let best = to[0], bs = -1e9; for (const q of to) { const d = hyp(q.x - p.x, q.z - p.z); if (d < 3) continue; const sc = Math.min(6, near(opp, q.x, q.z).d) + rnd(0, 5); if (sc > bs) { bs = sc; best = q; } }
+    const iq = m.lv[p.team].iq, outf = opp.filter(q => !q.gk);
+    let best = null, bs = -1e9; for (const q of to) { const d = hyp(q.x - p.x, q.z - p.z); if (d < 3) continue; const sc = Math.min(6, near(opp, q.x, q.z).d) + (m.fair ? iq * (odds(b.x, b.z, q.x, q.z, outf) * 5 + worth(m, s, q.x, q.z, outf) * 6) : 0) + rnd(0, 5 - 3 * iq); if (sc > bs) { bs = sc; best = q; } }
+    if (!best) return;
     p.to = best; p.run = clamp(hyp(best.x - p.x, best.z - p.z) / 8.5 + 0.3, 1, 2.2);
   }
   // Ballon sur l'aile près du but : un partenaire file au second poteau, un autre au point de penalty, un autre au premier. Le plus reculé reste derrière
@@ -1189,6 +1214,19 @@ const Sim = (() => {
       const q = near(l, x * s, z).p; if (!q) return; l.splice(l.indexOf(q), 1);
       q.post = { x: x * s, z, t: m.clock }; q.run = Math.max(q.run, 0.1); q.to = null;
     }
+  }
+  // Se démarquer : autour de sa place, le point où le porteur peut le servir, loin des adversaires et des partenaires. Il y reste un instant au lieu de danser
+  const RING = [[0, 0]]; for (const r of [2.8, 5.6]) for (let i = 0; i < 8; i++) RING.push([Math.cos(i * Math.PI / 4) * r, Math.sin(i * Math.PI / 4) * r]);
+  function support(m, p, tx, tz, from, opp, pals) {
+    if (p.at && m.clock < p.at.end && p.at.end - m.clock < 1) return p.at;
+    const s = dirOf(p.team), iq = m.lv[p.team].iq, hx = m.L / 2 - Math.max(3, m.zone + 1), hz = m.W / 2 - 1.8, old = p.at; let best = null, bs = -1e9;
+    for (const [a, c] of [...RING, ...(old ? [[old.x - tx, old.z - tz]] : [])]) {
+      const x = clamp(tx + a, -hx, hx), z = clamp(tz + c, -hz, hz), db = hyp(x - from.x, z - from.z);
+      let sc = odds(from.x, from.z, x, z, opp) * 1.1 + Math.min(4.5, near(opp, x, z).d) * 0.09 + worth(m, s, x, z, opp) * 1.2 - hyp(a, c) * 0.035 - hyp(x - p.x, z - p.z) * 0.02 - Math.max(0, 5.5 - db) * 0.2;
+      for (const q of pals) if (q !== p) { const e = q.at || q; sc -= Math.max(0, 7 - hyp(x - e.x, z - e.z)) * 0.09; }
+      sc += gauss() * (1 - iq) * 0.35; if (sc > bs) { bs = sc; best = { x, z }; }
+    }
+    best.end = m.clock + rnd(0.3, 0.5) + (1 - iq) * 0.4; return p.at = best;
   }
   function teamAI(m, t, dt) {
     const b = m.ball, s = dirOf(t), cs = ctlsOf(m, t), mine = new Set(cs.map(c => c.pid)), solo = cs.length === 1 && !cs[0].fixed, lv = m.lv[t];
@@ -1211,28 +1249,39 @@ const Sim = (() => {
       rest.push(p);
     }
     if (poss) {
-      if (own && !own.gk && rest.length && rest.filter(p => p.run > 0).length < (m.f > 5 ? 3 : m.f > 3 ? 2 : 1) && Math.random() < dt * (cs.length || m.f > 5 ? 1.1 : 0.35)) {
-        const r = rest.filter(p => p.run <= 0 && !gone(p) && !p.act && (p.x - b.x) * s > -7 && !(m.f > 5 && SHAPES[m.f][p.slot].d < -20)); // à onze, les centraux restent derrière
+      // Le plus reculé couvre : il surveille l'adversaire le plus avancé, prêt pour la contre-attaque
+      const guard = m.fair && lv.iq > 0.5 && m.f > 2 && m.f < 6 && rest.length > 1 ? rest.reduce((a, q) => q.x * s < a.x * s ? q : a) : null;
+      if (own && !own.gk && rest.length && rest.filter(p => p.run > 0).length < (m.f > 5 ? 3 : m.f > 3 ? 2 : 1) && Math.random() < dt * (cs.length || m.f > 5 ? 1.1 : 0.35 + 0.5 * lv.iq) * (m.fair && near(opp, own.x, own.z).d < 1.6 ? 0.4 : 1)) { // un porteur harcelé ne peut pas lancer : on vient plutôt l'aider
+        const r = rest.filter(p => p.run <= 0 && !gone(p) && !p.act && (p.x - b.x) * s > -7 && p !== guard && !(m.f > 5 && SHAPES[m.f][p.slot].d < -20)); // le dernier défenseur reste, à onze les centraux aussi
         if (r.length) call(m, r[Math.floor(Math.random() * r.length)], opp);
       }
       flood(m, t, rest);
+      const from = own || b.target, outf = opp.filter(q => !gone(q));
       for (const p of rest) {
         if (p.post && p.post.t === m.clock) { go(m, p, p.post.x, p.post.z, true); continue; }
+        if (p === guard) {
+          const o = opp.filter(q => !gone(q)).sort((u, v) => (u.x - v.x) * s)[0], x = Math.min(b.x * s - 7, o ? o.x * s - 1.5 : 99);
+          p.at = null; p.run = 0; go(m, p, s * clamp(x, -m.L / 2 + 6, m.L * 0.2), o ? o.z * 0.6 + b.z * 0.15 : b.z * 0.3, o && p.x * s > o.x * s); continue;
+        }
         const q = SHAPES[m.f][p.slot], bz = b.z;
         let tx = b.x + s * q.d * 1.2, w = wideOf(m, t, q);
         if (m.f === 2 && Math.sign(bz) === Math.sign(w) && Math.abs(bz) > 2) w = -w;
         let tz = w * m.W + Math.sin(m.clock * 0.5 + p.seed) * 2 + (q.w === 0 ? -bz * 0.2 : 0);
         tx = clamp(tx * s, -m.L / 2 + 6, m.L / 2 - 4) * s;
         if (p.run > 0) { if (p.to && hyp(p.to.x - p.x, p.to.z - p.z) < 1) { p.to = null; p.run = 0; } tx = p.to ? p.to.x : s * (m.L / 2 - 4.5); tz = p.to ? p.to.z : p.z * 0.75; }
+        else if (m.fair && from && from !== p) { const q = support(m, p, tx, tz, from, outf, f); go(m, p, q.x, q.z, hyp(q.x - p.x, q.z - p.z) > 4); continue; }
         const o = near(opp, tx, tz); if (o.d < 2.2) { tx += (tx - o.p.x) * 0.7; tz += (tz - o.p.z) * 0.9; }
         const db = hyp(tx - b.x, tz - b.z); if (db < 4) { tz += (tz >= b.z ? 1 : -1) * (4.5 - db); }
         go(m, p, tx, tz, p.run > 0 || hyp(tx - p.x, tz - p.z) > 6);
       }
     } else {
-      let list = rest.slice(), used = new Set();
-      const humanOn = cs.some(c => hyp(m.players[c.pid].x - b.x, m.players[c.pid].z - b.z) < 7);
+      let list = rest.slice();
+      // Un humain proche du ballon s'en charge ; s'il est éliminé et que le porteur file au but, un partenaire sort sur lui
+      const humanOn = cs.some(c => { const h = m.players[c.pid], d = hyp(h.x - b.x, h.z - b.z); return d < 7 && !(m.fair && d > 1.8 && hyp(b.x - gx, b.z) < m.L * 0.45 && hyp(h.x - gx, h.z) > hyp(b.x - gx, b.z) + 0.8); });
       if (own && list.length && (!humanOn || cs.some(c => c.second))) {
-        list.sort((u, v) => hyp(u.x - b.x, u.z - b.z) - hyp(v.x - b.x, v.z - b.z));
+        // Le plus proche y va ; un joueur déjà éliminé laisse la place à celui qui est entre le ballon et le but, et on ne change pas pour un rien
+        const late = p => hyp(p.x - b.x, p.z - b.z) + (hyp(p.x - gx, p.z) > hyp(b.x - gx, b.z) + 0.8 ? 6 * lv.iq * lv.iq : 0) - (m.press && m.press[t] === p.id ? 1.2 : 0);
+        list.sort((u, v) => late(u) - late(v)); (m.press = m.press || [-1, -1])[t] = list[0].id;
         const p = list.shift(), d = hyp(p.x - b.x, p.z - b.z), l = hyp(gx - b.x, b.z) || 1;
         const off = own.hold || own.gk ? 4 : lv.room;
         go(m, p, b.x + (gx - b.x) / l * off + own.vx * 0.2, b.z - b.z / l * off + own.vz * 0.2, d > 2.5 + lv.room + (m.f > 5 ? 2.5 : 0));
@@ -1240,15 +1289,19 @@ const Sim = (() => {
       }
       if (m.f > 5) { block(m, t, list, opp, own); list = []; }
       list.sort((u, v) => (u.x - v.x) * s);
-      list.forEach((p, i) => {
-        if (i === 0 && own && (list.length > 1 || m.f > 2)) { // dernier rempart entre ballon et but
-          used.add(p); { const h = m.mini ? Math.max(0.3, 4 / Math.max(4, hyp(b.x - gx, b.z))) : 0.5; go(m, p, gx + (b.x - gx) * h, b.z * h, hyp(p.x - gx, p.z) > hyp(b.x - gx, b.z)); } return;
-        }
-        let o = null, bd = 1e9;
-        for (const q of opp) { if (q === own || used.has(q)) continue; const d = hyp(q.x - p.x, q.z - p.z) + (q.x - gx) * s * 0.3; if (d < bd) { bd = d; o = q; } }
-        if (o) { used.add(o); const l = hyp(gx - o.x, o.z) || 1; go(m, p, o.x + (gx - o.x) / l * 1.7 + (b.x - o.x) * 0.08, o.z - o.z / l * 1.7 + (b.z - o.z) * 0.08, hyp(o.x - p.x, o.z - p.z) > 4); }
-        else go(m, p, gx + (b.x - gx) * 0.6, b.z * 0.5, false);
-      });
+      if (list.length && own && (list.length > 1 || m.f > 2)) { // dernier rempart entre ballon et but
+        const p = list.shift(), h = m.mini ? Math.max(0.3, 4 / Math.max(4, hyp(b.x - gx, b.z))) : 0.5; go(m, p, gx + (b.x - gx) * h, b.z * h, hyp(p.x - gx, p.z) > hyp(b.x - gx, b.z));
+      }
+      // Marquage : l'adversaire le plus dangereux d'abord, par le partenaire le mieux placé. Près du but on le colle, loin du ballon on se place sur la ligne de passe
+      const foes = opp.filter(q => q !== own && !gone(q)).map(q => ({ q, w: hyp(q.x - gx, q.z) + hyp(q.x - b.x, q.z - b.z) * 0.25 })).sort((u, v) => u.w - v.w);
+      const loose = 1 - (lv.mate ? 0.1 : lv.iq * 0.65); // un marquage parfait étoufferait le jeu : il reste de l'espace, davantage aux niveaux faciles
+      for (const { q } of foes) {
+        if (!list.length) break;
+        const g = hyp(gx - q.x, q.z) || 1, e = hyp(b.x - q.x, b.z - q.z), off = clamp(1.2 + g * 0.04 * lv.iq, 1.4, 2.6) + loose * 2.4, cut = clamp(e * 0.09, 0.3, 2) * lv.iq * clamp((g - 6) / 14, 0.1, 1);
+        const tx = q.x + q.vx * 0.2 * lv.iq + (gx - q.x) / g * off + (b.x - q.x) / (e || 1) * cut, tz = q.z + q.vz * 0.2 * lv.iq - q.z / g * off + (b.z - q.z) / (e || 1) * cut;
+        const p = near(list, tx, tz).p; list.splice(list.indexOf(p), 1); go(m, p, tx, tz, hyp(tx - p.x, tz - p.z) > 2.5 + loose * 4);
+      }
+      for (const p of list) go(m, p, gx + (b.x - gx) * 0.6, b.z * 0.5, false);
     }
     rough(m, t, dt); goalie(m, t, dt, poss);
   }
