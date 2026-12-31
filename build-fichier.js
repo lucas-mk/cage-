@@ -4,7 +4,7 @@ const crypto = require('crypto');
 // Chaque fichier porte l'empreinte de son contenu : après une mise à jour, le navigateur ne peut pas réutiliser l'ancien
 const when = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 for (const page of ['index.html', 'manette.html']) {
-  const old = rd(page), stamped = old.replace(/(src|href|data-src|data-poster)="((?:js\/|intro\/)?[\w.-]+\.(?:js|css|mp4|webp))(?:\?v=\w+)?"/g, (_, a, f) => `${a}="${f}?v=${crypto.createHash('sha1').update(rd(f)).digest('hex').slice(0, 8)}"`);
+  const old = rd(page), stamped = old.replace(/(src|href|data-src)="((?:js\/|intro\/)?[\w.-]+\.(?:js|css|mp4))(?:\?v=\w+)?"/g, (_, a, f) => `${a}="${f}?v=${crypto.createHash('sha1').update(rd(f)).digest('hex').slice(0, 8)}"`);
   if (stamped !== old) fs.writeFileSync(path.join(__dirname, page), stamped.replace(/<p id="version">.*?<\/p>/, `<p id="version">Version du ${when}</p>`));
 }
 const html = rd('index.html')

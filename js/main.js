@@ -262,7 +262,7 @@
   $('chants').onclick = () => { opt.chants = !opt.chants; save(); aids(); };
   document.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { back = screen; show(b.dataset.open); });
   // L'introduction (js/intro.js), absente de cage.html
-  const film = window.Intro; if (film) { film.done = () => show(screen); $('introAgain').onclick = () => film.replay(opt.mute); $('introAgain').hidden = window !== window.top; }
+  let warm = 0; const film = window.Intro; if (film) { film.done = () => show(screen); $('introAgain').onclick = () => film.replay(opt.mute); $('introAgain').hidden = window !== window.top; }
   $('closeHelp').onclick = () => show(back); $('closePerso').onclick = () => leavePerso();
   const leavePerso = () => { hero(); cheer = 2.4; show(back); };
 
@@ -1368,7 +1368,7 @@
     if (screen === 'lobby' && sharing() && devices()) lobby();
     for (const [k, who] of Input.nav()) { Audio2.start(); if (film && film.open) { film.key(k); continue; } body.classList.add('pad'); if (screen === 'play' && m.phase === 'entry' && k === 'ok' && mode !== 'guest') endIntro(); else if (screen === 'play' && replay && k === 'ok') { if (mode !== 'guest') endReplay(); } else navigate(k, who); }
     if (Net.role !== 'guest') tellGate(); if (Net.role === 'host') { tellPads(); sendWill(); }
-    Musique.tick(browsing() && !(film && film.open)); if (film && film.playing) return; // rien à dessiner derrière la vidéo
+    Musique.tick(browsing() && !(film && film.open)); if (film && film.open && warm++ > 2) return; // trois images pour préparer le menu, puis rien à dessiner derrière la vidéo
     if (screen === 'menu') { const n = Input.pads().length, d = !n && Touch.on ? 'Au doigt : stick à gauche, boutons à droite.' : n ? (n > 1 ? `${n} manettes branchées.` : 'Manette branchée. Le clavier marche aussi.') : Input.blocked ? 'Cette page n’a pas accès aux manettes ici. Joue au clavier, ou ouvre la version fichier dans ton navigateur.' : 'Branche ta manette et appuie sur un bouton. Le clavier marche aussi.'; if (d !== dev) $('device').textContent = dev = d; }
     hints(); if (screen === 'help') drawCmds();
     if (screen === 'perso') { time += dt; if (dirty || !stage || stage.cup) { dirty = false; makeStage([{ team: 0, kit: TEAMS[opt.team], i: 0, gk: false, num: opt.look.nb, look: opt.look }]); } stage.a[0].ce = opt.look.ce + 1; drawStage(dt); return; }

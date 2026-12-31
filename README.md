@@ -35,9 +35,9 @@ Série en ligne : au salon, « Sans fin », premier à 3 ou à 5 victoires (`opt
 Salon en ligne : un tableau liste les joueurs (équipe, rôle, ping) et tout le monde voit les réglages, que seul l’hôte change (`set` dans `lobby`). En 1 contre 1 et en tournoi, chacun choisit son équipe (`pick`) ; deux personnes ne peuvent pas prendre la même, et l’ordinateur prend parmi celles qui restent (`dealt` dans `js/main.js`). En « Un joueur chacun », l’hôte règle les deux équipes et chacun choisit la sienne sur sa ligne (`l-side`), sans autre écran ; qui arrive va du côté le moins fourni (`spread`). L’hôte y joue au clavier et avec une manette ; une deuxième manette a sa propre ligne.
 En ligne : chacun ouvre le même `cage.html`, l'un crée un match et donne le code aux autres.
 
-Introduction : une vidéo de 39 s s’ouvre à la première visite, puis se revoit depuis « Commandes ». Elle n’est demandée au serveur qu’après l’appui sur « Appuie pour commencer », et « Passer » arrête le téléchargement. Pas de vidéo d’office avec une connexion lente, l’économie de données, les animations réduites ou un lien d’invitation ; jamais dans `cage.html`.
+Introduction : une vidéo de 39 s part toute seule à la première visite et remplit l’écran, puis se revoit depuis « Commandes ». Le navigateur bloque souvent le son et le vrai plein écran avant un premier appui : l’appui les met, le suivant passe la vidéo et arrête son téléchargement (Échap ou ○ passent tout de suite). Pas de vidéo d’office avec une connexion lente, l’économie de données, les animations réduites ou un lien d’invitation ; jamais dans `cage.html`.
 
-- `js/intro.js` : écran de départ et vidéo (`intro/`), filmée avec `outils/intro`
+- `js/intro.js` : lecture de la vidéo (`intro/`), filmée avec `outils/intro`
 - `js/sim.js` : règles, physique, ordinateur (sans rendu, tourne sous Node)
 - `js/teams.js` : équipes, joueurs, maillots et tenues de rechange
 - `js/drills.js` : exercices de l’entraînement (consignes, mise en place, réussite ou raté)
