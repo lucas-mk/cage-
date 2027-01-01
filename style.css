@@ -344,14 +344,13 @@ body:not(.touch) :is(.wide,.mid){max-height:calc(100vh - 104px)}body:not(.touch)
 #veil{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:30;width:max-content;max-width:92vw;box-sizing:border-box;padding:16px 26px;background:var(--bg);border:var(--edge);border-radius:var(--r);text-align:center;pointer-events:none}
 #veil strong{display:block;font:var(--up) calc(38px*var(--size))/1.05 var(--font);color:var(--on)}#veil span{display:block;margin-top:6px;font-weight:700}
 body:not([data-screen=play]) #veil{top:12px}
-.series{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--soft);font-weight:700}.series:empty{display:none}.series span{color:var(--ink)}.series b{color:var(--on)}#end .series{justify-content:center}
 #net{white-space:nowrap}
 /* Série gagnée : le panneau de fin se range en bas, sous le podium */
 #end.champ{top:auto;bottom:16px;transform:translateX(-50%);width:min(640px,94vw);max-height:62vh;padding:16px 24px;gap:8px}#end.champ :is(#stats,#endScore){display:none}#end.champ h1{font-size:40px;margin:0;text-align:center}
 body:not(.touch) #end.champ{bottom:60px}@media(max-height:480px){#end.champ{bottom:6px!important;padding-block:8px}#end.champ h1{font-size:26px}#end.champ .scorers{display:none}}
 @media(min-width:701px){#end.champ:has(.gate li){width:min(820px,96vw)}}
-@media(max-height:480px){#end.champ{flex-direction:row;flex-wrap:wrap;gap:6px 10px}#end.champ>:is(h1,p,ul){flex:1 0 100%}#end.champ>button{flex:1}}
-@media(min-height:481px){body[data-screen=end] #end.champ{flex-direction:row;flex-wrap:wrap}#end.champ>:is(h1,p,ul,#again){flex:1 0 100%}#end.champ>button{flex:1 0 auto}body #end.champ h1{font-size:32px}}
+@media(max-height:480px){#end.champ{flex-direction:row;flex-wrap:wrap;gap:6px 10px}#end.champ>:is(h1,p,ul,div){flex:1 0 100%}#end.champ>button{flex:1}}
+@media(min-height:481px){body[data-screen=end] #end.champ{flex-direction:row;flex-wrap:wrap}#end.champ>:is(h1,p,ul,div,#again){flex:1 0 100%}#end.champ>button{flex:1 0 auto}body #end.champ h1{font-size:32px}}
 /* Joueurs en prison, sous le score, et carton jaune à côté du nom */
 #jail{position:absolute;left:24px;top:124px;display:grid;gap:5px;justify-items:start}
 #jail div{display:flex;align-items:center;background:var(--bg);border:3px solid #16264a;border-left:8px solid var(--k);color:#fff;font-weight:800;font-size:15px;line-height:1}
@@ -391,3 +390,19 @@ body.entry #jail,body.train #jail{display:none}
 #introMsg{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));font-weight:700;font-size:15px;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;transition:opacity .5s}#introMsg.off{opacity:0}
 @media(max-aspect-ratio:4/3){#intro video{object-fit:contain}}
 @media(orientation:portrait){body.lying #intro video{inset:auto;left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;object-fit:cover;transform:translate(-50%,-50%) rotate(90deg)}body.lying #introMsg{right:auto;bottom:auto;left:calc(14px + env(safe-area-inset-left));top:calc(100% - 18px - env(safe-area-inset-bottom));transform-origin:0 0;transform:rotate(90deg) translate(-100%,-100%);white-space:nowrap}}
+/* Série entre amis : une carte par joueur, un cube par victoire à atteindre */
+.series:empty,.scorers:empty{display:none}.series h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 6px}.series h2 small{font:700 14px/1.2 Figtree,sans-serif;color:var(--soft);text-align:right}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px}.board .p{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:7px 12px;background:#0f1d3d;box-shadow:inset 0 -4px #0a1530}
+.board b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:var(--ink)}.board .me b{color:var(--on)}.board strong{font:var(--up) 26px/1 var(--font);color:var(--on)}
+.board.duel{grid-template-columns:1fr 1fr}.board.duel .p:last-child{flex-direction:row-reverse}.board.duel .p:last-child .pips{flex-direction:row-reverse}
+.pips{display:flex;flex:none;gap:4px}.pips i{width:18px;height:18px;background:#2a3f72;box-shadow:inset 0 -4px #1c2d57}.pips .on{background:#ffd046;box-shadow:inset 0 3px #ffe695,inset 0 -4px #b98400}
+#end .last .on:nth-last-child(1 of .on){animation:pip .5s .5s cubic-bezier(.2,1.9,.5,1) backwards}@keyframes pip{from{transform:translateY(-26px) scale(1.7);opacity:0}}@media(prefers-reduced-motion:reduce){#end .last .on{animation:none!important}}
+.scorers{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}.scorers h2{margin:0 4px 0 0}.scorers span{display:flex;align-items:center;gap:7px;font-weight:700}.scorers b{min-width:22px;padding:2px 5px;box-sizing:border-box;background:#fff;color:var(--onink);text-align:center;font-weight:800;line-height:1.2}
+:is(#end,#lobby) :is(.series,.scorers) h2{font-size:22px;line-height:1.1;border:0;padding:0;color:var(--ink)}
+#score b{position:relative}#score b .pips{position:absolute;left:14px;right:14px;bottom:3px;gap:3px}#score .pips i{flex:1;max-width:22px;height:5px;box-shadow:none;background:#3b5591}#score .pips .on{background:#ffd046}#score b:has(.pips){padding-bottom:12px}#score #n1 .pips{flex-direction:row-reverse}
+@media(max-height:480px){.series h2 small{font-size:12px}:is(#end,#lobby) :is(.series,.scorers) h2{font-size:17px}.board .p{padding:3px 9px 5px}.board{gap:4px}.pips i{width:13px;height:13px;box-shadow:inset 0 -3px #1c2d57}.pips .on{box-shadow:inset 0 2px #ffe695,inset 0 -3px #b98400}.series h2{margin-bottom:3px}.board strong{font-size:20px}}
+/* Téléphone : les noms d'équipe sont cachés, les cubes restent */
+@media(max-width:950px){body.touch #score b:has(.pips){display:block;font-size:0;padding:0 8px}body.touch #score b .pips{position:static}body.touch #score .pips i{flex:none;width:9px;height:9px}}
+.board.five .pips{gap:3px}.board.five .pips i{width:14px;height:14px;box-shadow:inset 0 -3px #1c2d57}.board.five .pips .on{box-shadow:inset 0 2px #ffe695,inset 0 -3px #b98400}
+.board.many{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px;font-size:15px}.board.many .p{padding:3px 9px 5px;gap:8px}.board.many .pips{gap:2px}.board.many .pips i{width:7px;height:12px;box-shadow:none}.board.many .pips .on{box-shadow:none}
+@media(max-height:480px){.board:not(.duel,.many){grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.board.five:not(.many) .pips i{width:9px}}
