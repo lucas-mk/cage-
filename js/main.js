@@ -642,19 +642,35 @@
   }
   // L'hôte décrit le salon, l'envoie à chaque invité et l'affiche. Première ligne : l'hôte, puis les invités, puis les appareils de l'hôte
   // Victoires de chacun depuis l'ouverture du salon ; rien tant que personne n'a gagné
-  const tally = () => { const l = here0() ? [] : [[Net.cleanName(opt.name), me0.won | 0, me0.on || opt.solo], ...locals.filter(d => d.won && d !== owner()).map(d => [locName(d), d.won, 1]), ...Net.guests.map(g => [g.name, g.won | 0, 1])].filter(q => q[2] || q[1]).map(q => q.slice(0, 2)); return l.some(q => q[1]) ? l.sort((a, b) => b[1] - a[1]) : []; };
+  const tally = () => { const l = here0() ? [] : [[Net.cleanName(opt.name), me0.won | 0, me0.on || opt.solo, me0.last], ...locals.filter(d => d.won && d !== owner()).map(d => [locName(d), d.won, 1, d.last]), ...Net.guests.map(g => [g.name, g.won | 0, 1, g.last])].filter(q => q[2] || q[1]).map(q => [q[0], q[1], q[3] ? 1 : 0]); return l.some(q => q[1]) || (series() && l.length > 1 && l.length < 5) ? l.length > 2 ? l.sort((a, b) => b[1] - a[1]) : l : []; };
   const series = () => opt.cup && !opt.solo ? 0 : opt.best; // victoires à atteindre, 0 : sans fin
   const cleanChamp = c => c && Array.isArray(c.who) && c.who.length ? { kit: TEAMS[c.kit] ? c.kit : 0, who: c.who.slice(0, 5).map(p => ({ name: Net.cleanName(p.name), look: Kit.cleanLook(p.look) })) } : null;
   const here0 = () => party() || Net.role !== 'host';
   function drawSeries() {
-    const line = (q, t, l) => document.querySelectorAll(q).forEach(e => { e.textContent = ''; if (!l.length) return; e.append(t); for (const [n, w] of l) { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = w; s.append(n + ' ', b); e.append(s); } });
-    if (!room) return; line('.series:not(.scorers)', room.best ? `Série, premier à ${room.best}` : 'Victoires', room.wins || []); line('.scorers', 'Buteurs', room.top || []); drawChamp();
+    if (!room) return; const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, best = room.best, wins = room.wins || [], top = room.top || [], me = Net.cleanName(opt.name);
+    // Série : une carte par joueur, avec un cube par victoire à atteindre ; à deux, ils se font face
+    const close = best && !room.champ ? wins.filter(q => q[1] === best - 1).map(q => q[0]) : [];
+    document.querySelectorAll('.series').forEach(e => {
+      e.textContent = ''; if (!wins.length) return; const h = el('h2', '', best ? 'Série' : 'Victoires'), b = el('div', 'board' + (wins.length === 2 ? ' duel' : wins.length > 4 ? ' many' : '') + (best > 3 ? ' five' : ''));
+      if (best) h.append(el('small', '', close.length ? `${listed(close)} à une victoire de la coupe` : `Premier à ${best} victoires`));
+      for (const [n, w, last] of wins) { const p = el('div', 'p' + (n === me ? ' me' : '') + (last ? ' last' : '')); p.setAttribute('role', 'group'); p.setAttribute('aria-label', `${n}, ${w} victoire${w > 1 ? 's' : ''}${best ? ' sur ' + best : ''}`); p.append(el('b', '', n), best ? pips(w, best) : el('strong', '', w)); b.append(p); }
+      e.append(h, b);
+    });
+    document.querySelectorAll('.scorers').forEach(e => { e.textContent = ''; if (!top.length) return; e.append(el('h2', '', 'Buteurs')); for (const [n, w] of top) { const p = el('span', '', n); p.append(el('b', '', w)); e.append(p); } });
+    hudSeries(); drawChamp();
+  }
+  const listed = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : l[0];
+  const pips = (w, best) => { const e = document.createElement('span'); e.className = 'pips'; for (let i = 0; i < best; i++) { const q = document.createElement('i'); if (i < w) q.className = 'on'; e.append(q); } return e; };
+  // Pendant le match, à un contre un : les cubes de chacun sous le nom de son équipe
+  function hudSeries() {
+    const on = online() && room && room.best && m.all, side = on ? [0, 1].map(t => names.filter((n, i) => m.all[i] && m.all[i].t === t)) : [], ok = on && side[0].length === 1 && side[1].length === 1 && side[0][0] !== side[1][0];
+    [0, 1].forEach(t => { const b = $('n' + t), old = b.querySelector('.pips'); if (old) old.remove(); if (!ok) return; const q = (room.wins || []).find(r => r[0] === side[t][0]); b.append(pips(q ? q[1] : 0, room.best)); });
   }
   // Série gagnée : l'écran de fin devient la remise de la coupe, avec les personnages des vainqueurs
   let champKey = '';
   function drawChamp() {
     const c = room && screen === 'end' ? room.champ : null, e = $('end'), key = c ? JSON.stringify(c) : ''; if (key === champKey) return; champKey = key; e.classList.toggle('champ', !!c); if (!c) return;
-    const l = c.who.map(p => p.name); $('endTitle').textContent = `${l.length > 1 ? l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : l[0]} ${l.length > 1 ? 'gagnent' : 'gagne'} la série !`;
+    const l = c.who.map(p => p.name); $('endTitle').textContent = `${listed(l)} ${l.length > 1 ? 'gagnent' : 'gagne'} la série !`;
     makeStage(c.who.map((p, i) => ({ team: 0, kit: TEAMS[c.kit], i: i + 1, gk: false, num: p.look.nb, look: p.look, ce: p.look.ce + 1 })), true); Audio2.start(); Audio2.play({ k: 'cup' });
   }
   function lobby() {
@@ -816,7 +832,7 @@
     const solo = each && !opt.fill;
     const slots = f => inn.map((p, i) => f(p) ? i : -1).filter(i => i >= 0);
     Audio2.start(); wide(); const o = { n: each ? format() : opt.n, minutes: opt.min, humans: inn.map(p => p.team), names: inn.map(p => p.name), looks: inn.map(p => p.look), place: opt.place, law: opt.law, mini: solo ? 1 : opt.mini, solo: +solo, own: +each, kits };
-    if (champ) { champ = null; for (const p of [me0, ...locals, ...Net.guests, ...Net.seats]) p.won = 0; } // une nouvelle série commence, les buteurs de la soirée restent
+    if (champ) { champ = null; for (const p of [me0, ...locals, ...Net.guests, ...Net.seats]) { p.won = 0; p.last = false; } } // une nouvelle série commence, les buteurs de la soirée restent
     stage2 = 'lobby'; lastInn = inn; lastN = persons().length; lastSolo = each;
     if (Net.role === 'host') {
       playing = true; for (const g of Net.guests) g.slot = -1; inn.forEach((p, i) => { if (p.g) { p.g.slot = i; p.g.taps = {}; p.g.skill = null; } });
@@ -899,7 +915,7 @@
   }
   function receive(d) {
     if (d.k === 'l' && Array.isArray(d.list)) {
-      room = { ...d, ...Object.fromEntries(['wins', 'top'].map(k => [k, (Array.isArray(d[k]) ? d[k] : []).slice(0, 12).map(q => [Net.cleanName(q[0]), clamp(q[1] | 0, 0, 999)])])), best: d.best | 0, champ: cleanChamp(d.champ), set: Object.fromEntries(LEGACY.map(k => [k, (d.set || {})[k] | 0])), list: d.list.slice(0, 20).map(p => ({ name: Net.cleanName(p.name), team: clamp(p.team | 0, -1, 3), off: !!p.off, pick: TEAMS[p.pick] ? p.pick : -1, pad: !!p.pad, near: !!p.near })) }; busy(false); hashTo(Net.code); body.classList.add('guest'); you0 = d.you | 0; drawSeries();
+      room = { ...d, ...Object.fromEntries(['wins', 'top'].map(k => [k, (Array.isArray(d[k]) ? d[k] : []).slice(0, 12).map(q => [Net.cleanName(q[0]), clamp(q[1] | 0, 0, 999), q[2] ? 1 : 0])])), best: d.best | 0, champ: cleanChamp(d.champ), set: Object.fromEntries(LEGACY.map(k => [k, (d.set || {})[k] | 0])), list: d.list.slice(0, 20).map(p => ({ name: Net.cleanName(p.name), team: clamp(p.team | 0, -1, 3), off: !!p.off, pick: TEAMS[p.pick] ? p.pick : -1, pad: !!p.pad, near: !!p.near })) }; busy(false); hashTo(Net.code); body.classList.add('guest'); you0 = d.you | 0; drawSeries();
       if (back2 && !d.playing && (mode === 'guest' || mode === 'host') && screen !== 'end') { demo(); show('lobby'); } if (!cutOff) back2 = false; // le match a fini sans nous
       drawLobby(you0); if (screen === 'online') { show('lobby'); say(''); }
     } else if (d.k === 'go') {
@@ -1029,8 +1045,23 @@
   addEventListener('gamepaddisconnected', () => { if (mode === 'local') pause(); });
   addEventListener('gamepadconnected', () => { body.classList.add('pad'); });
 
+  // Bandeau façon jeu de combat : un portrait, un nom et une jauge de chaque côté du chrono. La jauge suit la largeur du nom
+  function placeSup() {
+    const box = $('score'); if (!box.offsetWidth) return;
+    [0, 1].forEach(t => { const b = $('n' + t), e = $('sup').children[t]; e.style.setProperty('--x', b.offsetLeft + 'px'); e.style.setProperty('--w', b.offsetWidth + 'px'); });
+  }
+  // Portrait en pixels : la personne qui dirige l'équipe, sinon son premier joueur de champ
+  function bust(t) {
+    const c = m.ctrl.find(q => q && q.t === t), p = (c && m.players[c.star]) || m.players.find(q => q.team === t && !q.gk); if (!p) return;
+    const l = looks[p.id], key = [kit[t].c, kit[t].s, p.id, JSON.stringify(l || 0)].join(), e = $('f' + t); if (e.dataset.key === key) return; e.dataset.key = key;
+    const g = e.getContext('2d'), i = p.id % (m.players.length / 2), sk = l ? Kit.SKIN[l.sk] : Kit.SKIN[(i * 2 + t) % 6], hr = l ? Kit.LOOK.hc[l.hc] : Kit.HAIR[(i + t * 3) % 6], r = (q, ...a) => { g.fillStyle = q; g.fillRect(...a); };
+    r('#0f1d3d', 0, 0, 16, 16); r(kit[t].c, 1, 13, 14, 3); r(kit[t].s || '#fff', 6, 13, 4, 1); r(sk, 6, 12, 4, 1); r(sk, 3, 3, 10, 9); r(hr, 3, 1, 10, 3); r(hr, 2, 2, 1, 5); r(hr, 13, 2, 1, 5);
+    r('#16264a', 5, 6, 2, 2); r('#16264a', 9, 6, 2, 2); if (l && l.fa === 1) r(hr, 3, 10, 10, 2); r('#8d3a34', 6, 9, 4, 1);
+  }
+  if (window.ResizeObserver) { const o = new ResizeObserver(placeSup); ['score', 'n0', 'n1'].forEach(id => o.observe($(id))); }
   function hud() {
-    [0, 1].forEach(i => { $('n' + i).textContent = kit[i].n; $('k' + i).style.background = kit[i].c; $('s' + i).textContent = m.score[i]; });
+    [0, 1].forEach(i => { $('n' + i).firstChild.textContent = kit[i].n; bust(i); $('s' + i).textContent = m.score[i]; });
+    hudSeries();
   }
   function banner(t, s = '', d = 1.6) { const b = $('banner'); b.children[0].textContent = t; b.children[1].textContent = s; b.classList.add('on'); bannerT = d; }
   const air = c => c.attack && !mate(c) && c.lift > 0;
@@ -1180,7 +1211,8 @@
   const keeper = p => { const d = !p.g && opt.solo && p.dev && locals.find(q => q.dev[0] === p.dev[0]); return p.g || (d && d !== owner() ? d : me0); };
   function settle() {
     if (m.counted) return; m.counted = true; const [a, b] = m.score, w = a > b ? 0 : 1; if (cup) cup.res[cup.step++] = m.score.slice();
-    if (Net.role === 'host' && !party() && a !== b) for (const p of lastInn || []) if (p.team === w) { const q = keeper(p); q.won = (q.won || 0) + 1; }
+    for (const p of [me0, ...locals, ...Net.seats, ...Net.guests]) p.last = false; // last : a gagné ce match
+    if (Net.role === 'host' && !party() && a !== b) for (const p of lastInn || []) if (p.team === w) { const q = keeper(p); q.won = (q.won || 0) + 1; q.last = true; }
     if (Net.role === 'host' && !party() && a !== b && series()) { // la série est gagnée quand un joueur atteint le compte ; à plusieurs dans l'équipe, ils peuvent y arriver ensemble
       const l = (lastInn || []).filter(p => p.team === w && keeper(p).won >= series()); if (l.length) champ = { kit: Math.max(0, TEAMS.findIndex(t => t.n === kit[w].n)), who: l.map(p => ({ name: p.name, look: Kit.cleanLook(p.look) })) };
     }

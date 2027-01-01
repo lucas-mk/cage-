@@ -50,11 +50,6 @@ body.guest .hostonly{display:none}
 /* Match */
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
 body[data-screen=play] #hud,body[data-screen=pause] #hud{display:block}
-#score{position:absolute;left:24px;top:20px;display:flex;align-items:center;background:var(--bg);border:var(--edge);border-radius:var(--r);font:var(--up) calc(30px*var(--size))/1 var(--font);height:48px;overflow:hidden}
-#score b{font-weight:inherit;padding:0 14px;white-space:nowrap}
-#score i{width:10px;height:100%}
-#score strong{font-weight:inherit;min-width:46px;text-align:center;background:var(--on);color:var(--onink);height:100%;display:grid;place-items:center;padding:0 8px}
-#score time{padding:0 16px;border-left:2px solid var(--line);font-variant-numeric:tabular-nums;min-width:92px;text-align:center}
 #radar{position:absolute;left:24px;bottom:18px;width:170px;height:110px;opacity:.9}
 .tag{position:absolute;left:0;top:0;width:76px;margin:0 0 0 -38px;text-align:center;will-change:transform}
 .tag span{font:800 14px/1.2 Figtree,sans-serif;color:#fff;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;white-space:nowrap;display:block;margin:0 -60px 3px}
@@ -104,7 +99,6 @@ body.touch[data-screen=play] #pauseBtn{display:flex;gap:6px;align-items:center;j
 #pauseBtn i{width:6px;height:18px;background:#fff}
 body.touch #pad{display:none}
 body.touch #radar{left:auto;right:calc(112px + var(--l) + env(safe-area-inset-right));top:10px;bottom:auto;transform:none;width:102px;height:66px}
-body.touch #score{left:calc(var(--l) + env(safe-area-inset-left));top:10px;height:38px;font-size:19px}body.touch #score b{padding:0 9px}body.touch #score strong{min-width:32px}body.touch #score time{min-width:62px;padding:0 9px}
 body.touch #net{left:calc(var(--l) + env(safe-area-inset-left))}body.touch #skip{right:calc(112px + var(--l) + env(safe-area-inset-right));top:12px}
 body.touch #banner strong{font-size:min(110px,24vh)}body.touch #banner span{font-size:16px;margin-top:8px}
 
@@ -118,7 +112,6 @@ button{min-height:38px;padding:6px 11px;font-size:15px}.play{min-height:46px;fon
 
 #end{gap:6px}#stats{gap:1px 10px;margin:2px 0 6px}.wide{gap:10px}
 }
-@media(max-width:700px) and (orientation:portrait){body.touch #score .n,body.touch #score{font-size:16px}}
 body.touch #aid{display:none}
 body.touch.replay #touch,body.touch.replay #rotate,body.touch.replay #radar{display:none!important}
 @media(orientation:portrait){body.touch #skip{right:12px;top:66px}}
@@ -270,7 +263,6 @@ body.train.touch #radar{display:none}body.train.touch #sup{left:auto;right:calc(
 @media(max-height:480px) and (orientation:landscape){#menu{--h:40px;--gap:5px}}
 body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 /* Entre L1 et R1 : le score sans les noms d'équipe, puis le radar */
-@media(max-width:950px){body.touch #score b{display:none}}
 @media(orientation:portrait){body.touch #radar{right:12px;top:62px}}
 body.touch.entry #touch,body.entry #emoBtn,body.entry #radar,body.entry #pad,body.entry #emoKeys,body.entry #sup,body.entry #score{display:none!important}
 body.entry #banner{top:auto;bottom:7%}body.entry #banner strong{font-size:min(96px,13vw,20vh);-webkit-text-stroke-width:14px}
@@ -344,14 +336,13 @@ body:not(.touch) :is(.wide,.mid){max-height:calc(100vh - 104px)}body:not(.touch)
 #veil{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:30;width:max-content;max-width:92vw;box-sizing:border-box;padding:16px 26px;background:var(--bg);border:var(--edge);border-radius:var(--r);text-align:center;pointer-events:none}
 #veil strong{display:block;font:var(--up) calc(38px*var(--size))/1.05 var(--font);color:var(--on)}#veil span{display:block;margin-top:6px;font-weight:700}
 body:not([data-screen=play]) #veil{top:12px}
-.series{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--soft);font-weight:700}.series:empty{display:none}.series span{color:var(--ink)}.series b{color:var(--on)}#end .series{justify-content:center}
 #net{white-space:nowrap}
 /* Série gagnée : le panneau de fin se range en bas, sous le podium */
 #end.champ{top:auto;bottom:16px;transform:translateX(-50%);width:min(640px,94vw);max-height:62vh;padding:16px 24px;gap:8px}#end.champ :is(#stats,#endScore){display:none}#end.champ h1{font-size:40px;margin:0;text-align:center}
 body:not(.touch) #end.champ{bottom:60px}@media(max-height:480px){#end.champ{bottom:6px!important;padding-block:8px}#end.champ h1{font-size:26px}#end.champ .scorers{display:none}}
 @media(min-width:701px){#end.champ:has(.gate li){width:min(820px,96vw)}}
-@media(max-height:480px){#end.champ{flex-direction:row;flex-wrap:wrap;gap:6px 10px}#end.champ>:is(h1,p,ul){flex:1 0 100%}#end.champ>button{flex:1}}
-@media(min-height:481px){body[data-screen=end] #end.champ{flex-direction:row;flex-wrap:wrap}#end.champ>:is(h1,p,ul,#again){flex:1 0 100%}#end.champ>button{flex:1 0 auto}body #end.champ h1{font-size:32px}}
+@media(max-height:480px){#end.champ{flex-direction:row;flex-wrap:wrap;gap:6px 10px}#end.champ>:is(h1,p,ul,div){flex:1 0 100%}#end.champ>button{flex:1}}
+@media(min-height:481px){body[data-screen=end] #end.champ{flex-direction:row;flex-wrap:wrap}#end.champ>:is(h1,p,ul,div,#again){flex:1 0 100%}#end.champ>button{flex:1 0 auto}body #end.champ h1{font-size:32px}}
 /* Joueurs en prison, sous le score, et carton jaune à côté du nom */
 #jail{position:absolute;left:24px;top:124px;display:grid;gap:5px;justify-items:start}
 #jail div{display:flex;align-items:center;background:var(--bg);border:3px solid #16264a;border-left:8px solid var(--k);color:#fff;font-weight:800;font-size:15px;line-height:1}
@@ -391,3 +382,31 @@ body.entry #jail,body.train #jail{display:none}
 #introMsg{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));font-weight:700;font-size:15px;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;transition:opacity .5s}#introMsg.off{opacity:0}
 @media(max-aspect-ratio:4/3){#intro video{object-fit:contain}}
 @media(orientation:portrait){body.lying #intro video{inset:auto;left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;object-fit:cover;transform:translate(-50%,-50%) rotate(90deg)}body.lying #introMsg{right:auto;bottom:auto;left:calc(14px + env(safe-area-inset-left));top:calc(100% - 18px - env(safe-area-inset-bottom));transform-origin:0 0;transform:rotate(90deg) translate(-100%,-100%);white-space:nowrap}}
+/* Série entre amis : une carte par joueur, un cube par victoire à atteindre */
+.series:empty,.scorers:empty{display:none}.series h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 6px}.series h2 small{font:700 14px/1.2 Figtree,sans-serif;color:var(--soft);text-align:right}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px}.board .p{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:7px 12px;background:#0f1d3d;box-shadow:inset 0 -4px #0a1530}
+.board b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:var(--ink)}.board .me b{color:var(--on)}.board strong{font:var(--up) 26px/1 var(--font);color:var(--on)}
+.board.duel{grid-template-columns:1fr 1fr}.board.duel .p:last-child{flex-direction:row-reverse}.board.duel .p:last-child .pips{flex-direction:row-reverse}
+.pips{display:flex;flex:none;gap:4px}.pips i{width:18px;height:18px;background:#2a3f72;box-shadow:inset 0 -4px #1c2d57}.pips .on{background:#ffd046;box-shadow:inset 0 3px #ffe695,inset 0 -4px #b98400}
+#end .last .on:nth-last-child(1 of .on){animation:pip .5s .5s cubic-bezier(.2,1.9,.5,1) backwards}@keyframes pip{from{transform:translateY(-26px) scale(1.7);opacity:0}}@media(prefers-reduced-motion:reduce){#end .last .on{animation:none!important}}
+.scorers{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}.scorers h2{margin:0 4px 0 0}.scorers span{display:flex;align-items:center;gap:7px;font-weight:700}.scorers b{min-width:22px;padding:2px 5px;box-sizing:border-box;background:#fff;color:var(--onink);text-align:center;font-weight:800;line-height:1.2}
+:is(#end,#lobby) :is(.series,.scorers) h2{font-size:22px;line-height:1.1;border:0;padding:0;color:var(--ink)}
+@media(max-height:480px){.series h2 small{font-size:12px}:is(#end,#lobby) :is(.series,.scorers) h2{font-size:17px}.board .p{padding:3px 9px 5px}.board{gap:4px}.pips i{width:13px;height:13px;box-shadow:inset 0 -3px #1c2d57}.pips .on{box-shadow:inset 0 2px #ffe695,inset 0 -3px #b98400}.series h2{margin-bottom:3px}.board strong{font-size:20px}}
+.board.five .pips{gap:3px}.board.five .pips i{width:14px;height:14px;box-shadow:inset 0 -3px #1c2d57}.board.five .pips .on{box-shadow:inset 0 2px #ffe695,inset 0 -3px #b98400}
+.board.many{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px;font-size:15px}.board.many .p{padding:3px 9px 5px;gap:8px}.board.many .pips{gap:2px}.board.many .pips i{width:7px;height:12px;box-shadow:none}.board.many .pips .on{box-shadow:none}
+@media(max-height:480px){.board:not(.duel,.many){grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.board.five:not(.many) .pips i{width:9px}}
+/* Score façon jeu de combat : portrait, nom et jauge de chaque côté du chrono */
+#score{--h:56px;position:absolute;left:0;right:0;top:16px;width:max(min(820px,100vw - 480px),min(560px,100vw - 230px));margin:auto;height:var(--h);display:grid;grid-template-columns:var(--h) minmax(0,1fr) auto auto auto minmax(0,1fr) var(--h);color:var(--ink);font:var(--up) 24px/1 var(--font);background:var(--bg);box-shadow:0 0 0 4px #16264a}
+#score canvas{width:100%;height:100%;image-rendering:pixelated;box-sizing:border-box}#score canvas{border-right:4px solid #16264a}#f1{transform:scaleX(-1)}
+#score b{position:relative;min-width:0;padding:5px 12px 0;font-weight:inherit}#score b span:first-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}#n1{text-align:right}
+#score strong{min-width:46px;padding:0 8px;box-sizing:border-box;display:grid;place-items:center;font-weight:inherit;font-size:34px;background:var(--on);color:var(--onink)}
+#score time{min-width:92px;padding:0 10px;box-sizing:border-box;display:grid;place-items:center;font-size:27px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#score .pips{position:absolute;top:calc(100% + 10px);right:6px;gap:7px}#score #n1 .pips{right:auto;left:6px;flex-direction:row-reverse}#score .pips i{width:13px;height:13px;box-shadow:0 0 0 3px #16264a}#score .pips .on{box-shadow:0 0 0 3px #16264a}
+body:not(.train) #sup{left:0;right:0;top:50px;width:max(min(820px,100vw - 480px),min(560px,100vw - 230px));margin:auto}body:not(.train) #sup i{position:absolute;box-sizing:border-box;top:0;left:var(--x,0);width:var(--w,120px);height:18px}body:not(.train) #sup i:last-child{background-image:linear-gradient(270deg,var(--on),var(--go));background-position:100% 0}
+#net{top:20px}#jail{top:52px}
+body.touch:not(.train) :is(#score,#sup){left:calc(var(--l) + env(safe-area-inset-left));right:auto;margin:0;width:min(440px,100vw - 2*var(--l) - 232px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+body.touch #score{--h:42px;top:12px;font-size:16px;box-shadow:0 0 0 3px #16264a}body.touch #score b{padding:4px 7px 0}body.touch #score strong{min-width:30px;padding:0 5px;font-size:22px}body.touch #score time{min-width:54px;padding:0 6px;font-size:18px}body.touch #score .pips{top:calc(100% + 7px);gap:5px}body.touch #score .pips i{width:8px;height:8px;box-shadow:0 0 0 2px #16264a}
+body.touch:not(.train) #sup{top:36px}body.touch:not(.train) #sup i{height:14px}body.touch #net{top:76px}body.touch #jail{top:98px}
+@media(max-width:950px){body.touch #score{grid-template-columns:0 minmax(0,1fr) auto auto auto minmax(0,1fr) 0}body.touch #score canvas{display:none}body.touch #n0{grid-column:2}}
+@media(max-width:700px){body.touch:not(.train) :is(#score,#sup){width:calc(100vw - 2*var(--l) - 114px - env(safe-area-inset-left) - env(safe-area-inset-right))}}
+@media(max-width:1340px){body:not(.touch) #skip{top:96px}}@media(orientation:landscape){body.touch #skip{top:76px}}

@@ -60,11 +60,6 @@ body.guest .hostonly{display:none}
 /* Match */
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
 body[data-screen=play] #hud,body[data-screen=pause] #hud{display:block}
-#score{position:absolute;left:24px;top:20px;display:flex;align-items:center;background:var(--bg);border:var(--edge);border-radius:var(--r);font:var(--up) calc(30px*var(--size))/1 var(--font);height:48px;overflow:hidden}
-#score b{font-weight:inherit;padding:0 14px;white-space:nowrap}
-#score i{width:10px;height:100%}
-#score strong{font-weight:inherit;min-width:46px;text-align:center;background:var(--on);color:var(--onink);height:100%;display:grid;place-items:center;padding:0 8px}
-#score time{padding:0 16px;border-left:2px solid var(--line);font-variant-numeric:tabular-nums;min-width:92px;text-align:center}
 #radar{position:absolute;left:24px;bottom:18px;width:170px;height:110px;opacity:.9}
 .tag{position:absolute;left:0;top:0;width:76px;margin:0 0 0 -38px;text-align:center;will-change:transform}
 .tag span{font:800 14px/1.2 Figtree,sans-serif;color:#fff;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;white-space:nowrap;display:block;margin:0 -60px 3px}
@@ -114,7 +109,6 @@ body.touch[data-screen=play] #pauseBtn{display:flex;gap:6px;align-items:center;j
 #pauseBtn i{width:6px;height:18px;background:#fff}
 body.touch #pad{display:none}
 body.touch #radar{left:auto;right:calc(112px + var(--l) + env(safe-area-inset-right));top:10px;bottom:auto;transform:none;width:102px;height:66px}
-body.touch #score{left:calc(var(--l) + env(safe-area-inset-left));top:10px;height:38px;font-size:19px}body.touch #score b{padding:0 9px}body.touch #score strong{min-width:32px}body.touch #score time{min-width:62px;padding:0 9px}
 body.touch #net{left:calc(var(--l) + env(safe-area-inset-left))}body.touch #skip{right:calc(112px + var(--l) + env(safe-area-inset-right));top:12px}
 body.touch #banner strong{font-size:min(110px,24vh)}body.touch #banner span{font-size:16px;margin-top:8px}
 
@@ -128,7 +122,6 @@ button{min-height:38px;padding:6px 11px;font-size:15px}.play{min-height:46px;fon
 
 #end{gap:6px}#stats{gap:1px 10px;margin:2px 0 6px}.wide{gap:10px}
 }
-@media(max-width:700px) and (orientation:portrait){body.touch #score .n,body.touch #score{font-size:16px}}
 body.touch #aid{display:none}
 body.touch.replay #touch,body.touch.replay #rotate,body.touch.replay #radar{display:none!important}
 @media(orientation:portrait){body.touch #skip{right:12px;top:66px}}
@@ -280,7 +273,6 @@ body.train.touch #radar{display:none}body.train.touch #sup{left:auto;right:calc(
 @media(max-height:480px) and (orientation:landscape){#menu{--h:40px;--gap:5px}}
 body.train #banner{top:36%;z-index:2}body.train.touch #banner{top:42%}
 /* Entre L1 et R1 : le score sans les noms d'équipe, puis le radar */
-@media(max-width:950px){body.touch #score b{display:none}}
 @media(orientation:portrait){body.touch #radar{right:12px;top:62px}}
 body.touch.entry #touch,body.entry #emoBtn,body.entry #radar,body.entry #pad,body.entry #emoKeys,body.entry #sup,body.entry #score{display:none!important}
 body.entry #banner{top:auto;bottom:7%}body.entry #banner strong{font-size:min(96px,13vw,20vh);-webkit-text-stroke-width:14px}
@@ -354,14 +346,13 @@ body:not(.touch) :is(.wide,.mid){max-height:calc(100vh - 104px)}body:not(.touch)
 #veil{position:fixed;left:50%;top:18%;transform:translateX(-50%);z-index:30;width:max-content;max-width:92vw;box-sizing:border-box;padding:16px 26px;background:var(--bg);border:var(--edge);border-radius:var(--r);text-align:center;pointer-events:none}
 #veil strong{display:block;font:var(--up) calc(38px*var(--size))/1.05 var(--font);color:var(--on)}#veil span{display:block;margin-top:6px;font-weight:700}
 body:not([data-screen=play]) #veil{top:12px}
-.series{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--soft);font-weight:700}.series:empty{display:none}.series span{color:var(--ink)}.series b{color:var(--on)}#end .series{justify-content:center}
 #net{white-space:nowrap}
 /* Série gagnée : le panneau de fin se range en bas, sous le podium */
 #end.champ{top:auto;bottom:16px;transform:translateX(-50%);width:min(640px,94vw);max-height:62vh;padding:16px 24px;gap:8px}#end.champ :is(#stats,#endScore){display:none}#end.champ h1{font-size:40px;margin:0;text-align:center}
 body:not(.touch) #end.champ{bottom:60px}@media(max-height:480px){#end.champ{bottom:6px!important;padding-block:8px}#end.champ h1{font-size:26px}#end.champ .scorers{display:none}}
 @media(min-width:701px){#end.champ:has(.gate li){width:min(820px,96vw)}}
-@media(max-height:480px){#end.champ{flex-direction:row;flex-wrap:wrap;gap:6px 10px}#end.champ>:is(h1,p,ul){flex:1 0 100%}#end.champ>button{flex:1}}
-@media(min-height:481px){body[data-screen=end] #end.champ{flex-direction:row;flex-wrap:wrap}#end.champ>:is(h1,p,ul,#again){flex:1 0 100%}#end.champ>button{flex:1 0 auto}body #end.champ h1{font-size:32px}}
+@media(max-height:480px){#end.champ{flex-direction:row;flex-wrap:wrap;gap:6px 10px}#end.champ>:is(h1,p,ul,div){flex:1 0 100%}#end.champ>button{flex:1}}
+@media(min-height:481px){body[data-screen=end] #end.champ{flex-direction:row;flex-wrap:wrap}#end.champ>:is(h1,p,ul,div,#again){flex:1 0 100%}#end.champ>button{flex:1 0 auto}body #end.champ h1{font-size:32px}}
 /* Joueurs en prison, sous le score, et carton jaune à côté du nom */
 #jail{position:absolute;left:24px;top:124px;display:grid;gap:5px;justify-items:start}
 #jail div{display:flex;align-items:center;background:var(--bg);border:3px solid #16264a;border-left:8px solid var(--k);color:#fff;font-weight:800;font-size:15px;line-height:1}
@@ -401,13 +392,41 @@ body.entry #jail,body.train #jail{display:none}
 #introMsg{position:absolute;right:calc(18px + env(safe-area-inset-right));bottom:calc(14px + env(safe-area-inset-bottom));font-weight:700;font-size:15px;-webkit-text-stroke:4px #16264a;paint-order:stroke fill;transition:opacity .5s}#introMsg.off{opacity:0}
 @media(max-aspect-ratio:4/3){#intro video{object-fit:contain}}
 @media(orientation:portrait){body.lying #intro video{inset:auto;left:50%;top:50%;width:100vh;height:100vw;width:100dvh;height:100dvw;object-fit:cover;transform:translate(-50%,-50%) rotate(90deg)}body.lying #introMsg{right:auto;bottom:auto;left:calc(14px + env(safe-area-inset-left));top:calc(100% - 18px - env(safe-area-inset-bottom));transform-origin:0 0;transform:rotate(90deg) translate(-100%,-100%);white-space:nowrap}}
+/* Série entre amis : une carte par joueur, un cube par victoire à atteindre */
+.series:empty,.scorers:empty{display:none}.series h2{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:0 0 6px}.series h2 small{font:700 14px/1.2 Figtree,sans-serif;color:var(--soft);text-align:right}
+.board{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:6px}.board .p{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:7px 12px;background:#0f1d3d;box-shadow:inset 0 -4px #0a1530}
+.board b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800;color:var(--ink)}.board .me b{color:var(--on)}.board strong{font:var(--up) 26px/1 var(--font);color:var(--on)}
+.board.duel{grid-template-columns:1fr 1fr}.board.duel .p:last-child{flex-direction:row-reverse}.board.duel .p:last-child .pips{flex-direction:row-reverse}
+.pips{display:flex;flex:none;gap:4px}.pips i{width:18px;height:18px;background:#2a3f72;box-shadow:inset 0 -4px #1c2d57}.pips .on{background:#ffd046;box-shadow:inset 0 3px #ffe695,inset 0 -4px #b98400}
+#end .last .on:nth-last-child(1 of .on){animation:pip .5s .5s cubic-bezier(.2,1.9,.5,1) backwards}@keyframes pip{from{transform:translateY(-26px) scale(1.7);opacity:0}}@media(prefers-reduced-motion:reduce){#end .last .on{animation:none!important}}
+.scorers{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px}.scorers h2{margin:0 4px 0 0}.scorers span{display:flex;align-items:center;gap:7px;font-weight:700}.scorers b{min-width:22px;padding:2px 5px;box-sizing:border-box;background:#fff;color:var(--onink);text-align:center;font-weight:800;line-height:1.2}
+:is(#end,#lobby) :is(.series,.scorers) h2{font-size:22px;line-height:1.1;border:0;padding:0;color:var(--ink)}
+@media(max-height:480px){.series h2 small{font-size:12px}:is(#end,#lobby) :is(.series,.scorers) h2{font-size:17px}.board .p{padding:3px 9px 5px}.board{gap:4px}.pips i{width:13px;height:13px;box-shadow:inset 0 -3px #1c2d57}.pips .on{box-shadow:inset 0 2px #ffe695,inset 0 -3px #b98400}.series h2{margin-bottom:3px}.board strong{font-size:20px}}
+.board.five .pips{gap:3px}.board.five .pips i{width:14px;height:14px;box-shadow:inset 0 -3px #1c2d57}.board.five .pips .on{box-shadow:inset 0 2px #ffe695,inset 0 -3px #b98400}
+.board.many{grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:4px;font-size:15px}.board.many .p{padding:3px 9px 5px;gap:8px}.board.many .pips{gap:2px}.board.many .pips i{width:7px;height:12px;box-shadow:none}.board.many .pips .on{box-shadow:none}
+@media(max-height:480px){.board:not(.duel,.many){grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}.board.five:not(.many) .pips i{width:9px}}
+/* Score façon jeu de combat : portrait, nom et jauge de chaque côté du chrono */
+#score{--h:56px;position:absolute;left:0;right:0;top:16px;width:max(min(820px,100vw - 480px),min(560px,100vw - 230px));margin:auto;height:var(--h);display:grid;grid-template-columns:var(--h) minmax(0,1fr) auto auto auto minmax(0,1fr) var(--h);color:var(--ink);font:var(--up) 24px/1 var(--font);background:var(--bg);box-shadow:0 0 0 4px #16264a}
+#score canvas{width:100%;height:100%;image-rendering:pixelated;box-sizing:border-box}#score canvas{border-right:4px solid #16264a}#f1{transform:scaleX(-1)}
+#score b{position:relative;min-width:0;padding:5px 12px 0;font-weight:inherit}#score b span:first-child{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.1}#n1{text-align:right}
+#score strong{min-width:46px;padding:0 8px;box-sizing:border-box;display:grid;place-items:center;font-weight:inherit;font-size:34px;background:var(--on);color:var(--onink)}
+#score time{min-width:92px;padding:0 10px;box-sizing:border-box;display:grid;place-items:center;font-size:27px;font-variant-numeric:tabular-nums;white-space:nowrap}
+#score .pips{position:absolute;top:calc(100% + 10px);right:6px;gap:7px}#score #n1 .pips{right:auto;left:6px;flex-direction:row-reverse}#score .pips i{width:13px;height:13px;box-shadow:0 0 0 3px #16264a}#score .pips .on{box-shadow:0 0 0 3px #16264a}
+body:not(.train) #sup{left:0;right:0;top:50px;width:max(min(820px,100vw - 480px),min(560px,100vw - 230px));margin:auto}body:not(.train) #sup i{position:absolute;box-sizing:border-box;top:0;left:var(--x,0);width:var(--w,120px);height:18px}body:not(.train) #sup i:last-child{background-image:linear-gradient(270deg,var(--on),var(--go));background-position:100% 0}
+#net{top:20px}#jail{top:52px}
+body.touch:not(.train) :is(#score,#sup){left:calc(var(--l) + env(safe-area-inset-left));right:auto;margin:0;width:min(440px,100vw - 2*var(--l) - 232px - env(safe-area-inset-left) - env(safe-area-inset-right))}
+body.touch #score{--h:42px;top:12px;font-size:16px;box-shadow:0 0 0 3px #16264a}body.touch #score b{padding:4px 7px 0}body.touch #score strong{min-width:30px;padding:0 5px;font-size:22px}body.touch #score time{min-width:54px;padding:0 6px;font-size:18px}body.touch #score .pips{top:calc(100% + 7px);gap:5px}body.touch #score .pips i{width:8px;height:8px;box-shadow:0 0 0 2px #16264a}
+body.touch:not(.train) #sup{top:36px}body.touch:not(.train) #sup i{height:14px}body.touch #net{top:76px}body.touch #jail{top:98px}
+@media(max-width:950px){body.touch #score{grid-template-columns:0 minmax(0,1fr) auto auto auto minmax(0,1fr) 0}body.touch #score canvas{display:none}body.touch #n0{grid-column:2}}
+@media(max-width:700px){body.touch:not(.train) :is(#score,#sup){width:calc(100vw - 2*var(--l) - 114px - env(safe-area-inset-left) - env(safe-area-inset-right))}}
+@media(max-width:1340px){body:not(.touch) #skip{top:96px}}@media(orientation:landscape){body.touch #skip{top:76px}}
 </style>
 </head>
 <body data-screen="menu">
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
 
 <div id="hud" aria-live="off">
-  <div id="score"><b id="n0"></b><i id="k0"></i><strong id="s0">0</strong><strong id="s1">0</strong><i id="k1"></i><b id="n1"></b><time id="clock">3:00</time></div>
+  <div id="score"><canvas id="f0" width="16" height="16" aria-hidden="true"></canvas><b id="n0"><span></span></b><strong id="s0">0</strong><time id="clock">3:00</time><strong id="s1">0</strong><b id="n1"><span></span></b><canvas id="f1" width="16" height="16" aria-hidden="true"></canvas></div>
   <div id="coach"><small id="coachN"></small><b id="coachT"></b><p id="coachP" aria-live="polite"></p><div id="coachD"></div></div>
   <div id="sup"><i></i><i></i></div>
   <div id="jail"></div>
@@ -530,7 +549,7 @@ body.entry #jail,body.train #jail{display:none}
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <div id="legal"><p id="version">Version du 31 décembre à 17:41</p><p id="credits"><a href="https://github.com/lucas-mk/cage-/blob/main/outils/chants/LISEZMOI.md" target="_blank" rel="noopener" tabindex="-1">Crédits des sons de tribune</a></p></div>
+  <div id="legal"><p id="version">Version du 1 janvier à 10:47</p><p id="credits"><a href="https://github.com/lucas-mk/cage-/blob/main/outils/chants/LISEZMOI.md" target="_blank" rel="noopener" tabindex="-1">Crédits des sons de tribune</a></p></div>
   <div class="go"><button class="play" id="closeHelp">Fermer</button></div>
 </section>
 
@@ -552,8 +571,8 @@ body.entry #jail,body.train #jail{display:none}
     <table id="roster" aria-label="Joueurs du salon"></table>
     <p id="lobbyHint"></p>
     <div id="scan" class="hostonly"><canvas id="qr" width="0" height="0" role="img" aria-label="QR code à scanner avec un téléphone"></canvas><div><h2>Scanne avec ton téléphone</h2><p>Il devient ta manette, le match reste sur cet écran. Rien à installer, jusqu’à 9 téléphones.</p><p>Si ça bloque en Wi-Fi, passe le téléphone en 4G ou 5G.</p><p id="splitBox" hidden>Une deuxième manette branchée a sa propre ligne : gauche et droite pour choisir son équipe. <button id="splitKb"></button></p></div></div>
-    <p class="series"></p>
-    <p class="series scorers"></p>
+    <div class="series"></div>
+    <div class="scorers"></div>
   </div>
   <div class="settings">
     <h2>Réglages<small class="guestonly">choisis par l’hôte</small></h2>
@@ -588,8 +607,8 @@ body.entry #jail,body.train #jail{display:none}
 <section id="end" class="panel mid">
   <h1 id="endTitle"></h1>
   <p id="endScore"></p>
-  <p class="series"></p>
-  <p class="series scorers"></p>
+  <div class="series"></div>
+  <div class="scorers"></div>
   <div id="stats"></div>
   <p id="endWait"></p>
   <ul class="gate" aria-label="Joueurs attendus"></ul>
@@ -4609,19 +4628,35 @@ const Net = (() => {
   }
   // L'hôte décrit le salon, l'envoie à chaque invité et l'affiche. Première ligne : l'hôte, puis les invités, puis les appareils de l'hôte
   // Victoires de chacun depuis l'ouverture du salon ; rien tant que personne n'a gagné
-  const tally = () => { const l = here0() ? [] : [[Net.cleanName(opt.name), me0.won | 0, me0.on || opt.solo], ...locals.filter(d => d.won && d !== owner()).map(d => [locName(d), d.won, 1]), ...Net.guests.map(g => [g.name, g.won | 0, 1])].filter(q => q[2] || q[1]).map(q => q.slice(0, 2)); return l.some(q => q[1]) ? l.sort((a, b) => b[1] - a[1]) : []; };
+  const tally = () => { const l = here0() ? [] : [[Net.cleanName(opt.name), me0.won | 0, me0.on || opt.solo, me0.last], ...locals.filter(d => d.won && d !== owner()).map(d => [locName(d), d.won, 1, d.last]), ...Net.guests.map(g => [g.name, g.won | 0, 1, g.last])].filter(q => q[2] || q[1]).map(q => [q[0], q[1], q[3] ? 1 : 0]); return l.some(q => q[1]) || (series() && l.length > 1 && l.length < 5) ? l.length > 2 ? l.sort((a, b) => b[1] - a[1]) : l : []; };
   const series = () => opt.cup && !opt.solo ? 0 : opt.best; // victoires à atteindre, 0 : sans fin
   const cleanChamp = c => c && Array.isArray(c.who) && c.who.length ? { kit: TEAMS[c.kit] ? c.kit : 0, who: c.who.slice(0, 5).map(p => ({ name: Net.cleanName(p.name), look: Kit.cleanLook(p.look) })) } : null;
   const here0 = () => party() || Net.role !== 'host';
   function drawSeries() {
-    const line = (q, t, l) => document.querySelectorAll(q).forEach(e => { e.textContent = ''; if (!l.length) return; e.append(t); for (const [n, w] of l) { const s = document.createElement('span'), b = document.createElement('b'); b.textContent = w; s.append(n + ' ', b); e.append(s); } });
-    if (!room) return; line('.series:not(.scorers)', room.best ? `Série, premier à ${room.best}` : 'Victoires', room.wins || []); line('.scorers', 'Buteurs', room.top || []); drawChamp();
+    if (!room) return; const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; }, best = room.best, wins = room.wins || [], top = room.top || [], me = Net.cleanName(opt.name);
+    // Série : une carte par joueur, avec un cube par victoire à atteindre ; à deux, ils se font face
+    const close = best && !room.champ ? wins.filter(q => q[1] === best - 1).map(q => q[0]) : [];
+    document.querySelectorAll('.series').forEach(e => {
+      e.textContent = ''; if (!wins.length) return; const h = el('h2', '', best ? 'Série' : 'Victoires'), b = el('div', 'board' + (wins.length === 2 ? ' duel' : wins.length > 4 ? ' many' : '') + (best > 3 ? ' five' : ''));
+      if (best) h.append(el('small', '', close.length ? `${listed(close)} à une victoire de la coupe` : `Premier à ${best} victoires`));
+      for (const [n, w, last] of wins) { const p = el('div', 'p' + (n === me ? ' me' : '') + (last ? ' last' : '')); p.setAttribute('role', 'group'); p.setAttribute('aria-label', `${n}, ${w} victoire${w > 1 ? 's' : ''}${best ? ' sur ' + best : ''}`); p.append(el('b', '', n), best ? pips(w, best) : el('strong', '', w)); b.append(p); }
+      e.append(h, b);
+    });
+    document.querySelectorAll('.scorers').forEach(e => { e.textContent = ''; if (!top.length) return; e.append(el('h2', '', 'Buteurs')); for (const [n, w] of top) { const p = el('span', '', n); p.append(el('b', '', w)); e.append(p); } });
+    hudSeries(); drawChamp();
+  }
+  const listed = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : l[0];
+  const pips = (w, best) => { const e = document.createElement('span'); e.className = 'pips'; for (let i = 0; i < best; i++) { const q = document.createElement('i'); if (i < w) q.className = 'on'; e.append(q); } return e; };
+  // Pendant le match, à un contre un : les cubes de chacun sous le nom de son équipe
+  function hudSeries() {
+    const on = online() && room && room.best && m.all, side = on ? [0, 1].map(t => names.filter((n, i) => m.all[i] && m.all[i].t === t)) : [], ok = on && side[0].length === 1 && side[1].length === 1 && side[0][0] !== side[1][0];
+    [0, 1].forEach(t => { const b = $('n' + t), old = b.querySelector('.pips'); if (old) old.remove(); if (!ok) return; const q = (room.wins || []).find(r => r[0] === side[t][0]); b.append(pips(q ? q[1] : 0, room.best)); });
   }
   // Série gagnée : l'écran de fin devient la remise de la coupe, avec les personnages des vainqueurs
   let champKey = '';
   function drawChamp() {
     const c = room && screen === 'end' ? room.champ : null, e = $('end'), key = c ? JSON.stringify(c) : ''; if (key === champKey) return; champKey = key; e.classList.toggle('champ', !!c); if (!c) return;
-    const l = c.who.map(p => p.name); $('endTitle').textContent = `${l.length > 1 ? l.slice(0, -1).join(', ') + ' et ' + l[l.length - 1] : l[0]} ${l.length > 1 ? 'gagnent' : 'gagne'} la série !`;
+    const l = c.who.map(p => p.name); $('endTitle').textContent = `${listed(l)} ${l.length > 1 ? 'gagnent' : 'gagne'} la série !`;
     makeStage(c.who.map((p, i) => ({ team: 0, kit: TEAMS[c.kit], i: i + 1, gk: false, num: p.look.nb, look: p.look, ce: p.look.ce + 1 })), true); Audio2.start(); Audio2.play({ k: 'cup' });
   }
   function lobby() {
@@ -4783,7 +4818,7 @@ const Net = (() => {
     const solo = each && !opt.fill;
     const slots = f => inn.map((p, i) => f(p) ? i : -1).filter(i => i >= 0);
     Audio2.start(); wide(); const o = { n: each ? format() : opt.n, minutes: opt.min, humans: inn.map(p => p.team), names: inn.map(p => p.name), looks: inn.map(p => p.look), place: opt.place, law: opt.law, mini: solo ? 1 : opt.mini, solo: +solo, own: +each, kits };
-    if (champ) { champ = null; for (const p of [me0, ...locals, ...Net.guests, ...Net.seats]) p.won = 0; } // une nouvelle série commence, les buteurs de la soirée restent
+    if (champ) { champ = null; for (const p of [me0, ...locals, ...Net.guests, ...Net.seats]) { p.won = 0; p.last = false; } } // une nouvelle série commence, les buteurs de la soirée restent
     stage2 = 'lobby'; lastInn = inn; lastN = persons().length; lastSolo = each;
     if (Net.role === 'host') {
       playing = true; for (const g of Net.guests) g.slot = -1; inn.forEach((p, i) => { if (p.g) { p.g.slot = i; p.g.taps = {}; p.g.skill = null; } });
@@ -4866,7 +4901,7 @@ const Net = (() => {
   }
   function receive(d) {
     if (d.k === 'l' && Array.isArray(d.list)) {
-      room = { ...d, ...Object.fromEntries(['wins', 'top'].map(k => [k, (Array.isArray(d[k]) ? d[k] : []).slice(0, 12).map(q => [Net.cleanName(q[0]), clamp(q[1] | 0, 0, 999)])])), best: d.best | 0, champ: cleanChamp(d.champ), set: Object.fromEntries(LEGACY.map(k => [k, (d.set || {})[k] | 0])), list: d.list.slice(0, 20).map(p => ({ name: Net.cleanName(p.name), team: clamp(p.team | 0, -1, 3), off: !!p.off, pick: TEAMS[p.pick] ? p.pick : -1, pad: !!p.pad, near: !!p.near })) }; busy(false); hashTo(Net.code); body.classList.add('guest'); you0 = d.you | 0; drawSeries();
+      room = { ...d, ...Object.fromEntries(['wins', 'top'].map(k => [k, (Array.isArray(d[k]) ? d[k] : []).slice(0, 12).map(q => [Net.cleanName(q[0]), clamp(q[1] | 0, 0, 999), q[2] ? 1 : 0])])), best: d.best | 0, champ: cleanChamp(d.champ), set: Object.fromEntries(LEGACY.map(k => [k, (d.set || {})[k] | 0])), list: d.list.slice(0, 20).map(p => ({ name: Net.cleanName(p.name), team: clamp(p.team | 0, -1, 3), off: !!p.off, pick: TEAMS[p.pick] ? p.pick : -1, pad: !!p.pad, near: !!p.near })) }; busy(false); hashTo(Net.code); body.classList.add('guest'); you0 = d.you | 0; drawSeries();
       if (back2 && !d.playing && (mode === 'guest' || mode === 'host') && screen !== 'end') { demo(); show('lobby'); } if (!cutOff) back2 = false; // le match a fini sans nous
       drawLobby(you0); if (screen === 'online') { show('lobby'); say(''); }
     } else if (d.k === 'go') {
@@ -4996,8 +5031,23 @@ const Net = (() => {
   addEventListener('gamepaddisconnected', () => { if (mode === 'local') pause(); });
   addEventListener('gamepadconnected', () => { body.classList.add('pad'); });
 
+  // Bandeau façon jeu de combat : un portrait, un nom et une jauge de chaque côté du chrono. La jauge suit la largeur du nom
+  function placeSup() {
+    const box = $('score'); if (!box.offsetWidth) return;
+    [0, 1].forEach(t => { const b = $('n' + t), e = $('sup').children[t]; e.style.setProperty('--x', b.offsetLeft + 'px'); e.style.setProperty('--w', b.offsetWidth + 'px'); });
+  }
+  // Portrait en pixels : la personne qui dirige l'équipe, sinon son premier joueur de champ
+  function bust(t) {
+    const c = m.ctrl.find(q => q && q.t === t), p = (c && m.players[c.star]) || m.players.find(q => q.team === t && !q.gk); if (!p) return;
+    const l = looks[p.id], key = [kit[t].c, kit[t].s, p.id, JSON.stringify(l || 0)].join(), e = $('f' + t); if (e.dataset.key === key) return; e.dataset.key = key;
+    const g = e.getContext('2d'), i = p.id % (m.players.length / 2), sk = l ? Kit.SKIN[l.sk] : Kit.SKIN[(i * 2 + t) % 6], hr = l ? Kit.LOOK.hc[l.hc] : Kit.HAIR[(i + t * 3) % 6], r = (q, ...a) => { g.fillStyle = q; g.fillRect(...a); };
+    r('#0f1d3d', 0, 0, 16, 16); r(kit[t].c, 1, 13, 14, 3); r(kit[t].s || '#fff', 6, 13, 4, 1); r(sk, 6, 12, 4, 1); r(sk, 3, 3, 10, 9); r(hr, 3, 1, 10, 3); r(hr, 2, 2, 1, 5); r(hr, 13, 2, 1, 5);
+    r('#16264a', 5, 6, 2, 2); r('#16264a', 9, 6, 2, 2); if (l && l.fa === 1) r(hr, 3, 10, 10, 2); r('#8d3a34', 6, 9, 4, 1);
+  }
+  if (window.ResizeObserver) { const o = new ResizeObserver(placeSup); ['score', 'n0', 'n1'].forEach(id => o.observe($(id))); }
   function hud() {
-    [0, 1].forEach(i => { $('n' + i).textContent = kit[i].n; $('k' + i).style.background = kit[i].c; $('s' + i).textContent = m.score[i]; });
+    [0, 1].forEach(i => { $('n' + i).firstChild.textContent = kit[i].n; bust(i); $('s' + i).textContent = m.score[i]; });
+    hudSeries();
   }
   function banner(t, s = '', d = 1.6) { const b = $('banner'); b.children[0].textContent = t; b.children[1].textContent = s; b.classList.add('on'); bannerT = d; }
   const air = c => c.attack && !mate(c) && c.lift > 0;
@@ -5147,7 +5197,8 @@ const Net = (() => {
   const keeper = p => { const d = !p.g && opt.solo && p.dev && locals.find(q => q.dev[0] === p.dev[0]); return p.g || (d && d !== owner() ? d : me0); };
   function settle() {
     if (m.counted) return; m.counted = true; const [a, b] = m.score, w = a > b ? 0 : 1; if (cup) cup.res[cup.step++] = m.score.slice();
-    if (Net.role === 'host' && !party() && a !== b) for (const p of lastInn || []) if (p.team === w) { const q = keeper(p); q.won = (q.won || 0) + 1; }
+    for (const p of [me0, ...locals, ...Net.seats, ...Net.guests]) p.last = false; // last : a gagné ce match
+    if (Net.role === 'host' && !party() && a !== b) for (const p of lastInn || []) if (p.team === w) { const q = keeper(p); q.won = (q.won || 0) + 1; q.last = true; }
     if (Net.role === 'host' && !party() && a !== b && series()) { // la série est gagnée quand un joueur atteint le compte ; à plusieurs dans l'équipe, ils peuvent y arriver ensemble
       const l = (lastInn || []).filter(p => p.team === w && keeper(p).won >= series()); if (l.length) champ = { kit: Math.max(0, TEAMS.findIndex(t => t.n === kit[w].n)), who: l.map(p => ({ name: p.name, look: Kit.cleanLook(p.look) })) };
     }
