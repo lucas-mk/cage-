@@ -1045,8 +1045,22 @@
   addEventListener('gamepaddisconnected', () => { if (mode === 'local') pause(); });
   addEventListener('gamepadconnected', () => { body.classList.add('pad'); });
 
+  // Bandeau façon jeu de combat : un portrait, un nom et une jauge de chaque côté du chrono. La jauge suit la largeur du nom
+  function placeSup() {
+    const box = $('score'); if (!box.offsetWidth) return;
+    [0, 1].forEach(t => { const b = $('n' + t), e = $('sup').children[t]; e.style.setProperty('--x', b.offsetLeft + 'px'); e.style.setProperty('--w', b.offsetWidth + 'px'); });
+  }
+  // Portrait en pixels : la personne qui dirige l'équipe, sinon son premier joueur de champ
+  function bust(t) {
+    const c = m.ctrl.find(q => q && q.t === t), p = (c && m.players[c.star]) || m.players.find(q => q.team === t && !q.gk); if (!p) return;
+    const l = looks[p.id], key = [kit[t].c, kit[t].s, p.id, JSON.stringify(l || 0)].join(), e = $('f' + t); if (e.dataset.key === key) return; e.dataset.key = key;
+    const g = e.getContext('2d'), i = p.id % (m.players.length / 2), sk = l ? Kit.SKIN[l.sk] : Kit.SKIN[(i * 2 + t) % 6], hr = l ? Kit.LOOK.hc[l.hc] : Kit.HAIR[(i + t * 3) % 6], r = (q, ...a) => { g.fillStyle = q; g.fillRect(...a); };
+    r('#0f1d3d', 0, 0, 16, 16); r(kit[t].c, 1, 13, 14, 3); r(kit[t].s || '#fff', 6, 13, 4, 1); r(sk, 6, 12, 4, 1); r(sk, 3, 3, 10, 9); r(hr, 3, 1, 10, 3); r(hr, 2, 2, 1, 5); r(hr, 13, 2, 1, 5);
+    r('#16264a', 5, 6, 2, 2); r('#16264a', 9, 6, 2, 2); if (l && l.fa === 1) r(hr, 3, 10, 10, 2); r('#8d3a34', 6, 9, 4, 1);
+  }
+  if (window.ResizeObserver) { const o = new ResizeObserver(placeSup); ['score', 'n0', 'n1'].forEach(id => o.observe($(id))); }
   function hud() {
-    [0, 1].forEach(i => { $('n' + i).textContent = kit[i].n; $('k' + i).style.background = kit[i].c; $('s' + i).textContent = m.score[i]; });
+    [0, 1].forEach(i => { $('n' + i).firstChild.textContent = kit[i].n; bust(i); $('s' + i).textContent = m.score[i]; });
     hudSeries();
   }
   function banner(t, s = '', d = 1.6) { const b = $('banner'); b.children[0].textContent = t; b.children[1].textContent = s; b.classList.add('on'); bannerT = d; }

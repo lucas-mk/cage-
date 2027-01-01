@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@500;700;800&family=Lilita+One&display=swap">
-<link rel="stylesheet" href="style.css?v=28552d67">
+<link rel="stylesheet" href="style.css?v=7679a25f">
 </head>
 <body data-screen="menu">
 <!--intro--><div id="intro" role="dialog" aria-modal="true" aria-label="Vidéo d’introduction" hidden>
@@ -18,7 +18,7 @@
 <canvas id="view" aria-label="Terrain de jeu"></canvas>
 
 <div id="hud" aria-live="off">
-  <div id="score"><b id="n0"></b><i id="k0"></i><strong id="s0">0</strong><strong id="s1">0</strong><i id="k1"></i><b id="n1"></b><time id="clock">3:00</time></div>
+  <div id="score"><canvas id="f0" width="16" height="16" aria-hidden="true"></canvas><b id="n0"><span></span></b><strong id="s0">0</strong><time id="clock">3:00</time><strong id="s1">0</strong><b id="n1"><span></span></b><canvas id="f1" width="16" height="16" aria-hidden="true"></canvas></div>
   <div id="coach"><small id="coachN"></small><b id="coachT"></b><p id="coachP" aria-live="polite"></p><div id="coachD"></div></div>
   <div id="sup"><i></i><i></i></div>
   <div id="jail"></div>
@@ -141,7 +141,7 @@
   <div class="tabs" role="tablist" aria-label="Rubriques"><button role="tab" id="h-0" aria-controls="cmdBox">Attaque</button><button role="tab" id="h-1" aria-controls="cmdBox">Défense</button><button role="tab" id="h-2" aria-controls="cmdBox">Gestes</button></div>
   <div class="scroll" id="cmdBox" role="tabpanel"><table><tbody id="cmds"></tbody></table></div>
   <p id="cmdHint"></p>
-  <div id="legal"><p id="version">Version du 1 janvier à 10:26</p><p id="credits"><a href="https://github.com/lucas-mk/cage-/blob/main/outils/chants/LISEZMOI.md" target="_blank" rel="noopener" tabindex="-1">Crédits des sons de tribune</a></p></div>
+  <div id="legal"><p id="version">Version du 1 janvier à 10:47</p><p id="credits"><a href="https://github.com/lucas-mk/cage-/blob/main/outils/chants/LISEZMOI.md" target="_blank" rel="noopener" tabindex="-1">Crédits des sons de tribune</a></p></div>
   <div class="go"><button class="play" id="closeHelp">Fermer</button><!--intro--><button id="introAgain">Revoir l’introduction</button><!--/intro--></div>
 </section>
 
@@ -249,6 +249,6 @@
 <script src="js/qrcode.min.js?v=d9ce6eb9"></script>
 <script src="js/emotes.js?v=8902015b"></script>
 <script src="js/net.js?v=18d461c2"></script>
-<script src="js/main.js?v=6502611d"></script>
+<script src="js/main.js?v=252b2e64"></script>
 </body>
 </html>
